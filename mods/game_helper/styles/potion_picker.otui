@@ -1,0 +1,68 @@
+HelperPotionChoice < UIWidget
+  height: 42
+  margin-bottom: 2
+  background-color: #00000000
+  focusable: true
+  phantom: false
+  $hover:
+    background-color: #ffffff12
+  $pressed:
+    background-color: #b89a5330
+
+  UIItem
+    id: item
+    size: 32 32
+    image-source: ""
+    border-width: 0
+    padding: 0
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    virtual: true
+    phantom: true
+    draggable: false
+
+  Label
+    id: name
+    anchors.left: item.right
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 8
+    margin-right: 4
+    height: 34
+    text-wrap: true
+    phantom: true
+
+MainWindow
+  id: helperPotionPicker
+  size: 310 300
+  !text: tr('Select Potion')
+
+  ScrollablePanel
+    id: potions
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: scrollbar.left
+    anchors.bottom: cancel.top
+    margin-bottom: 8
+    vertical-scrollbar: scrollbar
+    clipping: true
+    layout:
+      type: verticalBox
+      fit-children: false
+
+  VerticalScrollBar
+    id: scrollbar
+    anchors.top: parent.top
+    anchors.bottom: cancel.top
+    anchors.right: parent.right
+    margin-bottom: 8
+    step: 44
+    pixels-scroll: true
+
+  Button
+    id: cancel
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 90
+    !text: tr('Cancel')

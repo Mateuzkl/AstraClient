@@ -1215,6 +1215,8 @@ function init()
 end
 
 function terminate()
+  closeMobileHealingPercentPicker()
+  HelperPotionPicker.close()
   if helperInitRetryEvent then
     removeEvent(helperInitRetryEvent)
     helperInitRetryEvent = nil
@@ -1337,6 +1339,8 @@ function toggle()
 end
 
 function hide()
+  closeMobileHealingPercentPicker()
+  HelperPotionPicker.close()
   -- Commit any pending quiver refill inputs before hiding so typed values
   -- that haven't lost focus yet still get clamped + saved.
   if modules.game_helper.tools and modules.game_helper.tools.commitQuiverInputs then
@@ -1736,6 +1740,7 @@ local function hasVisibleHelperMenu()
 end
 
 function show()
+  bindMobileHealingPercentControls()
   if helper then
     refreshHelperPanelRefs()
     helper:show(true)
@@ -2022,6 +2027,8 @@ function online()
 end
 
 function offline()
+  closeMobileHealingPercentPicker()
+  HelperPotionPicker.close()
   activeOnlinePlayerName = nil
   clearHelperProfile()
   if helperVocationEvent then
@@ -3086,6 +3093,7 @@ function assignSpell(button, groupName, groups, tableToAssign)
 
   -- Manual selection system instead of radio group to avoid getY() errors
   local selectedWidget = nil
+  local acceptMobileHealingSpell
 
   for _, widget in ipairs(spellWidgets) do
     if widget and not widget:isDestroyed() then
@@ -3101,6 +3109,7 @@ function assignSpell(button, groupName, groups, tableToAssign)
         window.contentPanel.preview:setText(clickedWidget:getText())
         window.contentPanel.preview.image:setImageSource(clickedWidget.source)
         window.contentPanel.preview.image:setImageClip(clickedWidget.clip)
+        if acceptMobileHealingSpell then acceptMobileHealingSpell() end
       end
     end
   end
@@ -3205,6 +3214,30 @@ function assignSpell(button, groupName, groups, tableToAssign)
       selectedWidget = nil
       window:destroy()
     end
+  end
+
+  if g_app.isMobile() and isHealingWindow then
+    acceptMobileHealingSpell = function() okFunc(true) end
+    window.contentPanel.buttonOk:hide()
+    window.contentPanel.buttonApply:hide()
+    window.contentPanel.buttonClose:hide()
+    window.contentPanel.checkPanel:hide()
+    window.contentPanel.paramLabel:hide()
+    window.contentPanel.paramText:hide()
+    for _, row in ipairs(spellWidgets) do row:setHeight(48) end
+    local listHeight = math.min(270, math.max(78, #spellWidgets * 48 + 30))
+    window.contentPanel.spellList:setHeight(listHeight)
+    window.contentPanel.preview:hide()
+    for _, child in ipairs(window.contentPanel:getChildren()) do
+      if child:getStyleName()=='HorizontalSeparator' then child:hide() end
+    end
+    local list=window.contentPanel.spellList
+    list:breakAnchors()
+    list:addAnchor(AnchorTop,'parent',AnchorTop)
+    list:addAnchor(AnchorLeft,'parent',AnchorLeft)
+    list:addAnchor(AnchorRight,'parent',AnchorRight)
+    list:setMarginTop(0)
+    window:setHeight(listHeight + 56)
   end
 
   local cancelFunc = function()
@@ -3538,12 +3571,12 @@ function usePotion(potionId)
 end
 
 function assignPotionEvent(button)
-  mouseGrabberWidget:grabMouse()
-  helper:hide()
-  g_mouse.pushCursor('target')
-  mouseGrabberWidget.onMouseRelease = function(self, mousePosition, mouseButton)
-    onAssignPotion(self, mousePosition, mouseButton, button)
-  end
+  local player=g_game.getLocalPlayer()
+  if not player or not g_game.isOnline() then return end
+  HelperPotionPicker.open(HelperSpellData.getPotionWhitelist(),translateVocation(player:getVocation()),
+    function(potionId,potionName)
+      if button and not button:isDestroyed() then updatePotionButton(button,potionId,potionName) end
+    end)
 end
 
 function onAssignPotion(self, mousePosition, mouseButton, button)
@@ -3631,6 +3664,11 @@ function updateButton(button)
   local profile = getShooterProfile()
   local index = tonumber(button:getId():match("%d+"))
   local buttonId = button:getId()
+
+  if buttonId:find('potionButton') then
+    button.onClick=function() assignPotionEvent(button) end
+    button:setTooltip(tr('Select Potion'))
+  end
 
   button.onMousePress = function(self, mousePos, mouseButton)
     if mouseButton == MouseRightButton then
@@ -3785,7 +3823,12 @@ function updateHealingPercent(buttonId, newPercent)
 
   buttonIndex = tonumber(buttonIndex)
   local config = helperConfig.spells[buttonIndex + 1]
-  if string.find(buttonId, "add") then
+  if newPercent ~= nil then
+    config.percent = math.max(1, math.min(99, math.floor(tonumber(newPercent) or config.percent)))
+    healingPanel:recursiveGetChildById("spellPercentLabel" .. buttonIndex):setText(config.percent .. "%")
+    healingPanel:recursiveGetChildById("addPercentButton" .. buttonIndex):setEnabled(config.percent < 99)
+    healingPanel:recursiveGetChildById("rmvPercentButton" .. buttonIndex):setEnabled(config.percent > 1)
+  elseif string.find(buttonId, "add") then
     if config.percent + 1 > 99 then
       healingPanel:recursiveGetChildById("addPercentButton" .. buttonIndex):setEnabled(false)
       return
@@ -3834,7 +3877,12 @@ function updatePotionPercent(buttonId, newPercent)
 
   buttonIndex = tonumber(buttonIndex)
   local config = helperConfig.potions[buttonIndex + 1]
-  if string.find(buttonId, "add") then
+  if newPercent ~= nil then
+    config.percent = math.max(1, math.min(99, math.floor(tonumber(newPercent) or config.percent)))
+    healingPanel:recursiveGetChildById("potionPercentLabel" .. buttonIndex):setText(config.percent .. "%")
+    healingPanel:recursiveGetChildById("addPotionPercentButton" .. buttonIndex):setEnabled(config.percent < 99)
+    healingPanel:recursiveGetChildById("rmvPotionPercentButton" .. buttonIndex):setEnabled(config.percent > 1)
+  elseif string.find(buttonId, "add") then
     if config.percent + 1 > 99 then
       healingPanel:recursiveGetChildById("addPotionPercentButton" .. buttonIndex):setEnabled(false)
       return
@@ -7126,4 +7174,176 @@ end
 
 function registerSavedHotkeys()
   _Helper.HotkeyManager.registerAll()
+end
+
+-- A compact touch editor; it is a child of Helper, not a new modal window.
+local mobileHealingPercentPicker
+function closeMobileHealingPercentPicker()
+  local popup=mobileHealingPercentPicker
+  mobileHealingPercentPicker=nil
+  if popup and not popup:isDestroyed() then popup:ungrabMouse();popup:destroy() end
+end
+
+function openMobileHealingPercentPicker(kind,index)
+  if not g_app.isMobile() or not helper or not helper:isVisible() then return end
+  local config=(kind=='potion' and helperConfig.potions or helperConfig.spells)[index+1]
+  if not config then return end
+  closeMobileHealingPercentPicker()
+  local popup=g_ui.loadUIFromString([[
+UIWidget
+  id: mobileHealingPercentPicker
+  anchors.fill: parent
+  focusable: true
+  phantom: false
+  background-color: #00000055
+  UIWidget
+    id: card
+    anchors.centerIn: parent
+    size: 540 166
+    background-color: #202326f5
+    border-width: 1
+    border-color: #a28a53
+    phantom: true
+    Label
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      margin-top: 10
+      text: Arraste e solte para confirmar
+      color: #dfd7c4
+      phantom: true
+    Label
+      id: value
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      margin-top: 34
+      size: 120 24
+      text-align: center
+      font: sans-bold-16px
+      color: #ffdc87
+      phantom: true
+    UIWidget
+      id: track
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 67
+      margin-left: 30
+      margin-right: 30
+      height: 60
+      phantom: true
+      UIWidget
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        height: 8
+        background-color: #55585c
+        phantom: true
+      UIWidget
+        id: fill
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        height: 8
+        background-color: #b99a51
+        phantom: true
+      UIWidget
+        id: thumb
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        size: 30 42
+        background-color: #d9be77
+        border-width: 1
+        border-color: #ffedbb
+        phantom: true
+    Label
+      anchors.left: parent.left
+      anchors.bottom: parent.bottom
+      margin-left: 30
+      margin-bottom: 12
+      text: 1%
+      color: #bab6ac
+      phantom: true
+    Label
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-right: 30
+      margin-bottom: 12
+      text: 99%
+      color: #bab6ac
+      phantom: true
+]],helper)
+  if not popup then return end
+  mobileHealingPercentPicker=popup
+  local card=popup:recursiveGetChildById('card')
+  local track=popup:recursiveGetChildById('track')
+  local thumb=popup:recursiveGetChildById('thumb')
+  local fill=popup:recursiveGetChildById('fill')
+  local label=popup:recursiveGetChildById('value')
+  local pending=math.max(1,math.min(99,tonumber(config.percent) or 50))
+  local dragging=false
+  local function contains(widget,pos)
+    local r=widget:getRect()
+    return pos.x>=r.x and pos.x<=r.x+r.width and pos.y>=r.y and pos.y<=r.y+r.height
+  end
+  local function preview(pos)
+    local r=track:getRect()
+    local width=math.max(1,r.width-thumb:getWidth())
+    if pos then
+      local ratio=math.max(0,math.min(1,(pos.x-r.x-thumb:getWidth()/2)/width))
+      pending=1+math.floor(ratio*98+0.5)
+    end
+    local offset=math.floor((pending-1)/98*width+0.5)
+    thumb:setMarginLeft(offset)
+    fill:setWidth(offset+thumb:getWidth()/2)
+    label:setText(pending..'%')
+  end
+  popup.onMousePress=function(_,pos,button)
+    if button~=MouseLeftButton and button~=MouseTouch then return true end
+    if button==MouseTouch and g_window and g_window.consumeTouchGesture then g_window.consumeTouchGesture() end
+    if contains(track,pos) then dragging=true;preview(pos)
+    elseif not contains(card,pos) then closeMobileHealingPercentPicker() end
+    return true
+  end
+  popup.onMouseMove=function(_,pos)
+    if dragging then preview(pos) end
+    return true
+  end
+  popup.onMouseRelease=function(_,pos,button)
+    if (button==MouseLeftButton or button==MouseTouch) and dragging then
+      preview(pos)
+      if g_game.isOnline() then
+        if kind=='potion' then updatePotionPercent('potionPercentLabel'..index,pending)
+        else updateHealingPercent('spellPercentLabel'..index,pending) end
+        saveSettings()
+      end
+      closeMobileHealingPercentPicker()
+    end
+    return true
+  end
+  popup.onKeyDown=function(_,key)
+    if key==KeyEscape then closeMobileHealingPercentPicker();return true end
+    return false
+  end
+  preview()
+  popup:raise();popup:focus();popup:grabMouse()
+end
+
+function bindMobileHealingPercentControls()
+  if not g_app.isMobile() or not healingPanel then return end
+  for _,kind in ipairs({'potion','spell'}) do
+    for i=0,2 do
+      local label=healingPanel:recursiveGetChildById(kind..'PercentLabel'..i)
+      if label then
+        local bg=label:getParent()
+        label:setPhantom(true)
+        bg:setPhantom(false)
+        bg.onMousePress=function(_,_,button)
+          if button==MouseLeftButton then
+            openMobileHealingPercentPicker(kind=='potion' and 'potion' or 'spell',i)
+            return true
+          end
+          return false
+        end
+      end
+    end
+  end
 end

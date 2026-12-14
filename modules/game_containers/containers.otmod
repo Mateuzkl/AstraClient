@@ -4,6 +4,6 @@ Module
   author: edubart, baxnie
   website: https://github.com/Mateuzkl/AstraClient
   sandboxed: true
-  scripts: [containers]
+  scripts: [persistence, containers]
   @onLoad: init()
   @onUnload: terminate()

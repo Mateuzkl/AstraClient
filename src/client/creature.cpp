@@ -152,6 +152,10 @@ void Creature::draw(const Point& dest, bool animate, LightView* lightView)
         g_drawQueue->addBoundingRect(Rect(dest - jumpOffset + (animationOffset - logicalDisplacement + 2 * g_sprites.getOffsetFactor()), Size(sprSize - 4 * g_sprites.getOffsetFactor(), sprSize - 4 * g_sprites.getOffsetFactor())), 2 * g_sprites.getOffsetFactor(), m_timedSquareColor);
     }
 
+    if (m_showPvpSquare && animate) {
+        g_drawQueue->addBoundingRect(Rect(dest - jumpOffset + (animationOffset - logicalDisplacement + 2 * g_sprites.getOffsetFactor()), Size(sprSize - 4 * g_sprites.getOffsetFactor(), sprSize - 4 * g_sprites.getOffsetFactor())), 2 * g_sprites.getOffsetFactor(), m_pvpSquareColor);
+    }
+
     if (m_showStaticSquare && animate) {
         g_drawQueue->addBoundingRect(Rect(dest - jumpOffset + (animationOffset - logicalDisplacement), Size(sprSize, sprSize)), 2 * g_sprites.getOffsetFactor(), m_staticSquareColor);
     }

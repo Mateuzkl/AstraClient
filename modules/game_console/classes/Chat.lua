@@ -575,7 +575,25 @@ function Chat:addMessage(tab, displayName, name, level, mode, text, statement, g
     end
 end
 
+-- Keep reward routing inside the console; screen messages use the original UI.
+local function getRewardLootMessage(text)
+    if type(text) ~= 'string' then return nil end
+    local boss, items = text:match('^The following items dropped by (.-) are available in your reward chest: Reward Container %((.*)%)%.$')
+    if not boss or items == '' then return nil end
+    return 'Loot of ' .. boss .. ': ' .. items .. ' (Reward Chest).'
+end
+
+local function isRewardContainerPlaceholder(text)
+    if type(text) ~= 'string' then return false end
+    local plain = text:gsub('{%d+:?%d*|(.-)}', '%1'):lower()
+    return plain:match('^loot of .-: a reward container%.$') ~= nil
+        or plain:match('^loot of .-: %d+ reward containers?%.$') ~= nil
+end
+
 function Chat:onTalk(name, level, mode, text, channelId, pos, statement, groupId)
+    if channelId == 10 and (not name or name == '') and isRewardContainerPlaceholder(text) then
+        return
+    end
     -- message broadcasted by gamemaster
     if mode == MessageModes.GamemasterBroadcast then
         modules.game_textmessage.displayBroadcastMessage(name .. ': ' .. text)
@@ -616,6 +634,8 @@ function Chat:onTalk(name, level, mode, text, channelId, pos, statement, groupId
 end
 
 function Chat:onTextMessage(mode, text)
+    local rewardText = getRewardLootMessage(text)
+    if rewardText then mode, text = MessageModes.Loot, rewardText end
     -- TFS 8.60 sends orange console text as codes 19/20, which this client maps to MonsterSay/MonsterYell.
     if g_game.getClientVersion() < 861 and
         (mode == MessageModes.MonsterSay or mode == MessageModes.MonsterYell) then

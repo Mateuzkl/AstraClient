@@ -720,6 +720,8 @@ function tryExit()
 end
 
 function onProcessExit()
+  local persistence = modules.game_containers and modules.game_containers.ContainerPersistence
+  if persistence then persistence.beforeGameEnd() end
   if g_game.isOnline() then
     g_game.invokeOnLogout()
   end
@@ -3329,6 +3331,13 @@ function onPlayerLoad(config)
 end
 
 function onPlayerUnload()
+  -- Capture the open side-panel windows before the interface hides/destroys
+  -- them.  ContainerPersistence also saves on onGameEnd, but this callback
+  -- runs first in the interface module and preserves skill/bot/other windows.
+  local persistence = modules.game_containers and modules.game_containers.ContainerPersistence
+  if persistence and persistence.save then
+    persistence.save()
+  end
   -- avoid double save
   if interfaceSaved then
     return

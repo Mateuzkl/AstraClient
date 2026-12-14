@@ -1141,6 +1141,7 @@ int Game::open(const ItemPtr& item, const ContainerPtr& previousContainer)
         pos = Position(0xFFFF, 0, 0);
 
     m_protocolGame->sendUseItem(pos, item->getId(), item->getStackPos(), id);
+    g_lua.callGlobalField("g_game", "onContainerOpenRequest", pos, item->getId(), id);
     return id;
 }
 
@@ -1155,6 +1156,7 @@ void Game::openParent(const ContainerPtr& container)
         return;
 
     m_protocolGame->sendUpContainer(container->getId());
+    g_lua.callGlobalField("g_game", "onContainerParentRequest", container->getId());
 }
 
 void Game::close(const ContainerPtr& container)

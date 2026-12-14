@@ -52,6 +52,7 @@ Window
   focusable: true
   visible: false
   @onEscape: modules.game_npctrade.closeNpcDialog()
+  @onEnter: modules.game_npctrade.sendNpcDialogInput()
 
   UIButton
     id: closeButton
@@ -111,7 +112,7 @@ Window
   TextEdit
     id: npcDialogInput
     anchors.left: parent.left
-    anchors.right: npcDialogSendButton.left
+    anchors.right: npcDialogSend.left
     anchors.bottom: parent.bottom
     margin-right: 5
     margin-bottom: 2
@@ -120,16 +121,15 @@ Window
     shift-navigation: true
     change-cursor-image: false
     max-length: 255
-    @onEnter: modules.game_npctrade.sendNpcDialogInput()
 
   Button
-    id: npcDialogSendButton
+    id: npcDialogSend
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     margin-bottom: 2
     width: 80
     height: 16
-    !text: tr('Enviar')
+    !text: tr('Send')
     @onClick: modules.game_npctrade.sendNpcDialogInput()
 
   UIWidget

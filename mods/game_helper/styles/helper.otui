@@ -545,7 +545,7 @@ HealingPanel < Panel
         margin-top: 7
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
-        @onClick: updateButton(self)
+        @onClick: assignPotionEvent(self)
         @onHoverChange: updateButton(self)
         @onMouseRelease: updateButton(self)
 
@@ -618,7 +618,7 @@ HealingPanel < Panel
         margin-top: 5
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
-        @onClick: updateButton(self)
+        @onClick: assignPotionEvent(self)
         @onHoverChange: updateButton(self)
         @onMouseRelease: updateButton(self)
 
@@ -691,7 +691,7 @@ HealingPanel < Panel
         margin-top: 5
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
-        @onClick: updateButton(self)
+        @onClick: assignPotionEvent(self)
         @onHoverChange: updateButton(self)
         @onMouseRelease: updateButton(self)
         visible: false

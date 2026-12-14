@@ -36,6 +36,20 @@ local MONK_MIRROR_MAX_ATTEMPTS = 6
 local MONK_MIRROR_RETRY_DELAY = 100
 local monkMirrorUpdateId = 0
 local monkMirrorSessionId = 0
+local deathCombatControls = nil
+
+local function currentCombatControls()
+  return {
+    fightMode = g_game.getFightMode(),
+    chaseMode = g_game.getChaseMode(),
+    safeFight = g_game.isSafeFight(),
+    pvpMode = g_game.getPVPMode(),
+  }
+end
+
+function saveDeathCombatControls()
+  deathCombatControls = currentCombatControls()
+end
 
 pvpModeCheckBox = nil
 
@@ -246,6 +260,7 @@ function init()
   connect(g_game, {
     onGameStart = online,
     onGameEnd = offline,
+    onDeath = saveDeathCombatControls,
     onFightModeChange = update,
     onChaseModeChange = update,
     onSafeFightChange = update,
@@ -299,6 +314,7 @@ function terminate()
   disconnect(g_game, {
     onGameStart = online,
     onGameEnd = offline,
+    onDeath = saveDeathCombatControls,
     onFightModeChange = update,
     onChaseModeChange = update,
     onSafeFightChange = update,
@@ -646,6 +662,7 @@ function check()
 end
 
 function online()
+  deathCombatControls = nil
   bumpMonkMirrorSession()
   resetMonkMirrorSlot(true)
 
@@ -674,10 +691,16 @@ function online()
         g_game.setChaseMode(laschaseMode)
         g_game.doThing(true)
         g_game.doThing(false)
-        g_game.setSafeFight(true)
+        local savedSafeFight = lastCombatControls[char].safeFight
+        if savedSafeFight ~= nil then
+          g_game.setSafeFight(savedSafeFight == true or savedSafeFight == 'true')
+        end
         g_game.doThing(true)
         g_game.doThing(false)
-        g_game.setPVPMode(0)
+        local savedPvpMode = tonumber(lastCombatControls[char].pvpMode)
+        if savedPvpMode and savedPvpMode >= 0 and savedPvpMode <= 3 and g_game.getFeature(GamePVPMode) then
+          g_game.setPVPMode(savedPvpMode)
+        end
         g_game.doThing(true)
       end
     end
@@ -700,13 +723,11 @@ function offline()
   local player = g_game.getLocalPlayer()
   if player then
     local char = g_game.getCharacterName()
-    lastCombatControls[char] = {
-      fightMode = g_game.getFightMode(),
-      chaseMode = g_game.getChaseMode(),
-    }
+    lastCombatControls[char] = deathCombatControls or currentCombatControls()
 
     -- save last combat control settings
     g_settings.setNode('LastCombatControls', lastCombatControls)
+    g_settings.save()
   end
 end
 

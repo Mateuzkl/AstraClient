@@ -8,27 +8,47 @@ local ContainerConfig = {
 }
 
 function init()
+  connect(g_game, {onGameEnd = ContainerPersistence.beforeGameEnd}, true)
+  connect(g_app, {onExit = ContainerPersistence.exit})
   connect(Container, { onOpen = onContainerOpen,
                        onClose = onContainerClose,
                        onSizeChange = onContainerChangeSize,
                        onRemoveItem = onRemoveItem,
                        onUpdateItem = onContainerUpdateItem })
   connect(g_game, {
-    onGameEnd = clean
+    onGameStart = ContainerPersistence.start,
+    onContainerOpenRequest = ContainerPersistence.request,
+    onUse = ContainerPersistence.use,
+    onContainerParentRequest = ContainerPersistence.parent,
+    onDeath = ContainerPersistence.death,
+    onGameEnd = offline
   })
 
   reloadContainers()
 end
 
 function terminate()
+  disconnect(g_game, {onGameEnd = ContainerPersistence.beforeGameEnd})
+  disconnect(g_app, {onExit = ContainerPersistence.exit})
   disconnect(Container, { onOpen = onContainerOpen,
                           onClose = onContainerClose,
                           onSizeChange = onContainerChangeSize,
                           onRemoveItem = onRemoveItem,
                           onUpdateItem = onContainerUpdateItem })
   disconnect(g_game, {
-    onGameEnd = clean
+    onGameStart = ContainerPersistence.start,
+    onContainerOpenRequest = ContainerPersistence.request,
+    onUse = ContainerPersistence.use,
+    onContainerParentRequest = ContainerPersistence.parent,
+    onDeath = ContainerPersistence.death,
+    onGameEnd = offline
   })
+  ContainerPersistence.stop()
+end
+
+function offline()
+  ContainerPersistence.stop()
+  clean()
 end
 
 function reloadContainers()
@@ -130,6 +150,7 @@ function refreshContainerPages(container)
 end
 
 function onContainerOpen(container, previousContainer)
+  ContainerPersistence.open(container)
   local containerWindow
   if previousContainer then
     containerWindow = previousContainer.window
@@ -137,7 +158,8 @@ function onContainerOpen(container, previousContainer)
     previousContainer.itemsPanel = nil
   else
     containerWindow = g_ui.createWidget('ContainerWindow', m_interface.getContainerPanel())
-    if not m_interface.addToPanels(containerWindow) then
+    containerWindow:setHeight(30)
+    if not ContainerPersistence.place(container, containerWindow) and not m_interface.addToPanels(containerWindow) then
       return false
     end
 
@@ -297,7 +319,7 @@ function onContainerOpen(container, previousContainer)
     
     if not previousContainer then
       containerWindow:setHeight(30)
-      if not m_interface.addToPanels(containerWindow) then
+      if not ContainerPersistence.place(container, containerWindow) and not m_interface.addToPanels(containerWindow) then
         return false
       end
 
@@ -322,11 +344,13 @@ function onContainerOpen(container, previousContainer)
 
     containerWindow:setup()
     containerWindow:setColor(ContainerConfig.moveManualSort and "#C28400" or "#909090")
+    ContainerPersistence.ready(container)
   end)
 
 end
 
 function onContainerClose(container)
+  ContainerPersistence.close(container)
   destroy(container)
 end
 

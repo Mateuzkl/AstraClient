@@ -309,13 +309,12 @@ local function setNpcDialogCreature(name)
   end
 end
 
-local function updateNpcDialogChatMode()
+local function updateNpcDialogInputState()
   if not isWidgetAlive(npcDialogWindow) or not isWidgetAlive(npcDialogInput) then
     return
   end
 
-  -- A conversa com NPC possui seu proprio campo. Ela nao deve depender do
-  -- modo global de chat, pois o jogador precisa conseguir responder sempre.
+  -- NPC replies have their own input, independent of the main console's mode.
   npcDialogInput:setEnabled(true)
 end
 
@@ -330,7 +329,7 @@ local function focusNpcDialogInputLater(delay)
       return
     end
 
-    updateNpcDialogChatMode()
+    updateNpcDialogInputState()
     if npcDialogInput:isEnabled() then
       focusNpcDialogWidget(npcDialogInput)
     else
@@ -453,7 +452,7 @@ function focusNpcDialogInput()
     return false
   end
 
-  updateNpcDialogChatMode()
+  updateNpcDialogInputState()
   if npcDialogInput:isEnabled() then
     focusNpcDialogWidget(npcDialogInput)
   else
@@ -502,6 +501,8 @@ function initNpcDialog()
     end
     if data.text == 'trade' then npcDialogActionButton = button end
   end
+
+  npcDialogInput.onKeyDown = onNpcDialogInputKeyDown
 
   npcDialogWindow.onFocus = function()
     if isWidgetAlive(npcDialogInput) and npcDialogInput:isEnabled() then
@@ -784,27 +785,29 @@ function sendNpcDialogText(text)
   if not console.sendNpcMessage(text) then
     return false
   end
-
   return true
 end
 
 function sendNpcDialogInput()
-  if not isWidgetAlive(npcDialogInput) then
-    return
+  if not g_game.isOnline() or not isWidgetAlive(npcDialogWindow) or
+      not npcDialogWindow:isVisible() or not isWidgetAlive(npcDialogInput) then
+    return false
   end
 
   local text = npcDialogInput:getText()
-  if text and text ~= '' then
-    if sendNpcDialogText(text) then
-      npcDialogInput:clearText()
-    end
+  if text and text:match('%S') and sendNpcDialogText(text) then
+    npcDialogInput:clearText()
+    focusNpcDialogInputLater(1)
+    return true
   end
+  return false
 end
 
-function toggleNpcDialogChatMode()
-  if modules.game_console and modules.game_console.toggleChat then
-    modules.game_console.toggleChat()
+function onNpcDialogInputKeyDown(_, keyCode, keyboardModifiers)
+  if keyboardModifiers == KeyboardNoModifier and
+      (keyCode == KeyEnter or keyCode == KeyNumEnter) then
+    sendNpcDialogInput()
+    return true
   end
-  updateNpcDialogChatMode()
-  focusNpcDialogInputLater()
+  return false
 end

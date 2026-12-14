@@ -36,6 +36,14 @@ local SideBars = {
 	},
 }
 
+local function profileFile()
+  local name, world = g_game.getCharacterName(), g_game.getWorldName()
+  if not name or name == '' then return nil end
+  local identity = (world or '') .. ':' .. name
+  local encoded = identity:gsub('.', function(c) return string.format('%02x', string.byte(c)) end)
+  return '/characterdata/layout-v2/' .. encoded .. '/sidebars.json', encoded
+end
+
 function init( ... )
   connect(g_game, {
     onGameStart = onGameStart,
@@ -162,13 +170,16 @@ local function ensureWidgetsPresent()
 end
 
 function loadConfigJson()
+  -- Never inherit the preceding character's in-memory layout on a missing file.
+  resetConfigs()
   local config = SideBars
 
   if not LoadedPlayer:isLoaded() then
   	return
   end
 
-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/sidebars.json"
+  local file = profileFile()
+  if not file then return end
   if g_resources.fileExists(file) then
     local status, result = pcall(function()
       return json.decode(g_resources.readFileContents(file))
@@ -178,7 +189,13 @@ function loadConfigJson()
       return false
     end
 
+    if type(result) ~= 'table' or result.characterName ~= g_game.getCharacterName()
+        or result.worldName ~= g_game.getWorldName() then return false end
     SideBars = result
+  else
+    g_settings.set('leftPanels', 0)
+    g_settings.set('rightPanels', 1)
+    m_interface.refreshViewMode()
   end
 
   ensureWidgetsPresent()
@@ -202,7 +219,12 @@ function saveConfigJson(callUnload)
   end
 
   local config = SideBars
-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/sidebars.json"
+  local file, directory = profileFile()
+  if not file then return end
+  g_resources.makeDir('/characterdata')
+  g_resources.makeDir('/characterdata/layout-v2')
+  g_resources.makeDir('/characterdata/layout-v2/' .. directory)
+  config.characterName, config.worldName = g_game.getCharacterName(), g_game.getWorldName()
   local status, result = pcall(function() return json.encode(config, 2) end)
   if not status then
     return g_logger.error("Error while saving profile characterdata sidebars. Data won't be saved. Details: " .. result)
