@@ -10,6 +10,29 @@ local savedColumns = nil
 local widgetLayout = {}
 local windowRefs = {}
 local pendingUse
+local browserOpen, browserParent
+function P.installBrowserHooks()
+  if not (g_platform and g_platform.isBrowser and g_platform.isBrowser()) then return end
+  browserOpen, browserParent = g_game.open, g_game.openParent
+  g_game.open = function(item, previous)
+    local pos = item:getPosition()
+    local position = {x = pos.x, y = pos.y, z = pos.z}
+    local itemId = item:getId()
+    local id = browserOpen(item, previous)
+    if type(id) == 'number' and id >= 0 then P.request(position, itemId, id) end
+    return id
+  end
+  g_game.openParent = function(container)
+    P.parent(container:getId())
+    return browserParent(container)
+  end
+end
+function P.removeBrowserHooks()
+  if browserOpen then
+    g_game.open, g_game.openParent = browserOpen, browserParent
+    browserOpen, browserParent = nil, nil
+  end
+end
 local function ordered(value)
   local keys, result = {}, {}
   if type(value) ~= 'table' then return result end

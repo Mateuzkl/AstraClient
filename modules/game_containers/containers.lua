@@ -8,6 +8,7 @@ local ContainerConfig = {
 }
 
 function init()
+  ContainerPersistence.installBrowserHooks()
   connect(g_game, {onGameEnd = ContainerPersistence.beforeGameEnd}, true)
   connect(g_app, {onExit = ContainerPersistence.exit})
   connect(Container, { onOpen = onContainerOpen,
@@ -28,6 +29,7 @@ function init()
 end
 
 function terminate()
+  ContainerPersistence.removeBrowserHooks()
   disconnect(g_game, {onGameEnd = ContainerPersistence.beforeGameEnd})
   disconnect(g_app, {onExit = ContainerPersistence.exit})
   disconnect(Container, { onOpen = onContainerOpen,
