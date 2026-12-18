@@ -78,21 +78,6 @@ function NetworkMessage:getBufferPosition()
   return self.position
 end
 
--- pegando o byte uint16_t
-function NetworkMessage:getU16()
-  if (not self:canRead(2)) then
-    return 0
-  end
-  local pos = self.position
-  self.position = self.position + 2
-  local value = 0x00
-  for i = pos, self.position - 1, 1 do
-    value = self.buffer[i] + value
-  end
-
-  return value
-end
-
 -- pegando qualquet tamanho de bytes
 --[[
   1 = uint8

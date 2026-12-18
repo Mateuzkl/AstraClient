@@ -91,13 +91,6 @@ function UIMessageBox.display(title, message, buttons, onEnterCallback, onEscape
   return messageBox
 end
 
-function displayInfoBox(title, message)
-  local messageBox
-  local defaultCallback = function() messageBox:ok() end
-  messageBox = UIMessageBox.display(title, message, {{text='Ok', callback=defaultCallback}}, defaultCallback, defaultCallback)
-  return messageBox
-end
-
 function displayInfoBox(title, message, okFunc)
   local messageBox
   local defaultCallback = function() messageBox:ok() end
