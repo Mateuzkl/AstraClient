@@ -43,9 +43,23 @@ OTMLNodePtr OTMLNode::create(std::string tag, std::string value)
     return node;
 }
 
+const OTMLNode::ChildMap& OTMLNode::childMap() const
+{
+    static const ChildMap noChildren;
+    return m_children ? *m_children : noChildren;
+}
+
+std::vector<OTMLNodePtr>* OTMLNode::findChildren(const std::string& childTag)
+{
+    if (!m_children)
+        return nullptr;
+    auto it = m_children->find(childTag);
+    return it != m_children->end() ? &it->second : nullptr;
+}
+
 bool OTMLNode::hasChildren()
 {
-    for (auto& [tag, children] : m_children) {
+    for (auto& [tag, children] : childMap()) {
         for (auto& child : children) {
             if (!child->isNull())
                 return true;
@@ -59,11 +73,11 @@ OTMLNodePtr OTMLNode::get(const std::string& childTag)
     if (childTag.size() > 0 && childTag[0] == '!')
         g_logger.fatal(stdext::format("Invalid childTag %s", childTag));
 
-    auto it = m_children.find(childTag);
-    if (it == m_children.end())
+    const auto* children = findChildren(childTag);
+    if (!children)
         return nullptr;
 
-    for (auto& child : it->second) {
+    for (auto& child : *children) {
         if (!child->isNull())
             return child;
     }
@@ -83,9 +97,8 @@ void OTMLNode::addChild(const OTMLNodePtr& newChild)
 {
     // replace is needed when the tag is marked as unique
     if(newChild->hasTag()) {
-        auto it = m_children.find(newChild->tag());
-        if (it != m_children.end()) {
-            for (auto& node : it->second) {
+        if (auto* siblings = findChildren(newChild->tag())) {
+            for (auto& node : *siblings) {
                 if (!node->isUnique() && !newChild->isUnique())
                     continue;
                 newChild->setUnique(true);
@@ -96,7 +109,7 @@ void OTMLNode::addChild(const OTMLNodePtr& newChild)
                     newChild->copy(tmpNode);
                 }
 
-                it->second.clear();
+                siblings->clear();
                 break;
             }
         }
@@ -105,19 +118,21 @@ void OTMLNode::addChild(const OTMLNodePtr& newChild)
     static size_t index = 0;
     if(newChild->getIndex() == 0)
         newChild->setIndex(++index);
-    m_children[newChild->tag()].push_back(newChild);
+    if (!m_children)
+        m_children = std::make_unique<ChildMap>();
+    (*m_children)[newChild->tag()].push_back(newChild);
     newChild->lockTag();
 }
 
 bool OTMLNode::removeChild(const OTMLNodePtr& oldChild)
 {
-    auto it = m_children.find(oldChild->tag());
-    if (it == m_children.end())
+    auto* siblings = findChildren(oldChild->tag());
+    if (!siblings)
         return false;
 
-    auto it2 = std::find(it->second.begin(), it->second.end(), oldChild);
-    if(it2 != it->second.end()) {
-        it->second.erase(it2);
+    auto it = std::find(siblings->begin(), siblings->end(), oldChild);
+    if(it != siblings->end()) {
+        siblings->erase(it);
         return true;
     }
     return false;
@@ -132,7 +147,7 @@ void OTMLNode::copy(const OTMLNodePtr& node)
     setSource(node->source());
     setIndex(node->getIndex());
     clear();
-    for (auto& [tag, children] : node->m_children) {
+    for (auto& [tag, children] : node->childMap()) {
         for (auto& child : children) {
             addChild(child->clone());
         }
@@ -141,7 +156,7 @@ void OTMLNode::copy(const OTMLNodePtr& node)
 
 void OTMLNode::merge(const OTMLNodePtr& node)
 {
-    for (auto& [tag, children] : node->m_children) {
+    for (auto& [tag, children] : node->childMap()) {
         for (auto& child : children) {
             addChild(child->clone());
         }
@@ -152,13 +167,13 @@ void OTMLNode::merge(const OTMLNodePtr& node)
 
 void OTMLNode::clear()
 {
-    m_children.clear();
+    m_children.reset();
 }
 
 OTMLNodeList OTMLNode::children()
 {
     OTMLNodeList ret;
-    for (auto& [tag, children] : m_children) {
+    for (auto& [tag, children] : childMap()) {
         for (auto& child : children) {
             if (!child->isNull())
                 ret.push_back(child);
@@ -179,7 +194,7 @@ OTMLNodePtr OTMLNode::clone()
     myClone->setNull(m_null);
     myClone->setSource(m_source);
     myClone->setIndex(m_index);
-    for (auto& [tag, children] : m_children) {
+    for (auto& [tag, children] : childMap()) {
         for (auto& child : children) {
             myClone->addChild(child->clone());
         }

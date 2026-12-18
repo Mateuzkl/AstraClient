@@ -52,6 +52,8 @@ void DrawCache::addTexturedRect(const Rect& dest, const Rect& src, const Color& 
 void DrawCache::addCoords(CoordsBuffer& coords, const Color& color)
 {
     int size = coords.getVertexCount();
+    if (size == 0)
+        return;
     memcpy(m_destCoord.data() + m_size * 2, coords.getVertexArray(), size * 2 * sizeof(float));
     for (int start = m_size * 2, end = (m_size + size) * 2; start < end; ++start)
         m_srcCoord[start] = -10;
@@ -62,6 +64,8 @@ void DrawCache::addCoords(CoordsBuffer& coords, const Color& color)
 void DrawCache::addTexturedCoords(CoordsBuffer& coords, const Point& offset, const Color& color)
 {
     int size = coords.getVertexCount();
+    if (size == 0)
+        return;
     float* src = coords.getTextureCoordArray();
     memcpy(m_destCoord.data() + m_size * 2, coords.getVertexArray(), size * 2 * sizeof(float));
     for (int i = m_size * 2, j = 0, end = (m_size + size) * 2; i < end; ) {

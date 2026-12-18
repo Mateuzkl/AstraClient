@@ -35,7 +35,7 @@ public:
     static OTMLNodePtr create(std::string tag, std::string value);
 
     std::string tag() { return m_tag; }
-    int size() { return m_children.size(); }
+    int size() { return m_children ? static_cast<int>(m_children->size()) : 0; }
     std::string source() { return m_source; }
     std::string rawValue() { return m_value; }
 
@@ -98,7 +98,14 @@ public:
 protected:
     OTMLNode() : m_unique(false), m_null(false) { }
 
-    std::unordered_map<std::string, std::vector<OTMLNodePtr>> m_children;
+    using ChildMap = std::unordered_map<std::string, std::vector<OTMLNodePtr>>;
+
+    // Most nodes are plain "tag: value" leaves and every live widget keeps a
+    // copy of its style, so the map only exists once a child is added.
+    const ChildMap& childMap() const;
+    std::vector<OTMLNodePtr>* findChildren(const std::string& childTag);
+
+    std::unique_ptr<ChildMap> m_children;
     std::string m_tag;
     std::string m_value;
     std::string m_source;
