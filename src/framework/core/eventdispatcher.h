@@ -26,6 +26,7 @@
 #include "clock.h"
 #include "scheduledevent.h"
 
+#include <atomic>
 #include <queue>
 
 // @bindsingleton g_dispatcher
@@ -62,7 +63,8 @@ private:
 extern EventDispatcher g_dispatcher;
 extern EventDispatcher g_graphicsDispatcher;
 extern std::thread::id g_mainThreadId;
-extern std::thread::id g_dispatcherThreadId;
+// written by the dispatcher thread while the graphics thread already polls the window
+extern std::atomic<std::thread::id> g_dispatcherThreadId;
 extern std::thread::id g_graphicsThreadId;
 
 #define addEvent(...) addEventEx(__FUNCTION__, __VA_ARGS__)

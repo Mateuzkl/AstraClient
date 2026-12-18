@@ -24,10 +24,13 @@
 #define TEXTURE_H
 
 #include "declarations.h"
+#include <atomic>
 
 class Texture : public std::enable_shared_from_this<Texture>
 {
-    static uint uniqueId;
+    // Textures are created on both the dispatcher and the graphics thread and
+    // the atlas uses the id as cache key, so two textures must never share one.
+    static std::atomic<uint> uniqueId;
 public:
     Texture(const Size& size, bool depthTexture = false, bool smooth = false, bool upsideDown = false);
     Texture(const ImagePtr& image, bool buildMipmaps = false, bool compress = false, bool smooth = false);

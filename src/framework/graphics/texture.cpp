@@ -30,7 +30,7 @@
 #include <framework/util/stats.h>
 #include <framework/graphics/texturemanager.h>
 
-uint Texture::uniqueId = 1;
+std::atomic<uint> Texture::uniqueId{1};
 
 Texture::Texture(const Size& size, bool depthTexture, bool smooth, bool upsideDown)
 {
