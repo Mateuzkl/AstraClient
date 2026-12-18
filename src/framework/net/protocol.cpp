@@ -23,6 +23,7 @@
 #include "protocol.h"
 #include "connection.h"
 #include <framework/core/application.h>
+#include <cstring>
 #include <random>
 
 #include <framework/net/packet_player.h>
@@ -355,11 +356,14 @@ bool Protocol::xteaDecrypt(const InputMessagePtr& inputMessage)
         return false;
     }
 
-    uint32* buffer = (uint32*)(inputMessage->getReadBuffer());
+    // The payload follows a 2 byte size field, so it is not 4 byte aligned.
+    uint8_t* buffer = inputMessage->getReadBuffer();
     uint32_t readPos = 0;
 
     while (readPos < encryptedSize / 4) {
-        uint32 v0 = buffer[readPos], v1 = buffer[readPos + 1];
+        uint32 block[2];
+        std::memcpy(block, buffer + readPos * sizeof(uint32), sizeof(block));
+        uint32 v0 = block[0], v1 = block[1];
         uint32 delta = 0x61C88647;
         uint32 sum = 0xC6EF3720;
 
@@ -368,7 +372,8 @@ bool Protocol::xteaDecrypt(const InputMessagePtr& inputMessage)
             sum += delta;
             v0 -= ((v1 << 4 ^ v1 >> 5) + v1) ^ (sum + m_xteaKey[sum & 3]);
         }
-        buffer[readPos] = v0; buffer[readPos + 1] = v1;
+        block[0] = v0; block[1] = v1;
+        std::memcpy(buffer + readPos * sizeof(uint32), block, sizeof(block));
         readPos = readPos + 2;
     }
 
@@ -396,9 +401,11 @@ void Protocol::xteaEncrypt(const OutputMessagePtr& outputMessage)
     }
 
     uint32_t readPos = 0;
-    uint32* buffer = (uint32*)(outputMessage->getDataBuffer() - (m_bigPackets ? 4 : 2));
+    uint8_t* buffer = outputMessage->getDataBuffer() - (m_bigPackets ? 4 : 2);
     while (readPos < encryptedSize / 4) {
-        uint32 v0 = buffer[readPos], v1 = buffer[readPos + 1];
+        uint32 block[2];
+        std::memcpy(block, buffer + readPos * sizeof(uint32), sizeof(block));
+        uint32 v0 = block[0], v1 = block[1];
         uint32 delta = 0x61C88647;
         uint32 sum = 0;
 
@@ -407,7 +414,8 @@ void Protocol::xteaEncrypt(const OutputMessagePtr& outputMessage)
             sum -= delta;
             v1 += ((v0 << 4 ^ v0 >> 5) + v0) ^ (sum + m_xteaKey[sum >> 11 & 3]);
         }
-        buffer[readPos] = v0; buffer[readPos + 1] = v1;
+        block[0] = v0; block[1] = v1;
+        std::memcpy(buffer + readPos * sizeof(uint32), block, sizeof(block));
         readPos = readPos + 2;
     }
 }
