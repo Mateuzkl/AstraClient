@@ -413,13 +413,6 @@ local auxiliadorPreCooldown = 200
 local specialFoodsWindow = nil
 local specialFoodAssignActive = false -- true while the mouse grabber waits for a Special Foods pick
 
-local function safeDoThing(flag)
-  if g_game and type(g_game.doThing) == "function" then
-    g_game.doThing(flag)
-  end
-end
-
-
 local helperEvents = {
   helperCycleEvent = nil,
   helperCycleTimer = 50
@@ -870,23 +863,6 @@ local ServerToClientVocationMap = {
 function getClientVocationsForServerVoc(serverVocId)
   return deepCopy(ServerToClientVocationMap[serverVocId] or {})
 end
-
--- Verifica se a vocação do servidor pode usar a spell/runa com base nas vocações de cliente da spell
-local function canUseByServerVoc(spellVocations, serverVocId)
-  local mapped = ServerToClientVocationMap[serverVocId]
-  if not mapped or table.empty(mapped) then
-    return false
-  end
-  for _, clientVoc in ipairs(mapped) do
-    if table.contains(spellVocations, clientVoc) then
-      return true
-    end
-  end
-  return false
-end
-
-
-
 
 function clearHelperProfile()
   if not helperProfile then return end
