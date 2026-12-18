@@ -169,8 +169,8 @@ struct StoreOffer {
     int id;
     std::string name;
     std::string description;
-    int price;
-    int state;
+    int price = 0;
+    int state = 0; // absent from the transaction history, still sent to Lua
     std::string icon;
 };
 

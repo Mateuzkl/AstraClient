@@ -92,7 +92,7 @@ void Animator::setPhase(int phase)
         if(phase == AnimPhaseAsync)
             m_phase = 0;
         else if(phase == AnimPhaseRandom)
-            m_phase = (int)stdext::random_range(0, (long)m_animationPhases);
+            m_phase = (int)stdext::random_range(0, (long)std::max(0, m_animationPhases - 1));
         else if(phase >= 0 && phase < m_animationPhases)
             m_phase = phase;
         else
@@ -100,7 +100,8 @@ void Animator::setPhase(int phase)
 
         m_isComplete = false;
         m_lastPhaseTicks = g_clock.millis();
-        m_currentDuration = getPhaseDuration(phase);
+        // phase may be an AnimPhase* marker, m_phase is the resolved index
+        m_currentDuration = getPhaseDuration(m_phase);
         m_currentLoop = 0;
     } else
         calculateSynchronous();
@@ -180,7 +181,7 @@ int Animator::getStartPhase()
 {
     if(m_startPhase > -1)
         return m_startPhase;
-    return (int)stdext::random_range(0, (long)m_animationPhases);
+    return (int)stdext::random_range(0, (long)std::max(0, m_animationPhases - 1));
 }
 
 void Animator::resetAnimation()
@@ -237,6 +238,13 @@ void Animator::calculateSynchronous()
         totalDuration += getPhaseDuration(i);
 
     ticks_t ticks = g_clock.millis();
+    if(totalDuration <= 0) {
+        m_phase = 0;
+        m_currentDuration = 0;
+        m_lastPhaseTicks = ticks;
+        return;
+    }
+
     int elapsedTicks = (int)(ticks % totalDuration);
     int totalTime = 0;
     for(int i = 0; i < m_animationPhases; i++) {
