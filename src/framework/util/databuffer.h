@@ -27,10 +27,12 @@ template<class T>
 class DataBuffer
 {
 public:
-    DataBuffer(uint res = 64) :
+    // Storage is allocated on first use. Every widget owns four of these and
+    // most widgets never draw an image, so an eager buffer is dead weight.
+    explicit DataBuffer(uint res = 0) :
         m_size(0),
         m_capacity(res),
-        m_buffer(new T[m_capacity]) { }
+        m_buffer(res > 0 ? new T[res] : nullptr) { }
     ~DataBuffer() {
         if(m_buffer)
             delete[] m_buffer;
@@ -39,8 +41,8 @@ public:
     DataBuffer(const DataBuffer<T>& d)
     {
         m_size = d.m_size;
-        m_capacity = std::max<uint>(64, d.m_size * 2);
-        m_buffer = new T[m_capacity];
+        m_capacity = d.m_size > 0 ? std::max<uint>(MIN_CAPACITY, d.m_size * 2) : 0;
+        m_buffer = m_capacity > 0 ? new T[m_capacity] : nullptr;
         if (m_size > 0)
             std::copy(d.m_buffer, d.m_buffer + m_size, m_buffer);
     }
@@ -88,11 +90,11 @@ public:
         if(n <= m_size)
             return;
         if(n > m_capacity) {
-            uint newcapacity = m_capacity > 0 ? m_capacity : 64;
-            if (precise) {
-                newcapacity = n;
-            } else {
-                do { newcapacity *= 4; } while (newcapacity < n);
+            uint newcapacity = n;
+            if (!precise) {
+                newcapacity = m_capacity > 0 ? m_capacity * 4 : MIN_CAPACITY;
+                while (newcapacity < n)
+                    newcapacity *= 4;
             }
             reserve(newcapacity);
         }
@@ -107,6 +109,8 @@ public:
     inline DataBuffer &operator<<(const T &t) { add(t); return *this; }
 
 private:
+    static constexpr uint MIN_CAPACITY = 64;
+
     uint m_size;
     uint m_capacity;
     T *m_buffer;
