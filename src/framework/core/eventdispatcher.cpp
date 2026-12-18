@@ -32,7 +32,7 @@ EventDispatcher g_dispatcher;
 EventDispatcher g_graphicsDispatcher;
 std::thread::id g_mainThreadId = std::this_thread::get_id();
 std::thread::id g_graphicsThreadId = std::this_thread::get_id();
-std::thread::id g_dispatcherThreadId = std::this_thread::get_id();
+std::atomic<std::thread::id> g_dispatcherThreadId = std::this_thread::get_id();
 
 void EventDispatcher::shutdown()
 {
