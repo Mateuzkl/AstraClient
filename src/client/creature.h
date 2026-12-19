@@ -90,6 +90,8 @@ public:
 
     void showStaticSquare(const Color& color) { m_showStaticSquare = true; m_staticSquareColor = color; }
     void hideStaticSquare() { m_showStaticSquare = false; }
+    // Persistent server-owned PvP state, independent of target/hover squares.
+    void setPvpSquare(uint8 color) { m_showPvpSquare = color != 0xff; m_pvpSquareColor = Color::from8bit(color); }
 
     void setInformationColor(const Color& color) { m_useCustomInformationColor = true; m_informationColor = color; }
     void resetInformationColor() { m_useCustomInformationColor = false; setHealthPercent(getHealthPercent());  }
@@ -260,6 +262,8 @@ protected:
     stdext::boolean<false> m_passable;
     Color m_timedSquareColor;
     Color m_staticSquareColor;
+    Color m_pvpSquareColor;
+    stdext::boolean<false> m_showPvpSquare;
     Color m_nameColor;
     stdext::boolean<false> m_showTimedSquare;
     stdext::boolean<false> m_showStaticSquare;

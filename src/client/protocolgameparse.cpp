@@ -1806,8 +1806,12 @@ void ProtocolGame::parseCreatureMark(const InputMessagePtr& msg)
     int color = msg->getU8();
 
     CreaturePtr creature = g_map.getCreatureById(id);
-    if (creature)
-        creature->addTimedSquare(color);
+    if (creature) {
+        if (creature->isPlayer() && g_game.getProtocolVersion() == 860)
+            creature->setPvpSquare(static_cast<uint8>(color));
+        else
+            creature->addTimedSquare(color);
+    }
     else
         g_logger.traceError("could not get creature");
 }
