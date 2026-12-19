@@ -5576,18 +5576,17 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
     // 5 preferred slots
     std::vector<std::map<std::string, std::string>> preferreds;
     const uint8_t preferredCount = msg->getU8();
-    preferreds.reserve(std::max<uint8_t>(preferredCount, 5));
+    preferreds.reserve(5);
     for (uint8_t i = 0; i < 5; ++i) {
         std::map<std::string, std::string> entry;
-        if (i < preferredCount) {
-            entry["enabled"] = stringifyTaskValue(msg->getU8());
-            entry["preferredRaceId"] = stringifyTaskValue(msg->getU16());
-            entry["unwantedRaceId"] = stringifyTaskValue(msg->getU16());
-        } else {
-            entry["enabled"] = "0";
-            entry["preferredRaceId"] = "0";
-            entry["unwantedRaceId"] = "0";
-        }
+        // The wire format always includes all five slots. preferredCount only
+        // reports how many slots the character has unlocked.
+        const uint8_t enabled = msg->getU8();
+        const uint16_t preferredRace = msg->getU16();
+        const uint16_t unwantedRace = msg->getU16();
+        entry["enabled"] = stringifyTaskValue(i < preferredCount ? enabled : 0);
+        entry["preferredRaceId"] = stringifyTaskValue(preferredRace);
+        entry["unwantedRaceId"] = stringifyTaskValue(unwantedRace);
         preferreds.emplace_back(std::move(entry));
     }
 
