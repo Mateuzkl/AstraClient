@@ -7,6 +7,8 @@ local optionsBox = nil
 local lastSelectedIndex = 0
 local currentTitleId = 0
 local currentTitleEnabled = false
+local NO_TITLE = "(No character title selected)"
+local currentTitleName = NO_TITLE
 local currentTitleList = {}
 
 local checkImages = {
@@ -31,7 +33,8 @@ function Titles.initPanel()
 	currentTitleId = 0
 	lastSelectedIndex = 0
 	currentTitleEnabled = false
-	currentTitleLisr = {}
+	currentTitleName = NO_TITLE
+	currentTitleList = {}
 
 	if optionsBox then
 		optionsBox:destroy()
@@ -50,6 +53,14 @@ end
 
 function Titles.parseData(currentTitle, list)
 	currentTitleId = currentTitle
+	currentTitleEnabled = false
+	currentTitleName = NO_TITLE
+	for _, data in ipairs(list) do
+		if data.id == currentTitle then
+			currentTitleEnabled = data.unlocked
+			currentTitleName = data.name
+		end
+	end
 	currentTitleList = list
 	table.sort(list, function(a, b) return a.name:lower() < b.name:lower() end)
 	Titles.show()
@@ -64,7 +75,6 @@ function Titles.show(selectedOption)
 		return true
 	end
 
-	local currentTitleName = "(No character title selected)"
 	local filterOptionId = "allBox"
 
 	if selectedOption then
@@ -115,8 +125,6 @@ function Titles.show(selectedOption)
 		unlockedWidget:setImageSource(checkImages[data.unlocked])
 		if data.id == currentTitleId then
 			nameWidget:setColor("#ff9854")
-			currentTitleName = data.name
-			currentTitleEnabled = data.unlocked
 		end
 
 		:: continue ::
@@ -168,7 +176,7 @@ function Titles.selectTitle(list, selected, oldSelection)
 	local editButton = selected:recursiveGetChildById("editButton")
 
 	local textColor = currentTitleId == selected.titleData.id and "#ff9854" or "#f4f4f4"
-	local buttonEnabled = (not selected.titleData.permanent or selected.titleData.unlocked)
+	local buttonEnabled = selected.titleData.unlocked or currentTitleId == selected.titleData.id
 
 	nameWidget:setColor(textColor)
 	descriptionWidget:setVisible(true)
@@ -196,22 +204,12 @@ function Titles.onEditTitle()
     menu:setGameMenu(true)
 	if equippedTitle then
     	menu:addOption("Remove current character title", function()
-			if currentTitleEnabled then
-				g_game.updateCharacterTitle(0)
-			end
-
-			currentTitleId = 0
-			currentTitleEnabled = false
-			Titles.show()
+			-- The server answers with the title list, which updates the view.
+			g_game.updateCharacterTitle(0)
 	 	end)
 	else
 		menu:addOption("Set as character title", function()
-			if titleData.unlocked then
-				g_game.updateCharacterTitle(titleData.id)
-			end
-			
-			currentTitleId = titleData.id
-			Titles.show()
+			g_game.updateCharacterTitle(titleData.id)
 	 	end)
 	end
 
