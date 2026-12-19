@@ -825,7 +825,7 @@ local function applyResponsiveScale()
   local modals = findVisibleModalWindows()
   local modal = modals[#modals]
   activeModalWindow = modal
-  local target = modal and computeModalFitScale(modals, baseScale) or baseScale
+  local target = math.max(1.0, modal and computeModalFitScale(modals, baseScale) or baseScale)
   local live = getLiveScale()
   if math.abs(target - live) > 0.02 then
     lastAppliedScale = target

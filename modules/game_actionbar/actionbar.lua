@@ -1524,15 +1524,8 @@ function updateButton(button)
   if isMobileWeb() then
     button.item.onMousePress = function(self, mousePos, mouseButton)
       button._mobilePressPos = { x = mousePos.x, y = mousePos.y }
+      -- A long press arrives as a right click, which opens the slot menu.
       button._mobileSkipClick = false
-      removeEvent(button._mobileHoldEvent)
-      button._mobileHoldEvent = scheduleEvent(function()
-        button._mobileHoldEvent = nil
-        button._mobileSkipClick = true
-        if button.onMouseRelease then
-          button.onMouseRelease(button, mousePos, MouseRightButton)
-        end
-      end, 450)
       return false
     end
     button.item.onMouseMove = function(self, mousePos)
@@ -1540,16 +1533,12 @@ function updateButton(button)
         local dx = math.abs(mousePos.x - button._mobilePressPos.x)
         local dy = math.abs(mousePos.y - button._mobilePressPos.y)
         if dx > 10 or dy > 10 then
-          removeEvent(button._mobileHoldEvent)
-          button._mobileHoldEvent = nil
           button._mobileSkipClick = true
         end
       end
       return false
     end
     button.item.onMouseRelease = function(self, mousePos, mouseButton)
-      removeEvent(button._mobileHoldEvent)
-      button._mobileHoldEvent = nil
       button._mobilePressPos = nil
       return false
     end

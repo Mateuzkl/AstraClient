@@ -5792,8 +5792,6 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
         }
         readTaskBoostTimer(msg, header, "killBoostRemaining");
 
-        readTaskBoostTimer(msg, header, "killBoostRemaining");
-
         g_lua.callGlobalField("g_game", "onBountyTaskData", header, monsters, talisman, preferreds,
                               availableCreatures, preferredClearCost);
         return;
