@@ -5,6 +5,7 @@
 // mistura bytes com a anterior e voltar atras e so trocar a pasta.
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { hash, checkSprPages } = require('./browser_bundle.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -15,11 +16,19 @@ const companions = ['device-redirect.js'];
 const emblem = 'data/images/astra-client-emblem.png';
 const shared = ['runtime.js', 'spr-pager.js', 'config.js', 'security.js', 'credentials.js'];
 
-function chunksOf(bytes, size) {
+const gzip = bytes => zlib.gzipSync(bytes, { level: 9 });
+// O Range do HTTP nao aceita compressao, entao cada bloco tambem sai como um arquivo .gz.
+function chunksOf(bytes, size, out) {
   const chunks = [];
   for (let at = 0; at < bytes.length; at += size) {
-    const slice = bytes.subarray(at, at + size);
-    chunks.push({ size: slice.length, sha256: hash(slice) });
+    const slice = bytes.subarray(at, at + size), chunk = { size: slice.length, sha256: hash(slice) };
+    if (out) {
+      const packed = gzip(slice);
+      chunk.packed = 'data/' + chunk.sha256 + '.gz';
+      chunk.packedSize = packed.length;
+      fs.writeFileSync(path.join(out, chunk.packed), packed);
+    }
+    chunks.push(chunk);
   }
   return chunks;
 }
@@ -28,6 +37,7 @@ function release(dist, out, version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Versao deve ser x.y.z');
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error('A pasta de saida precisa estar vazia');
   fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(out, 'data'));
 
   const build = JSON.parse(fs.readFileSync(path.join(dist, 'asset-manifest.json'), 'utf8'));
   const sprites = JSON.parse(fs.readFileSync(path.join(dist, 'spr-manifest.json'), 'utf8'));
@@ -54,12 +64,12 @@ function release(dist, out, version) {
   }
   fs.writeFileSync(path.join(out, 'deferred-manifest.json'), JSON.stringify(artwork));
 
-  const chunkSize = 4 * 1024 * 1024;
+  const chunkSize = 4 * 1024 * 1024, chunks = chunksOf(data, chunkSize, out);
   const deferredBytes = artwork.files.reduce((sum, entry) => sum + entry.size, 0);
   fs.writeFileSync(path.join(out, 'asset-manifest.json'), JSON.stringify({
     schema: 1, version: '8.60', release: version, packageName: build.packageName, uuid: build.uuid,
-    file: dataFile, size: data.length, chunkSize, chunks: chunksOf(data, chunkSize),
-    bootPackageBytes: data.length, deferredPackageBytes: deferredBytes,
+    file: dataFile, size: data.length, chunkSize, chunks,
+    bootPackageBytes: data.length, bootDownloadBytes: chunks.reduce((sum, chunk) => sum + chunk.packedSize, 0), deferredPackageBytes: deferredBytes,
     sprMode: 'paged', sprManifest: 'spr-manifest.json', sprUuid: sprites.uuid,
     engineUuid: hash(Buffer.concat([engine, wasm])), wasmFile,
     artifacts: { [dataFile]: data.length, 'astraclient.js': engine.length, [wasmFile]: wasm.length },
@@ -80,7 +90,10 @@ function release(dist, out, version) {
     html = html.replace(address, '$1' + name + '?v=' + hash(fs.readFileSync(path.join(out, name))).slice(0, 20) + '"');
   }
   fs.writeFileSync(path.join(out, 'mobile.html'), html);
-  return { version, boot: data.length, wasm: wasm.length, artwork: artwork.files.length, deferredBytes };
+  // Para servidores com gzip_static: o motor tem 6 MiB e cai para menos de um terco.
+  for (const name of fs.readdirSync(out).filter(file => /\.(?:js|css|html|json|wasm)$/.test(file) && file !== 'config.js'))
+    fs.writeFileSync(path.join(out, name + '.gz'), gzip(fs.readFileSync(path.join(out, name))));
+  return { version, boot: data.length, bootDownload: chunks.reduce((sum, chunk) => sum + chunk.packedSize, 0), wasm: wasm.length, artwork: artwork.files.length, deferredBytes };
 }
 
 module.exports = { release, chunksOf };

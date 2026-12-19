@@ -207,10 +207,39 @@
     window.ASTRA_DATA_FILE = manifest.file;
     el('launcher-version').textContent = manifest.version;
   }
+  const fetchData = range => range && range.packed
+    ? fetch(range.packed, { credentials: 'same-origin' }) // Named by its hash.
+    : fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} });
+  function engineUrl() {
+    const source = el('astra-engine').content.querySelector('script[src]');
+    if (!source) throw new Error('Browser engine script is missing. Rebuild the bundle.');
+    const url = new URL(source.src, location.href);
+    url.searchParams.set('v', window.ASTRA_ENGINE_VERSION || 'development');
+    return url.href;
+  }
+  // The engine used to start downloading only after the game data. Fetch and
+  // compile it while the player is still on this page; a failure here changes
+  // nothing, the engine loads by itself later and reports its own error.
+  function prepareEngine() {
+    if (!self.crossOriginIsolated || Module.instantiateWasm || typeof WebAssembly.compileStreaming !== 'function') return;
+    const hint = document.createElement('link');
+    hint.rel = 'preload'; hint.as = 'script'; hint.href = engineUrl();
+    document.head.appendChild(hint);
+    const compileStarted = performance.now(), address = new URL(manifest.wasmFile, location.href).href;
+    const compile = () => WebAssembly.compileStreaming(fetch(address, { credentials: 'same-origin' }));
+    const compiled = compile();
+    compiled.then(() => { telemetry.engineCompiledMs = Math.round(performance.now() - compileStarted); report(); }, () => {});
+    Module.instantiateWasm = (imports, done) => {
+      compiled.catch(compile)
+        .then(module => WebAssembly.instantiate(module, imports).then(instance => done(instance, module)))
+        .catch(error => window.AstraLauncher.failed('WebAssembly instantiate failed: ' + (error.message || error)));
+      return {};
+    };
+  }
   async function download() {
     if (!store) throw new Error('Armazenamento indisponível. Use Jogar para carregar os dados nesta sessão.');
     running = 'install'; update();
-    await api.install(store, manifest, (range) => fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} }),
+    await api.install(store, manifest, fetchData,
       (bytes, total, network = bytes) => { telemetry.downloadBytes = network; progress(bytes, total, 'Atualizando dados do jogo…'); });
     current = 'installed';
     message('Dados do jogo atualizados. Pronto para jogar.');
@@ -293,7 +322,7 @@
       telemetry.cacheIntegrityMode = 'download';
       const downloadStarted = performance.now();
       data = await api.fetchPackage(store, manifest,
-        (range) => fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} }),
+        fetchData,
         (bytes, total, network = bytes) => {
           telemetry.downloadBytes = network;
           progress(bytes, total, 'Carregando dados do jogo no navegador…');
@@ -328,13 +357,9 @@
       el('astra-web-options-panel').hidden = false;
       el('astra-web-options-button').setAttribute('aria-expanded', 'true');
     }
-    const source = el('astra-engine').content.querySelector('script[src]');
-    if (!source) throw new Error('Browser engine script is missing. Rebuild the bundle.');
-    const script = document.createElement('script');
+    const source = engineUrl(), script = document.createElement('script');
     engineScript = script;
-    const engineUrl = new URL(source.src, location.href);
-    engineUrl.searchParams.set('v', window.ASTRA_ENGINE_VERSION || 'development');
-    script.src = engineUrl.href;
+    script.src = source;
     script.onload = () => {
       clearEngineCallbacks();
       if (!startupFailed) setSplashStage(2);
@@ -416,6 +441,7 @@
   (async () => {
     try {
       await loadManifest();
+      prepareEngine();
       try {
         store = await api.openStore(window.indexedDB, location.pathname, manifest.packageName);
         current = await api.state(store, manifest);
