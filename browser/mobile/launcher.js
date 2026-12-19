@@ -25,10 +25,6 @@
       el(`splash-stage-${index}`).setAttribute('data-state', index < splashStage ? 'done' : index === splashStage ? 'active' : 'pending');
   }
   const loadingTips = [
-    'Curiosidade: o Reward Day tem recompensas diferentes nas trilhas Free e Premium.',
-    'A Rotten Blood abre diariamente às 20h, no horário de Brasília.',
-    'Uma guilda que domina o Castle24 recebe bônus de experiência e loot.',
-    'Dica: você pode trocar o elemento da arma com !elemento ou !element.',
     'Se a potion acabou, talvez seja hora de negociar com o monstro.',
     'O loot raro está chegando. O monstro ainda não recebeu o memorando.',
     'Pausa para respirar: até os heróis precisam de alguns segundos para carregar o mundo.'
