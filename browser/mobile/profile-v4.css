@@ -203,8 +203,11 @@ html[data-joystick-side="right"] #astra-mobile-stick {
   opacity: 1;
 }
 
+#astra-mobile-rotate {
+  display: none;
+}
+
 #astra-mobile-stick[hidden],
-#astra-mobile-rotate,
 html[data-astra-modal-open] #astra-mobile-stick {
   display: none !important;
 }

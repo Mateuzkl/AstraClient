@@ -113,10 +113,10 @@
         if (login.hidden || !account.value.trim() || !password.value) return;
         Module.ccall('astra_browser_mobile_login', null, ['string', 'string', 'number'],
           [account.value.trim(), password.value, Number(remember.checked)]);
-        password.value = '';
+        // astraMobileLogin(false) clears the password once the client accepts the attempt.
         document.activeElement?.blur();
       } catch {
-        loginState.textContent = 'Não foi possível carregar os dados. Toque em Entrar para tentar novamente.';
+        loginState.textContent = 'Não foi possível carregar os dados. Recarregue a página para tentar novamente.';
       } finally {
         submit.disabled = false;
       }

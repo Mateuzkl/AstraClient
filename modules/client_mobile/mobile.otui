@@ -1101,16 +1101,3 @@ UIWidget
             id: cfgWebDesktop
             width: 74
             text: Modo PC
-
-  UIWidget
-    id: keypad
-    size: 1 1
-    visible: false
-    phantom: true
-    focusable: false
-    UIWidget
-      id: pointer
-      size: 1 1
-      visible: false
-      phantom: true
-      focusable: false

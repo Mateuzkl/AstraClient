@@ -67,6 +67,8 @@ public:
     bool isIndexed() const { return m_isIndexed; }
     bool isPaged() const { return m_isPaged; }
     bool wasLastSpritePending() const { return m_lastSpritePending; }
+    // Changes whenever a requested page arrives or fails.
+    uint32 getPageRevision() const { return m_pageRevision; }
     void onPagedSprPageLoaded(uint32 pageIndex, std::vector<uint8_t>&& bytes, bool ok);
     size_t getPagedCachePages() const { return m_pagedCache.size(); }
     size_t getPagedCacheBytes() const { return m_pagedCacheBytes; }
@@ -120,6 +122,7 @@ private:
     bool m_isPaged = false;
     bool m_isCompact = false;
     bool m_lastSpritePending = false;
+    uint32 m_pageRevision = 0;
     uint32 m_signature = 0;
     int m_spritesCount = 0;
     int m_spritesOffset = 0;

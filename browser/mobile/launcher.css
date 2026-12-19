@@ -102,7 +102,7 @@ h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
 #astra-launcher:not([data-mode="manage"]) .launcher-main { width: min(800px, calc(100% - 32px)); }
 #launcher-splash { width: 100%; padding: 18px 0 12px; }
 .splash-crest { width: clamp(220px, 28vw, 330px); aspect-ratio: 1; display: grid; place-items: center; position: relative; margin: 0 auto 5px; }
-.splash-crest::before { content: ""; position: absolute; inset: 5%; border-radius: 50%; background: conic-gradient(from -35deg, transparent 0 12%, #c51a32 20%, #f4a64f 33%, transparent 42% 57%, #992033 70%, #ee8647 83%, transparent 92%); opacity: .9; mask: radial-gradient(circle, transparent 66%, #000 67% 69%, transparent 70%); animation: dragon-ring 9s linear infinite; }
+.splash-crest::before { content: ""; position: absolute; inset: 5%; border-radius: 50%; background: conic-gradient(from -35deg, transparent 0 12%, #c51a32 20%, #f4a64f 33%, transparent 42% 57%, #992033 70%, #ee8647 83%, transparent 92%); opacity: .9; -webkit-mask: radial-gradient(circle, transparent 66%, #000 67% 69%, transparent 70%); mask: radial-gradient(circle, transparent 66%, #000 67% 69%, transparent 70%); animation: dragon-ring 9s linear infinite; }
 .splash-crest::after { content: ""; position: absolute; inset: 10%; border-radius: 50%; box-shadow: 0 0 45px #a20e2650, inset 0 0 35px #9c162640; pointer-events: none; }
 .splash-logo { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: screen; filter: drop-shadow(0 12px 25px #000b); }
 .splash-brand { margin: 0 auto 25px; color: #fff1e2; font-size: 13px; font-weight: 800; letter-spacing: .36em; text-shadow: 0 2px 16px #000; }

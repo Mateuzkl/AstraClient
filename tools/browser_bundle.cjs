@@ -323,14 +323,18 @@ function preparePagedSpr(thingsRoot, profileDist) {
   }
   if (!dstMatches) {
     const tmpSpr = dstSpr + '.tmp.' + process.pid;
-    fs.copyFileSync(srcSpr, tmpSpr);
-    fs.utimesSync(tmpSpr, sprStat.atime, sprStat.mtime);
-    fs.renameSync(tmpSpr, dstSpr);
+    try {
+      fs.copyFileSync(srcSpr, tmpSpr);
+      fs.utimesSync(tmpSpr, sprStat.atime, sprStat.mtime);
+      fs.renameSync(tmpSpr, dstSpr);
+    } finally { fs.rmSync(tmpSpr, { force: true }); }
   }
   const sprManifest = buildSprManifest(dstSpr);
   const tmpManifest = manifestPath + '.tmp.' + process.pid;
-  fs.writeFileSync(tmpManifest, JSON.stringify(sprManifest, null, 2) + '\n');
-  fs.renameSync(tmpManifest, manifestPath);
+  try {
+    fs.writeFileSync(tmpManifest, JSON.stringify(sprManifest, null, 2) + '\n');
+    fs.renameSync(tmpManifest, manifestPath);
+  } finally { fs.rmSync(tmpManifest, { force: true }); }
   return sprManifest;
 }
 

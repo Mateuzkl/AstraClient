@@ -725,6 +725,7 @@ ImagePtr SpriteManager::getSpriteImagePaged(int id)
 void SpriteManager::onPagedSprPageLoaded(uint32 pageIndex, std::vector<uint8_t>&& bytes, bool ok)
 {
     m_pendingPages.erase(pageIndex);
+    ++m_pageRevision;
     if (!m_isPaged)
         return;
 

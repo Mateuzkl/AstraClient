@@ -4438,6 +4438,8 @@
     "modules/client_mobile/mobile.lua",
     "modules/client_mobile/mobile.otmod",
     "modules/client_mobile/mobile.otui",
+    "modules/client_mobile/native.lua",
+    "modules/client_mobile/native.otui",
     "modules/client_mobile/touch_scroll.lua",
     "modules/client_options/options.lua",
     "modules/client_options/options.otmod",

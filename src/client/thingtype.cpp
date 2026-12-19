@@ -839,11 +839,17 @@ bool ThingType::drawToImage(const Point& dest, int xPattern, int yPattern, int z
 
 const TexturePtr& ThingType::getTexture(int animationPhase)
 {
+    static const TexturePtr emptyTexture;
     m_lastUsage = g_clock.seconds();
 
     int spriteSize = g_sprites.spriteSize();
     TexturePtr& animationPhaseTexture = m_textures[animationPhase];
     if(!animationPhaseTexture) {
+        // Sprites still downloading: compose again only after a page arrives, or to retry a failed one.
+        if (m_pendingPhase == animationPhase && m_pendingRevision == g_sprites.getPageRevision() &&
+            g_clock.millis() - m_pendingSince < 500)
+            return emptyTexture;
+
         bool useCustomImage = false; 
         if(animationPhase == 0 && !m_customImage.empty())
             useCustomImage = true;
@@ -918,7 +924,9 @@ const TexturePtr& ThingType::getTexture(int animationPhase)
             }
         }
         if (pendingSprites) {
-            static const TexturePtr emptyTexture;
+            m_pendingPhase = animationPhase;
+            m_pendingRevision = g_sprites.getPageRevision();
+            m_pendingSince = g_clock.millis();
             return emptyTexture;
         }
         animationPhaseTexture = std::make_shared<Texture>(fullImage, true, false, false);

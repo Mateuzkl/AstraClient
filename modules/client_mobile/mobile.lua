@@ -4,7 +4,6 @@
 -- Preserves Desktop & Native Mobile paths completely (only activates full v4 layout on mobile browser).
 
 local overlay
-local keypad
 local mobileVitalsHud
 local mobileTargetBar
 local mobileTopRightBar
@@ -21,12 +20,6 @@ local updateCursorEvent
 local initScaleEvent
 local resizeScaleEvent
 local statusTickerEvent
-local zoomInButton
-local zoomOutButton
-local keypadButton
-local keypadEvent
-local keypadMousePos = { x = 0.5, y = 0.5 }
-local keypadTicks = 0
 
 local leftClusterPage = 1 -- 1 = Utilities, 2 = Combat Stances
 local actionMode = nil -- nil | 'look' | 'use'
@@ -1110,7 +1103,7 @@ local function updateLeftClusterVisuals()
     if b6 then b6:setIcon('/images/game/mobile_v4/icon_analyser'); b6:setText(''); b6:setChecked(analyserVisible); b6:setOn(false) end
   else
     local fm = g_game.getFightMode and g_game.getFightMode() or FightBalanced
-    local safe = g_game.isSafeFight and g_game.isSafeFight() or true
+    local safe = not g_game.isSafeFight or g_game.isSafeFight()
     local chase = g_game.getChaseMode and g_game.getChaseMode() == ChaseOpponent or false
     if b1 then b1:setIcon('/images/game/mobile_v4/icon_stance_off'); b1:setText(''); b1:setChecked(fm == FightOffensive); b1:setOn(false) end
     if b2 then b2:setIcon('/images/game/mobile_v4/icon_stance_bal'); b2:setText(''); b2:setChecked(fm == FightBalanced); b2:setOn(false) end
@@ -1601,7 +1594,7 @@ local function bindMenuAndSettings()
     local bLook = rightCombatRow:getChildById('btnLook')
     if bLook then
       bLook.onClick = function()
-        actionMode = (actionMode == 'look') and nil or 'look'
+        actionMode = actionMode ~= 'look' and 'look' or nil
         updateActionModeVisuals()
       end
     end
@@ -1619,7 +1612,7 @@ local function bindMenuAndSettings()
           useObjectInFront()
         else
           lastUseTapMs = now
-          actionMode = (actionMode == 'use') and nil or 'use'
+          actionMode = actionMode ~= 'use' and 'use' or nil
         end
         updateActionModeVisuals()
       end
@@ -2008,18 +2001,13 @@ activateMobileHud = function()
       if overlay and not activeModalWindow then overlay:raise() end
       syncModalViewport()
     end, 350)
-  elseif keypad and keypadButton and keypadButton:isChecked() then
-    keypad:raise()
-    keypad:show()
   end
 end
 
 local function deactivateMobileHud()
   hudStarted = false
   removeEvent(statusTickerEvent)
-  removeEvent(keypadEvent)
   statusTickerEvent = nil
-  keypadEvent = nil
   actionMode = nil
   chatFeedEntries = {}
   chatUnreadCount = 0
@@ -2046,7 +2034,6 @@ local function deactivateMobileHud()
     lastAppliedScale = 0
     applyResponsiveScale()
   end
-  if keypad then keypad:hide() end
 end
 
 -- Bitmap fonts are indexed by cp1252, so accented labels are written as byte escapes.
@@ -2066,8 +2053,14 @@ local function applyAccentedLabels(widget)
   end
 end
 
+local function onPingBack(ping)
+  lastPingMs = ping
+  updateVitalsHud()
+end
+
 function init()
   if not g_app.isMobile() then return end
+  if not isMobileWeb() then return NativeMobile.init() end
 
   equipOpen = getBoolSetting('mobileV4EquipOpen', true)
   analyserVisible = getBoolSetting('mobileV4AnalyserVisible', true)
@@ -2080,7 +2073,6 @@ function init()
 
   overlay = g_ui.displayUI('mobile')
   applyAccentedLabels(overlay)
-  keypad = overlay:getChildById('keypad')
   mobileVitalsHud = overlay:getChildById('mobileVitalsHud')
   mobileTargetBar = overlay:getChildById('mobileTargetBar')
   mobileTopRightBar = overlay:getChildById('mobileTopRightBar')
@@ -2117,14 +2109,6 @@ function init()
     end, 220)
     bindMenuAndSettings()
     applyJoystickSideLayout()
-  else
-    zoomInButton = modules.client_topmenu.addLeftButton('zoomInButton', 'Zoom In', '/images/topbuttons/zoomin', function() g_app.scaleUp() end)
-    zoomOutButton = modules.client_topmenu.addLeftButton('zoomOutButton', 'Zoom Out', '/images/topbuttons/zoomout', function() g_app.scaleDown() end)
-    keypadButton = modules.client_topmenu.addLeftGameToggleButton('keypadButton', 'Keypad', '/images/topbuttons/keypad', function()
-      keypadButton:setChecked(not keypadButton:isChecked())
-      if keypadButton:isChecked() then keypad:show() else keypad:hide() end
-    end)
-    keypadButton:setChecked(true)
   end
 
   initScaleEvent = scheduleEvent(function()
@@ -2139,8 +2123,6 @@ function init()
       applyResponsiveScale()
       applyMapGraphicsOptions()
       hideMobileHelperShortcutBar()
-    else
-      g_app.scale(math.max(g_app.getScale(), 1.5))
     end
   end, 120)
 
@@ -2154,10 +2136,7 @@ function init()
     onGameEnd = deactivateMobileHud,
     onAttackingCreatureChange = updateTargetBar,
     onFollowingCreatureChange = updateTargetBar,
-    onPingBack = function(ping)
-      lastPingMs = ping
-      updateVitalsHud()
-    end
+    onPingBack = onPingBack
   })
   connect(LocalPlayer, {
     onHealthChange = updateVitalsHud,
@@ -2172,10 +2151,10 @@ end
 
 function terminate()
   if not g_app.isMobile() then return end
+  if not isMobileWeb() then return NativeMobile.terminate() end
   removeEvent(initScaleEvent)
   removeEvent(resizeScaleEvent)
   removeEvent(updateCursorEvent)
-  removeEvent(keypadEvent)
   removeEvent(statusTickerEvent)
   removeEvent(modalWatcherEvent)
   uninstallOversizedDragHook()
@@ -2185,7 +2164,6 @@ function terminate()
   initScaleEvent = nil
   resizeScaleEvent = nil
   updateCursorEvent = nil
-  keypadEvent = nil
   statusTickerEvent = nil
   modalWatcherEvent = nil
   activeModalWindow = nil
@@ -2200,7 +2178,8 @@ function terminate()
     onGameStart = activateMobileHud,
     onGameEnd = deactivateMobileHud,
     onAttackingCreatureChange = updateTargetBar,
-    onFollowingCreatureChange = updateTargetBar
+    onFollowingCreatureChange = updateTargetBar,
+    onPingBack = onPingBack
   })
   disconnect(LocalPlayer, {
     onHealthChange = updateVitalsHud,
@@ -2208,16 +2187,12 @@ function terminate()
     onLevelChange = updateVitalsHud
   })
 
-  if zoomInButton then zoomInButton:destroy() end
-  if zoomOutButton then zoomOutButton:destroy() end
-  if keypadButton then keypadButton:destroy() end
   if mobileModalBackdrop and not mobileModalBackdrop:isDestroyed() then mobileModalBackdrop:destroy() end
   mobileModalBackdrop = nil
   if mobileModalBar and not mobileModalBar:isDestroyed() then mobileModalBar:destroy() end
   mobileModalBar = nil
   if overlay then overlay:destroy() end
   overlay = nil
-  keypad = nil
 end
 
 function onRootGeometryChange()
@@ -2230,10 +2205,12 @@ function onRootGeometryChange()
 end
 
 function hide()
+  if not isMobileWeb() then return NativeMobile.hide() end
   if overlay then overlay:hide() end
 end
 
 function show()
+  if not isMobileWeb() then return NativeMobile.show() end
   if overlay then overlay:show() end
 end
 

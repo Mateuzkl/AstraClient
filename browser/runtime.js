@@ -499,6 +499,10 @@
           if (event.isComposing || event.keyCode === 229) return;
           if (event.key === 'Enter') {
             if (isMultiline) return; // Preserve native newline insertion in multiline textarea.
+            if (awaitingTabFocus) { // The next field is not ready: never submit its old value.
+              event.preventDefault();
+              return;
+            }
             composing = false;
             pushMobileTextToEngine(ctrl);
             module.ccall('astra_browser_virtual_key', null, ['number'], [13]);

@@ -1004,7 +1004,7 @@ function init()
         zOut:raise()
         zOut:show()
       end
-      -- Tap compact minimap -> open interactive full-screen map; tap again or press close -> return
+      -- Tap compact minimap -> open the interactive full-screen map; its close button returns here
       local tapStartPos = nil
       minimapWidget.onMousePress = function(self, pos, btn)
         tapStartPos = { x = pos.x, y = pos.y }

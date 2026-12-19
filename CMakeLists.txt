@@ -227,6 +227,17 @@ if(WASM)
             "${CMAKE_SOURCE_DIR}" "${ASTRA_WEB_POLICY}" "${ASTRA_WEB_STAGE}" "${ASTRA_WASM_THINGS_DIR}"
         VERBATIM)
     add_dependencies(${PROJECT_NAME} astra_web_assets)
+    # Switching the profile in an existing build directory replaces the old defaults, not user values.
+    foreach(pair "PTHREAD_POOL_SIZE:THREADS" "INITIAL_MEMORY:INITIAL_MEMORY" "MAXIMUM_MEMORY:MAXIMUM_MEMORY")
+        string(REPLACE ":" ";" pair "${pair}")
+        list(GET pair 0 setting)
+        list(GET pair 1 default)
+        if(DEFINED CACHE{ASTRA_WASM_APPLIED_${default}} AND
+                "${ASTRA_WASM_${setting}}" STREQUAL "$CACHE{ASTRA_WASM_APPLIED_${default}}")
+            unset(ASTRA_WASM_${setting} CACHE)
+        endif()
+        set(ASTRA_WASM_APPLIED_${default} "${ASTRA_WASM_DEFAULT_${default}}" CACHE INTERNAL "")
+    endforeach()
     set(ASTRA_WASM_PTHREAD_POOL_SIZE "${ASTRA_WASM_DEFAULT_THREADS}" CACHE STRING "Number of worker threads created before main()")
     set(ASTRA_WASM_INITIAL_MEMORY "${ASTRA_WASM_DEFAULT_INITIAL_MEMORY}" CACHE STRING "Initial WebAssembly memory in bytes")
     set(ASTRA_WASM_MAXIMUM_MEMORY "${ASTRA_WASM_DEFAULT_MAXIMUM_MEMORY}" CACHE STRING "Maximum WebAssembly memory in bytes")
