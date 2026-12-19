@@ -847,9 +847,6 @@ UIWidget
         id: menuFullscreen
         text: Tela Cheia
       MobileV4MenuTile
-        id: menuWebOptions
-        text: Opcoes Web
-      MobileV4MenuTile
         id: menuLogout
         text: Sair / Logout
 
@@ -1091,13 +1088,9 @@ UIWidget
             spacing: 5
           MobileV4Chip
             id: cfgWebFullscreen
-            width: 74
+            width: 112
             text: Tela Cheia
           MobileV4Chip
-            id: cfgWebOptions
-            width: 74
-            text: Opcoes Web
-          MobileV4Chip
             id: cfgWebDesktop
-            width: 74
+            width: 112
             text: Modo PC

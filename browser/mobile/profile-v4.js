@@ -8,6 +8,21 @@
     return;
   }
 
+  // Phones and tablets get the landscape-only layout from the first paint.
+  // Same test as device-redirect.js; a desktop browser that opens this page
+  // with ?mode=mobile keeps its normal window behaviour.
+  const handheld = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  if (handheld) root.dataset.astraHandheld = '';
+
+  // Web options (performance diagnostics, data check, forget login) are a
+  // development tool. Unreleased builds keep the 'development' engine stamp
+  // (tools/mobile_release.cjs replaces it); a deployment can also opt in with
+  // devTools: true in its trusted config.js.
+  window.AstraDevTools = {
+    enabled: () => window.ASTRA_ENGINE_VERSION === 'development' || window.ASTRA_CONFIG?.devTools === true
+  };
+
   // Restore preferred joystick side before first paint
   try {
     const savedSide = localStorage.getItem('astra-mobile-v4-joystick-side');
@@ -71,6 +86,8 @@
     const webOptionsButton = document.getElementById('astra-web-options-button');
     const webOptionsClose = document.getElementById('astra-web-options-close');
     const viewport = window.visualViewport;
+    const devTools = window.AstraDevTools.enabled();
+    document.getElementById('astra-web-options').hidden = !devTools;
 
     const layoutLogin = () => {
       if (viewport) login.style.setProperty('--login-viewport-height', `${Math.round(viewport.height)}px`);
@@ -137,23 +154,56 @@
         ? 'Ative a rotação automática e vire o celular.'
         : 'Seu navegador não conseguiu abrir a tela cheia.';
       display.hidden = orientationButton.hidden && orientationHint.hidden;
+      // Without fullscreen (iPhone Safari) the rotate card only asks to turn the device.
+      if (rotateButton) rotateButton.hidden = !canFullscreen();
+    };
+
+    // Chrome Android locks the orientation only in fullscreen.
+    // One request at a time: the first-touch handler and a button can share a tap.
+    let landscapeRequest = null;
+    const enterLandscape = () => {
+      if (landscapeRequest) return landscapeRequest;
+      const request = (async () => {
+        if (!document.fullscreenElement) {
+          if (!canFullscreen()) return false;
+          await root.requestFullscreen({ navigationUI: 'hide' });
+        }
+        try { await screen.orientation?.lock?.('landscape'); return true; }
+        catch { return false; } // The rotate card still asks the player to turn the device.
+      })();
+      landscapeRequest = request;
+      const clear = () => { if (landscapeRequest === request) landscapeRequest = null; };
+      request.then(clear, clear);
+      return request;
     };
 
     const toggleFullscreenLandscape = async () => {
       fullscreenFailed = false;
       try {
-        if (document.fullscreenElement) {
+        if (document.fullscreenElement && !(handheld && portrait.matches)) {
           await document.exitFullscreen();
-        } else if (canFullscreen()) {
-          await root.requestFullscreen();
-          try { await screen.orientation?.lock?.('landscape'); }
-          catch { /* The device can still rotate normally. */ }
+        } else {
+          await enterLandscape();
         }
       } catch {
         fullscreenFailed = true;
       }
       syncDisplay();
     };
+
+    // Ask once, on the first touch the browser accepts as a user gesture.
+    // Leaving fullscreen later is the player's choice; the rotate card and the
+    // in-game Tela Cheia entry bring it back.
+    if (handheld) {
+      const gestures = ['pointerup', 'touchend', 'click', 'keydown'];
+      const firstGesture = event => {
+        if (event.target?.closest?.('a[href]')) return; // "Abrir modo PC" navigates away.
+        gestures.forEach(type => removeEventListener(type, firstGesture, true));
+        if (document.fullscreenElement) return;
+        enterLandscape().catch(() => { fullscreenFailed = true; }).finally(syncDisplay);
+      };
+      gestures.forEach(type => addEventListener(type, firstGesture, { capture: true, passive: true }));
+    }
 
     orientationButton.addEventListener('click', toggleFullscreenLandscape);
     rotateButton?.addEventListener('click', toggleFullscreenLandscape);
@@ -167,7 +217,7 @@
       toggleFullscreenLandscape();
     });
     window.AstraMobileBridge.register('weboptions', () => {
-      if (!webOptionsPanel) return;
+      if (!devTools || !webOptionsPanel) return;
       webOptionsPanel.hidden = !webOptionsPanel.hidden;
       webOptionsButton?.setAttribute('aria-expanded', String(!webOptionsPanel.hidden));
     });
@@ -241,16 +291,23 @@
 
     // Mobile browser chrome can resize the canvas without a window resize.
     // Feed the resulting CSS dimensions through the engine's normal handler.
+    // A rotation or the browser bar sliding away resizes the canvas on many
+    // consecutive frames; each resize makes the engine rebuild its framebuffers.
+    // Wait until the size settles and skip sizes the engine already has.
     if (typeof ResizeObserver === 'function') {
-      let pending = false;
+      let settleTimer = 0, lastWidth = -1, lastHeight = -1;
+      const flush = () => {
+        settleTimer = 0;
+        const rect = origGetCanvasRect();
+        const width = Math.round(rect.width), height = Math.round(rect.height);
+        if (width === lastWidth && height === lastHeight) return;
+        lastWidth = width; lastHeight = height;
+        applyModalViewportFit();
+        window.dispatchEvent(new Event('resize'));
+      };
       new ResizeObserver(() => {
-        if (pending) return;
-        pending = true;
-        requestAnimationFrame(() => {
-          pending = false;
-          applyModalViewportFit();
-          window.dispatchEvent(new Event('resize'));
-        });
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(flush, 90);
       }).observe(canvas);
     }
   }, { once: true });

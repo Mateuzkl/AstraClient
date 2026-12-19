@@ -5,9 +5,12 @@ const setAstraStatus = (message) => {
 };
 const credentialNotice = (message, error = false) => {
   document.getElementById('astra-credentials-status').textContent = message;
-  if (error) {
+  // The panel that shows this notice exists for development only.
+  if (error && window.AstraDevTools?.enabled()) {
     document.getElementById('astra-web-options-panel').hidden = false;
     document.getElementById('astra-web-options-button').setAttribute('aria-expanded', 'true');
+  } else if (error) {
+    console.warn('Astra Web:', message);
   }
 };
 let credentialStorage;

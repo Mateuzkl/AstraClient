@@ -185,7 +185,7 @@ local SETTINGS_CHIP_ROWS = {
   { width = 74, 'cfgScaleAuto', 'cfgScaleCompact', 'cfgScaleLarge' },
   { width = 74, 'cfgFps30', 'cfgFps45', 'cfgFps60' },
   { width = 112, 'cfgLights', 'cfgShowFps' },
-  { width = 74, 'cfgWebFullscreen', 'cfgWebOptions', 'cfgWebDesktop' }
+  { width = 112, 'cfgWebFullscreen', 'cfgWebDesktop' }
 }
 
 -- A row keeps 136 units for its label, the padding and the scroll bar.
@@ -1774,9 +1774,6 @@ local function bindMenuAndSettings()
   bindMenu('menuFullscreen', function()
     callBrowserBridge('fullscreen')
   end)
-  bindMenu('menuWebOptions', function()
-    callBrowserBridge('weboptions')
-  end)
   bindMenu('menuSettings', toggleSettingsDrawer)
   bindMenu('menuLogout', function()
     if modules.game_interface and modules.game_interface.tryLogout then
@@ -1887,10 +1884,6 @@ local function bindMenuAndSettings()
   bindCfg('cfgWebFullscreen', function()
     settingsDrawer:hide()
     callBrowserBridge('fullscreen')
-  end)
-  bindCfg('cfgWebOptions', function()
-    settingsDrawer:hide()
-    callBrowserBridge('weboptions')
   end)
   bindCfg('cfgWebDesktop', function()
     settingsDrawer:hide()

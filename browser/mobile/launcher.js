@@ -50,9 +50,12 @@
     };
     tipTimer = setTimeout(rotate, 8000);
   }
+  // Diagnostics are a development tool: a public page follows only the
+  // deployment's trusted config.js and ignores the saved toggle.
+  const devTools = window.AstraDevTools?.enabled() === true;
   let performanceEnabled = window.ASTRA_CONFIG.performance === true;
   const preferenceKey = `astra-performance:${location.pathname}`;
-  try {
+  if (devTools) try {
     const saved = localStorage.getItem(preferenceKey);
     if (saved === 'on' || saved === 'off') performanceEnabled = saved === 'on';
   } catch (_) {} // Private mode can deny localStorage, too.
@@ -92,7 +95,7 @@
         'Saia do modo anônimo, permita o armazenamento deste site, feche outras abas do Astra Web e tente Recarregar / Reparar.'],
       [/manifest|engine\/package mismatch|unexpected length|integrity|incomplete|corrupt|invalid game data|data\.zip|working directory/i,
         'Os arquivos do jogo estão ausentes, incompletos ou incompatíveis.',
-        'Use Recarregar / Reparar. Se persistir após limpar os dados do jogo nas Opções Web, o administrador deve republicar o pacote completo.'],
+        'Use Recarregar / Reparar. Se persistir após usar Limpar dados do jogo, o administrador deve republicar o pacote completo.'],
       [/engine script is missing|unable to load the browser engine|failed to fetch.*(?:\.js|\.wasm)|webassembly.*(?:fetch|compile|instantiate)/i,
         'O mecanismo do Astra Web não carregou corretamente.',
         'Recarregue a página. Se continuar, o administrador deve conferir se os arquivos JS e WASM da mesma compilação foram publicados.'],
@@ -354,8 +357,10 @@
     message(persistent ? 'Dados prontos. Abrindo Astra Web…' : 'Abrindo sem armazenamento permanente; os dados serão carregados novamente no próximo acesso.');
     if (!persistent) {
       el('astra-storage-status').textContent = 'Os dados do jogo não puderam ser salvos neste navegador. Permita o armazenamento do site e evite o modo anônimo.';
-      el('astra-web-options-panel').hidden = false;
-      el('astra-web-options-button').setAttribute('aria-expanded', 'true');
+      if (devTools) {
+        el('astra-web-options-panel').hidden = false;
+        el('astra-web-options-button').setAttribute('aria-expanded', 'true');
+      }
     }
     const source = engineUrl(), script = document.createElement('script');
     engineScript = script;
