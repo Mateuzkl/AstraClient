@@ -103,7 +103,7 @@ local function formatCompactNumber(n)
   local a = math.abs(n)
   if a >= 10000000 then
     return string.format('%s%.1fM', sign, a / 1000000)
-  elseif a >= 1000000 then
+  elseif a >= 999500 then -- Would round up to 1000k.
     return string.format('%s%.2fM', sign, a / 1000000)
   elseif a >= 100000 then
     return string.format('%s%.0fk', sign, a / 1000)
@@ -590,7 +590,7 @@ local function computeModalFitScale(modals, baseScale)
   local fitW = size.width / (mw + 180)
   local fitH = size.height / (mh + 40)
   local desired = math.min(baseScale, fitW, fitH)
-  desired = clamp(math.floor(desired * 20 + 0.5) / 20, 1.0, baseScale)
+  desired = clamp(math.floor(desired * 20 + 0.5) / 20, math.min(1.0, baseScale), baseScale)
   return withHelperPinchZoom(desired,modals,size)
 end
 
