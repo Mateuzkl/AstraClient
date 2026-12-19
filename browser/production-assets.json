@@ -4533,7 +4533,6 @@
     "modules/game_actionbar/sideactionbar.otui",
     "modules/game_actionbar/spell.otui",
     "modules/game_actionbar/text.otui",
-    "modules/game_autoloot/autoloot.lua",
     "modules/game_battle/BattleClass.lua",
     "modules/game_battle/battle.lua",
     "modules/game_battle/battle.otmod",
