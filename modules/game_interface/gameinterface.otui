@@ -549,10 +549,7 @@ UIWidget
       anchors.right: bottomSplitter.right
       anchors.top: bottomSplitter.top
       margin-top: 6
-    $mobile:
-      anchors.left: gameLeftPanels.right
-      anchors.right: gameRightPanels.left
-      anchors.bottom: gameBottomPanel.top
+    // Phones place it in gameinterface.lua: a $mobile style would be applied again on every state change.
     layout:
       type: verticalBox
       fit-children: true
@@ -610,11 +607,6 @@ UIWidget
       anchors.left: gameBottomCooldownPanel.left
       anchors.right: gameBottomCooldownPanel.right
       anchors.top: gameBottomCooldownPanel.bottom
-      anchors.bottom: parent.bottom
-
-    $mobile:
-      anchors.left: gameLeftPanels.right
-      anchors.right: gameRightPanels.left
       anchors.bottom: parent.bottom
 
   UIWidget

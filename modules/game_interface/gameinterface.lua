@@ -439,6 +439,15 @@ function init()
 
   gameMapPanel:insertLuaCall("onGeometryChange")
   setupLeftActions()
+  if g_app.isMobile() and not isMobileWeb() then
+    for _, panel in ipairs({ gameBottomActionPanel, gameBottomPanel }) do
+      panel:breakAnchors()
+      panel:addAnchor(AnchorLeft, 'gameLeftPanels', AnchorRight)
+      panel:addAnchor(AnchorRight, 'gameRightPanels', AnchorLeft)
+    end
+    gameBottomActionPanel:addAnchor(AnchorBottom, 'gameBottomPanel', AnchorTop)
+    gameBottomPanel:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+  end
   if isMobileWeb() then
     -- Hide legacy stretched desktop/mobile action column completely; v4 uses dedicated client_mobile HUD + mobileActionBar
     gameLeftActions:hide()
