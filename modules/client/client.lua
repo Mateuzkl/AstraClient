@@ -93,7 +93,7 @@ function init()
     --if g_resources.getLayout() == "mobile" then
       --g_window.setMinimumSize({ width = 640, height = 360 })
     --else
-      local minSize = { width = 1490, height = 714 }
+      local minSize = (g_app.isMobile() and g_platform.isBrowser()) and { width = 320, height = 240 } or { width = 1490, height = 714 }
       if isX11 then
         minSize.width = math.max(1, math.min(minSize.width, displaySize.width))
         minSize.height = math.max(1, math.min(minSize.height, displaySize.height))
@@ -115,7 +115,9 @@ function init()
       size.width = math.max(1, math.min(size.width, displaySize.width))
       size.height = math.max(1, math.min(size.height, displaySize.height))
     end
-    g_window.resize(size)
+    if not (g_app.isMobile() and g_platform.isBrowser()) then
+      g_window.resize(size)
+    end
 
     -- window position, default is the screen center
     local defaultPos = { x = (displaySize.width - size.width)/2,
@@ -189,7 +191,9 @@ end
 function onGameStart()
   local benchmark = g_clock.millis()
 
-  if LoadedPlayer:isLoaded() then
+  if g_app.isMobile() and g_platform.isBrowser() then
+    g_window.setTitle("Astra Client · Em jogo")
+  elseif LoadedPlayer:isLoaded() then
     local function extractNumbers(str)
       local numbers = str:match("%d+")
       return numbers or false

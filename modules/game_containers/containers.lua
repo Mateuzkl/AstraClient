@@ -1,5 +1,155 @@
 local filters = {}
 
+local function isMobileWeb()
+  return g_app ~= nil and g_platform ~= nil and g_app.isMobile ~= nil and g_platform.isBrowser ~= nil
+    and g_app.isMobile() and g_platform.isBrowser()
+end
+
+local function styleMobileFloatingContainer(containerWindow, container)
+  containerWindow.mobileFloatingContainer = true
+  containerWindow.mobileHeaderHeight = 28
+  containerWindow.minimizedHeight = 26
+  containerWindow:setWidth(176)
+  containerWindow:setImageSource('/images/game/mobile_v4/panel_dark')
+  containerWindow:setImageBorder(5)
+  containerWindow:setBorderWidth(1)
+  containerWindow:setBorderColor('#8b7048')
+  containerWindow:setColor('#00000000')
+  containerWindow:setDraggable(true)
+
+  local topBar = containerWindow:getChildById('miniwindowTopBar')
+  if topBar then
+    topBar:setHeight(24)
+    topBar:setImageSource('/images/game/mobile_v4/panel_header')
+    topBar:setImageBorder(3)
+    topBar:setMarginTop(1)
+    topBar:setMarginLeft(1)
+    topBar:setMarginRight(1)
+    local titleLbl = topBar:getChildById('mobileTitleLabel')
+    if not titleLbl then
+      titleLbl = g_ui.createWidget('Label', topBar)
+      titleLbl:setId('mobileTitleLabel')
+      titleLbl:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+      titleLbl:addAnchor(AnchorRight, 'parent', AnchorRight)
+      titleLbl:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
+      titleLbl:setMarginLeft(23)
+      titleLbl:setMarginRight(66)
+      titleLbl:setFont('verdana-9px-bold')
+      titleLbl:setColor('#f5e0b0')
+      titleLbl:setTextAlign(AlignLeftCenter)
+      titleLbl:setPhantom(true)
+    end
+    titleLbl:setText(containerWindow:getText() or '')
+  end
+
+  local icon = containerWindow:getChildById('containerItemWidget')
+  if icon then
+    icon:setSize({ width = 16, height = 16 })
+    icon:setMarginTop(5)
+    icon:setMarginLeft(5)
+  end
+
+  local closeBtn = containerWindow:getChildById('closeButton')
+  if closeBtn then
+    closeBtn:setSize({ width = 20, height = 20 })
+    closeBtn:setMarginTop(3)
+    closeBtn:setMarginRight(3)
+  end
+
+  local minBtn = containerWindow:getChildById('minimizeButton')
+  if minBtn then
+    minBtn:setSize({ width = 20, height = 20 })
+    minBtn:setMarginRight(2)
+  end
+
+  local lockBtn = containerWindow:getChildById('lockButton')
+  if lockBtn then
+    lockBtn:setVisible(false)
+    lockBtn:setWidth(0)
+  end
+
+  local upBtn = containerWindow:getChildById('upButton')
+  if upBtn and minBtn then
+    upBtn:breakAnchors()
+    upBtn:addAnchor(AnchorTop, 'minimizeButton', AnchorTop)
+    upBtn:addAnchor(AnchorRight, 'minimizeButton', AnchorLeft)
+    upBtn:setMarginRight(2)
+    upBtn:setSize({ width = 20, height = 20 })
+  end
+
+  local filterBtn = containerWindow:getChildById('filterContainer')
+  if filterBtn then
+    filterBtn:breakAnchors()
+    if container:hasParent() and upBtn then
+      filterBtn:addAnchor(AnchorTop, 'upButton', AnchorTop)
+      filterBtn:addAnchor(AnchorRight, 'upButton', AnchorLeft)
+    elseif minBtn then
+      filterBtn:addAnchor(AnchorTop, 'minimizeButton', AnchorTop)
+      filterBtn:addAnchor(AnchorRight, 'minimizeButton', AnchorLeft)
+    end
+    filterBtn:setMarginRight(2)
+    filterBtn:setMarginTop(0)
+    filterBtn:setSize({ width = 18, height = 18 })
+  end
+
+  local contents = containerWindow:getChildById('contentsPanel')
+  if contents then
+    contents:setMarginTop(27)
+    contents:setPaddingLeft(5)
+    contents:setPaddingRight(2)
+  end
+
+  local scrollBar = containerWindow:getChildById('miniwindowScrollBar')
+  if scrollBar then
+    scrollBar:setMarginTop(27)
+  end
+  if icon then icon:raise() end
+  if filterBtn then filterBtn:raise() end
+  if upBtn then upBtn:raise() end
+  if minBtn then minBtn:raise() end
+  if closeBtn then closeBtn:raise() end
+end
+
+local function placeMobileFloatingContainer(containerWindow)
+  local root = m_interface and m_interface.getRootPanel and m_interface.getRootPanel()
+  if not root or not containerWindow or containerWindow:isDestroyed() then return end
+  local rw, rh = root:getWidth(), root:getHeight()
+  if rw <= 0 or rh <= 0 then return end
+  local cw = containerWindow:getWidth()
+  local ch = containerWindow:getHeight()
+
+  if containerWindow.mobileSavedPos then
+    local sx = math.max(4, math.min(rw - cw - 4, containerWindow.mobileSavedPos.x))
+    local sy = math.max(36, math.min(rh - ch - 4, containerWindow.mobileSavedPos.y))
+    containerWindow:breakAnchors()
+    containerWindow:setPosition({ x = sx, y = sy })
+    containerWindow:bindRectToParent()
+    return
+  end
+
+  local existingCount = 0
+  for _, c in pairs(g_game.getContainers()) do
+    if c.window and c.window ~= containerWindow and not c.window:isDestroyed() and c.window:isVisible() then
+      existingCount = existingCount + 1
+    end
+  end
+
+  local equipOpen = modules.client_mobile and modules.client_mobile.isEquipOpen and modules.client_mobile.isEquipOpen()
+  local rightClearance = (equipOpen and rw >= 350) and 136 or 6
+  local baseX = rw - rightClearance - cw
+  local baseY = 38 -- cleanly below mobileTopRightBar (which occupies y = 4..34)
+  local tx = baseX - (existingCount % 4) * 22
+  local ty = baseY + (existingCount % 4) * 24
+  tx = math.max(6, math.min(rw - cw - 4, tx))
+  ty = math.max(36, math.min(math.max(36, rh - ch - 52), ty))
+
+  containerWindow:breakAnchors()
+  containerWindow:setPosition({ x = tx, y = ty })
+  containerWindow:bindRectToParent()
+  containerWindow.mobileSavedPos = containerWindow:getPosition()
+end
+
+
 local ContainerConfig = {
   sortContainerFirst = false,
   sortNestedContainers = false,
@@ -131,10 +281,18 @@ end
 
 function onContainerOpen(container, previousContainer)
   local containerWindow
+  local mobileFloat = isMobileWeb()
   if previousContainer then
     containerWindow = previousContainer.window
     previousContainer.window = nil
     previousContainer.itemsPanel = nil
+  elseif mobileFloat then
+    local rootPanel = m_interface.getRootPanel()
+    containerWindow = g_ui.createWidget('ContainerWindow', rootPanel)
+    if not containerWindow then
+      return false
+    end
+    containerWindow:raise()
   else
     containerWindow = g_ui.createWidget('ContainerWindow', m_interface.getContainerPanel())
     if not m_interface.addToPanels(containerWindow) then
@@ -178,6 +336,13 @@ function onContainerOpen(container, previousContainer)
   end
 
   containerWindow.onMousePress = function(widget, mousePos, mouseButton)
+    if mobileFloat then
+      containerWindow:raise()
+      local inHeader = mousePos and (mousePos.y - containerWindow:getY()) <= (containerWindow.mobileHeaderHeight or 28)
+      containerWindow:setDraggable(inHeader)
+      return false
+    end
+
     xToleranceLeft = containerWindow:getX() + 5
     xToleranceRight = containerWindow:getX() + containerWindow:getWidth() - 5
     yToleranceTop = containerWindow:getY() + 2
@@ -295,6 +460,26 @@ function onContainerOpen(container, previousContainer)
       end
     end
     
+    if mobileFloat then
+      styleMobileFloatingContainer(containerWindow, container)
+      local cols = math.max(1, layout:getNumColumns())
+      local filledLines = math.max(math.ceil(math.max(container:getItemsCount(), 4) / cols), 1)
+      local visibleLines = math.min(filledLines, 4)
+      local targetContentH = visibleLines * (cellSize.height + 3) + 6
+      local rootPanel = m_interface.getRootPanel()
+      local maxWinH = rootPanel and math.max(96, rootPanel:getHeight() - 134) or 190
+      local desiredH = math.min(maxWinH, 32 + targetContentH + (container:hasPages() and 26 or 0))
+      containerWindow:setHeight(desiredH)
+      containerWindow:setup()
+      styleMobileFloatingContainer(containerWindow, container)
+      placeMobileFloatingContainer(containerWindow)
+      containerWindow:raise()
+      if modules.client_mobile and modules.client_mobile.onContainersChanged then
+        modules.client_mobile.onContainersChanged()
+      end
+      return
+    end
+
     if not previousContainer then
       containerWindow:setHeight(30)
       if not m_interface.addToPanels(containerWindow) then
@@ -322,12 +507,18 @@ function onContainerOpen(container, previousContainer)
 
     containerWindow:setup()
     containerWindow:setColor(ContainerConfig.moveManualSort and "#C28400" or "#909090")
+    if isMobileWeb() and modules.client_mobile and modules.client_mobile.onContainersChanged then
+      modules.client_mobile.onContainersChanged()
+    end
   end)
 
 end
 
 function onContainerClose(container)
   destroy(container)
+  if isMobileWeb() and modules.client_mobile and modules.client_mobile.onContainersChanged then
+    modules.client_mobile.onContainersChanged()
+  end
 end
 
 function onContainerChangeSize(container, size)

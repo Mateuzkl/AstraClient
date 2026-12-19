@@ -48,6 +48,7 @@ protected:
 
     TexturePtr m_sprite;
     uint32 m_spriteId;
+    uint32 m_spriteRevision{0};
     Color m_spriteColor;
 
     stdext::boolean<true> m_spriteVisible;

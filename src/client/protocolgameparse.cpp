@@ -5790,7 +5790,6 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
             readTaskCreatureDisplay(msg, entry);
             availableCreatures.emplace_back(std::move(entry));
         }
-
         readTaskBoostTimer(msg, header, "killBoostRemaining");
 
         g_lua.callGlobalField("g_game", "onBountyTaskData", header, monsters, talisman, preferreds,

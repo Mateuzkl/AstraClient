@@ -7,6 +7,8 @@ local function reset(overrides)
     GameSpritesU32 = 1, GameIdleAnimations = 2, GameEnhancedAnimations = 3,
     tr = string.format, resolvepath = function(path) return path end,
     g_logger = {info = function() end, error = function() end},
+    g_platform = {isBrowser = function() return state.browser == true end},
+    g_app = {isMobile = function() return state.mobile == true end},
     g_settings = {getNode = function() return {data = state.path, sprites = state.path} end},
     g_resources = {
       getGeneration = function() return 1 end,
@@ -116,3 +118,16 @@ for _, failure in ipairs({'failDat', 'failSpr'}) do
 end
 
 print('Indexed SPR production lifecycle: OK')
+
+do
+  -- The mobile web client has no sprite file until its paged catalog is mounted.
+  local state, env = reset({browser = true, mobile = true, indexed = false})
+  env.load()
+  assert(state.datCalls == 0 and state.sprCalls == 0 and not env.isLoaded(), 'mobile web must wait for its sprite catalog')
+  state.indexed, state.expectedU32 = true, true
+  env.load()
+  assert(env.isLoaded() and state.datCalls == 1 and state.sprCalls == 1, 'mobile web must load once the catalog is mounted')
+  state, env = reset({browser = true, indexed = false})
+  env.load()
+  assert(state.datCalls == 1 and state.sprCalls == 1, 'desktop web must not wait')
+end

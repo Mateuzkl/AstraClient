@@ -1,0 +1,45 @@
+// Astra Web Mobile v4 - Real Paginated Touch Action Bar Grid (2 rows x 4 cols: [1/4] + 7 real slots = 28 slots).
+// Anchored cleanly at bottom-right above the 5-button Combat Row; replaces Desktop horizontal F1-F8 bar completely.
+
+Panel
+  id: mobileActionBar
+  size: 165 81
+  focusable: false
+  phantom: true
+
+  Panel
+    id: tabBar
+    anchors.fill: parent
+    focusable: false
+    phantom: true
+    clipping: false
+
+  UIButton
+    id: pageButton
+    size: 39 39
+    anchors.top: parent.top
+    anchors.left: parent.left
+    image-source: /images/game/mobile_v4/btn_normal
+    image-border: 5
+    font: verdana-9px-bold
+    color: #f4dc90
+    text: 1/4
+    text-align: center
+    text-offset: 0 -4
+    focusable: false
+    opacity: 0.94
+    @onClick: modules.game_actionbar.advanceMobilePage()
+
+    $pressed:
+      image-source: /images/game/mobile_v4/btn_pressed
+
+    Label
+      id: pageDots
+      font: verdana-8px-rounded
+      color: #f2d478
+      anchors.bottom: parent.bottom
+      anchors.horizontalCenter: parent.horizontalCenter
+      margin-bottom: 3
+      text: * o o o
+      text-auto-resize: true
+      phantom: true

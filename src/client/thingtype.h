@@ -379,6 +379,8 @@ private:
     std::vector<int> m_spritesIndex;
     std::vector<TexturePtr> m_textures;
     std::vector<std::vector<Rect>> m_texturesFramesRects;
+    struct PendingTexture { uint32 revision = 0; ticks_t since = -1; };
+    std::vector<PendingTexture> m_pendingTextures; // Per animation phase, only while sprites download.
     std::vector<std::vector<Rect>> m_texturesFramesOriginRects;
     std::vector<std::vector<Point>> m_texturesFramesOffsets;
 

@@ -33,9 +33,15 @@ public:
     void terminate();
 
     void clearCache();
+    size_t trimCache(int maxIdleSeconds = 30);
     bool unload(const std::string& fileName);
     void reload();
     size_t getTextureCount() const { return m_textures.size(); }
+#ifdef __EMSCRIPTEN__
+    // Artwork published outside the boot package. The package holds a transparent
+    // stand-in with the real size; the browser fetches the picture on first use.
+    void onDeferredImage(const std::string& path, std::string data, bool ok);
+#endif
 
     void preload(const std::string& fileName) { getTexture(fileName); }
     TexturePtr getTexture(const std::string& fileName);
@@ -43,6 +49,13 @@ public:
     void loadTextureTransparentPixels(const std::string& fileName);
 
 private:
+#ifdef __EMSCRIPTEN__
+    void requestDeferredImage(const std::string& path, bool animated);
+
+    struct DeferredImage { int attempts = 0; bool animated = false; bool pending = false; bool ready = false; };
+    std::unordered_map<std::string, DeferredImage> m_deferred;
+    bool m_deferredListed = false;
+#endif
     std::unordered_map<std::string, TexturePtr> m_textures;
     ScheduledEventPtr m_liveReloadEvent;
     std::list<uint> m_texturesToRelease;

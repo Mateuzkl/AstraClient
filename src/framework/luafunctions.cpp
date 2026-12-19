@@ -116,6 +116,9 @@ void Application::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_platform", "isProcessRunning", &Platform::isProcessRunning, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "getTempPath", &Platform::getTempPath, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "openUrl", &Platform::openUrl, &g_platform);
+#ifdef __EMSCRIPTEN__
+    g_lua.bindSingletonFunction("g_platform", "setMobileLogin", &Platform::setMobileLogin, &g_platform);
+#endif
     g_lua.bindSingletonFunction("g_platform", "openDir", &Platform::openDir, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "getCPUName", &Platform::getCPUName, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "getTotalSystemMemory", &Platform::getTotalSystemMemory, &g_platform);
@@ -153,6 +156,7 @@ void Application::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_app", "exit", &Application::exit, static_cast<Application*>(&g_app));
     g_lua.bindSingletonFunction("g_app", "quick_exit", &Application::quick_exit, static_cast<Application*>(&g_app));
     g_lua.bindSingletonFunction("g_app", "isMobile", &Application::isMobile, static_cast<Application*>(&g_app));
+    g_lua.bindSingletonFunction("g_app", "isMobileLite", &Application::isMobileLite, static_cast<Application*>(&g_app));
     g_lua.bindSingletonFunction("g_app", "restart", &Application::restart, static_cast<Application*>(&g_app));
     g_lua.bindSingletonFunction("g_app", "restartArgs", &Application::restartArgs, static_cast<Application*>(&g_app));
 
@@ -392,6 +396,8 @@ void Application::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_window", "getDisplayWidth", &PlatformWindow::getDisplayWidth, &g_window);
     g_lua.bindSingletonFunction("g_window", "getDisplayHeight", &PlatformWindow::getDisplayHeight, &g_window);
     g_lua.bindSingletonFunction("g_window", "getDisplayDensity", &PlatformWindow::getDisplayDensity, &g_window);
+    g_lua.bindSingletonFunction("g_window", "setMaxPixelRatio", &PlatformWindow::setMaxPixelRatio, &g_window);
+    g_lua.bindSingletonFunction("g_window", "getMaxPixelRatio", &PlatformWindow::getMaxPixelRatio, &g_window);
     g_lua.bindSingletonFunction("g_window", "getUnmaximizedSize", &PlatformWindow::getUnmaximizedSize, &g_window);
     g_lua.bindSingletonFunction("g_window", "getSize", &PlatformWindow::getSize, &g_window);
     g_lua.bindSingletonFunction("g_window", "getWidth", &PlatformWindow::getWidth, &g_window);
@@ -410,6 +416,11 @@ void Application::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_window", "isMaximized", &PlatformWindow::isMaximized, &g_window);
     g_lua.bindSingletonFunction("g_window", "hasFocus", &PlatformWindow::hasFocus, &g_window);
     g_lua.bindSingletonFunction("g_window", "showTextEditor", &PlatformWindow::showTextEditor, &g_window);
+    g_lua.bindSingletonFunction("g_window", "hideTextEditor", &PlatformWindow::hideTextEditor, &g_window);
+    g_lua.bindSingletonFunction("g_window", "consumeTouchGesture", &PlatformWindow::consumeTouchGesture, &g_window);
+    g_lua.bindSingletonFunction("g_window", "openWebProfile", &PlatformWindow::openWebProfile, &g_window);
+    g_lua.bindSingletonFunction("g_window", "toggleWebDiagnostics", &PlatformWindow::toggleWebDiagnostics, &g_window);
+    g_lua.bindSingletonFunction("g_window", "requestWebFullscreen", &PlatformWindow::requestWebFullscreen, &g_window);
     g_lua.bindSingletonFunction("g_window", "flash", &PlatformWindow::flash, &g_window);
     
     // Input
@@ -435,6 +446,8 @@ void Application::registerLuaFunctions()
     g_lua.registerSingletonClass("g_textures");
     g_lua.bindSingletonFunction("g_textures", "preload", &TextureManager::preload, &g_textures);
     g_lua.bindSingletonFunction("g_textures", "clearCache", &TextureManager::clearCache, &g_textures);
+    g_lua.bindSingletonFunction("g_textures", "trimCache", [](int maxIdleSeconds) { return g_textures.trimCache(maxIdleSeconds); });
+    g_lua.bindSingletonFunction("g_textures", "getTextureCount", &TextureManager::getTextureCount, &g_textures);
     g_lua.bindSingletonFunction("g_textures", "unload", &TextureManager::unload, &g_textures);
     g_lua.bindSingletonFunction("g_textures", "reload", &TextureManager::reload, &g_textures);
 

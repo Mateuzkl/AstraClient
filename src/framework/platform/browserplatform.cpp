@@ -42,6 +42,18 @@ ticks_t Platform::getFileModificationTime(std::string file)
     return stat(file.c_str(), &info) == 0 ? static_cast<ticks_t>(info.st_mtime) : 0;
 }
 
+bool Platform::setMobileLogin(bool visible, std::string account, bool remember)
+{
+    // clang-format off
+    return MAIN_THREAD_EM_ASM_INT({
+        if (!Module.astraMobileLogin)
+            return 0;
+        Module.astraMobileLogin(!!$0, UTF8ToString($1), !!$2);
+        return 1;
+    }, visible, account.c_str(), remember) != 0;
+    // clang-format on
+}
+
 bool Platform::openUrl(std::string url, bool)
 {
     // clang-format off

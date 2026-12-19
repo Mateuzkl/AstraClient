@@ -839,11 +839,20 @@ bool ThingType::drawToImage(const Point& dest, int xPattern, int yPattern, int z
 
 const TexturePtr& ThingType::getTexture(int animationPhase)
 {
+    static const TexturePtr emptyTexture;
     m_lastUsage = g_clock.seconds();
 
     int spriteSize = g_sprites.spriteSize();
     TexturePtr& animationPhaseTexture = m_textures[animationPhase];
     if(!animationPhaseTexture) {
+        // Sprites still downloading: compose again only after a page arrives, or to retry a failed one.
+        if (static_cast<size_t>(animationPhase) < m_pendingTextures.size()) {
+            const PendingTexture& pending = m_pendingTextures[animationPhase];
+            if (pending.since >= 0 && pending.revision == g_sprites.getPageRevision() &&
+                g_clock.millis() - pending.since < 500)
+                return emptyTexture;
+        }
+
         bool useCustomImage = false; 
         if(animationPhase == 0 && !m_customImage.empty())
             useCustomImage = true;
@@ -870,6 +879,7 @@ const TexturePtr& ThingType::getTexture(int animationPhase)
         m_texturesFramesOriginRects[animationPhase].resize(indexSize);
         m_texturesFramesOffsets[animationPhase].resize(indexSize);
 
+        bool pendingSprites = false;
         for(int z = 0; z < m_numPatternZ; ++z) {
             for(int y = 0; y < m_numPatternY; ++y) {
                 for(int x = 0; x < m_numPatternX; ++x) {
@@ -885,6 +895,8 @@ const TexturePtr& ThingType::getTexture(int animationPhase)
                                     uint spriteIndex = getSpriteIndex(w, h, spriteMask ? 1 : l, x, y, z, animationPhase);
                                     ImagePtr spriteImage = g_sprites.getSpriteImage(m_spritesIndex[spriteIndex]);
                                     if (!spriteImage) {
+                                        if (g_sprites.wasLastSpritePending())
+                                            pendingSprites = true;
                                         continue;
                                     }
                                     Point spritePos = Point(m_size.width() - w - 1,
@@ -913,6 +925,11 @@ const TexturePtr& ThingType::getTexture(int animationPhase)
                     }
                 }
             }
+        }
+        if (pendingSprites) {
+            m_pendingTextures.resize(m_animationPhases);
+            m_pendingTextures[animationPhase] = { g_sprites.getPageRevision(), g_clock.millis() };
+            return emptyTexture;
         }
         animationPhaseTexture = std::make_shared<Texture>(fullImage, true, false, false);
         m_loaded = true;
@@ -978,8 +995,11 @@ int ThingType::getExactSize(int layer, int xPattern, int yPattern, int zPattern,
     if(m_null)
         return 0;
 
-    getTexture(animationPhase); // we must calculate it anyway.
+    if (!getTexture(animationPhase))
+        return g_sprites.spriteSize();
     int frameIndex = getTextureIndex(layer, xPattern, yPattern, zPattern);
+    if (frameIndex >= static_cast<int>(m_texturesFramesOriginRects[animationPhase].size()))
+        return g_sprites.spriteSize();
     Size size = m_texturesFramesOriginRects[animationPhase][frameIndex].size() - m_texturesFramesOffsets[animationPhase][frameIndex].toSize();
     return std::max<int>(size.width(), size.height());
 }

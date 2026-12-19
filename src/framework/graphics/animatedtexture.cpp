@@ -67,6 +67,37 @@ void AnimatedTexture::setRepeat(bool repeat)
     m_repeat = repeat;
 }
 
+void AnimatedTexture::replaceFrames(const std::vector<ImagePtr>& frames)
+{
+    const size_t count = std::min(m_frames.size(), frames.size());
+    for (size_t i = 0; i < count; ++i) {
+        if (m_frames[i] && frames[i])
+            m_frames[i]->replace(frames[i]);
+    }
+    if (!m_frames.empty() && m_currentFrame < m_frames.size() && m_frames[m_currentFrame]) {
+        m_id = m_frames[m_currentFrame]->getId();
+        m_uniqueId = m_frames[m_currentFrame]->getUniqueId();
+    }
+}
+
+void AnimatedTexture::setFrames(const std::vector<ImagePtr>& frames, const std::vector<int>& framesDelay)
+{
+    if (frames.empty() || frames.size() != framesDelay.size())
+        return;
+    std::vector<TexturePtr> textures;
+    textures.reserve(frames.size());
+    for (const auto& frame : frames) {
+        auto texture = std::make_shared<Texture>(frame);
+        texture->setSmooth(m_smooth);
+        texture->setRepeat(m_repeat);
+        textures.push_back(std::move(texture));
+    }
+    m_frames = std::move(textures);
+    m_framesDelay = framesDelay;
+    m_currentFrame = 0;
+    m_animTimer.restart();
+}
+
 void AnimatedTexture::update()
 {
     if (m_animTimer.ticksElapsed() >= m_framesDelay[m_currentFrame]) {

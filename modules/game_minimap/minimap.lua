@@ -14,6 +14,7 @@ fullmapView = false
 oldZoom = nil
 oldPos = nil
 
+local fullmapCloseButton
 local minimapFile = '/minimap.otmm'
 local minimapBackupFile = '/minimap.otmm.bak'
 
@@ -719,8 +720,22 @@ function toggleFullMap()
     minimapWidget:setParent(rootPanel)
     minimapWidget:fill('parent')
     minimapWidget:setAlternativeWidgetsVisible(true)
+    if g_app.isMobile() and g_platform.isBrowser() then
+      fullmapCloseButton = g_ui.createWidget('Button', rootPanel)
+      fullmapCloseButton:setText('X')
+      fullmapCloseButton:setSize({ width = 40, height = 40 })
+      fullmapCloseButton:addAnchor(AnchorTop, 'parent', AnchorTop)
+      fullmapCloseButton:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+      fullmapCloseButton:setMarginTop(8)
+      fullmapCloseButton:setMarginLeft(8)
+      fullmapCloseButton.onClick = toggleFullMap
+    end
   else
     fullmapView = false
+    if fullmapCloseButton then
+      fullmapCloseButton:destroy()
+      fullmapCloseButton = nil
+    end
     minimapWidget:setParent(minimapWindow)
     -- setParent appends the map after the toolbar. Keep it behind the controls
     -- so returning from Ctrl+Shift+M cannot cover their drawing/hit targets.
@@ -934,7 +949,7 @@ local function attachMinimapToPanel()
   end
 
   if m_interface and m_interface.getRightPanel then
-    minimapWindow:setParent(m_interface.getRightPanel())
+    minimapWindow:setParent(m_interface.getMobileMinimapDock() or m_interface.getRightPanel())
     return true
   end
 
@@ -942,7 +957,7 @@ local function attachMinimapToPanel()
 end
 
 function init()
-  minimapWindow = g_ui.loadUI('minimap', m_interface.getRightPanel())
+  minimapWindow = g_ui.loadUI('minimap', m_interface.getMobileMinimapDock() or m_interface.getRightPanel())
   -- The right-hand controls are pinned to the top so vertical expansion only adds map
   -- below them. Compass (46) plus the floor indicator (67) plus the 19px of window
   -- chrome need 132; below that the cyclopedia button falls out of the window.
@@ -955,6 +970,78 @@ function init()
   end
   minimapWidget = minimapWindow:recursiveGetChildById('minimap')
   applyMinimapHDOption()
+  if g_app.isMobile() and g_platform.isBrowser() then
+    local dock = m_interface.getMobileMinimapDock and m_interface.getMobileMinimapDock()
+    if dock then
+      minimapWindow:setImageSource('')
+      minimapWindow:setBorderWidth(0)
+      minimapWindow:setWidth(dock:getWidth())
+      minimapWindow:setHeight(dock:getHeight())
+      minimapWidget:setMargin(0)
+      minimapWidget:setZoom(0)
+      -- Hide desktop chrome inside compact mobile minimap
+      for _, child in ipairs(minimapWindow:getChildren()) do
+        local cid = child:getId()
+        if cid ~= 'minimap' and cid ~= 'zoomInWidget' and cid ~= 'zoomOutWidget' then
+          child:hide()
+        end
+      end
+      -- Style crisp touch + and - zoom buttons stacked cleanly on top-right inside edge (matches Reference Image 2!)
+      local zIn = minimapWindow:recursiveGetChildById('zoomInWidget')
+      local zOut = minimapWindow:recursiveGetChildById('zoomOutWidget')
+      if zIn then
+        zIn:breakAnchors()
+        zIn:addAnchor(AnchorTop, 'parent', AnchorTop)
+        zIn:addAnchor(AnchorRight, 'parent', AnchorRight)
+        zIn:setMarginTop(4)
+        zIn:setMarginRight(4)
+        zIn:setSize({ width = 24, height = 24 })
+        zIn:setImageSource('/images/game/mobile_v4/btn_normal')
+        zIn:setImageClip({ x = 0, y = 0, width = 48, height = 48 })
+        zIn:setImageBorder(4)
+        zIn:setIcon('/images/game/mobile_v4/icon_zoom_in')
+        zIn:setIconRect({ x = 3, y = 3, width = 18, height = 18 })
+        zIn:raise()
+        zIn:show()
+      end
+      if zOut then
+        zOut:breakAnchors()
+        zOut:addAnchor(AnchorTop, 'parent', AnchorTop)
+        zOut:addAnchor(AnchorRight, 'parent', AnchorRight)
+        zOut:setMarginTop(31)
+        zOut:setMarginRight(4)
+        zOut:setSize({ width = 24, height = 24 })
+        zOut:setImageSource('/images/game/mobile_v4/btn_normal')
+        zOut:setImageClip({ x = 0, y = 0, width = 48, height = 48 })
+        zOut:setImageBorder(4)
+        zOut:setIcon('/images/game/mobile_v4/icon_zoom_out')
+        zOut:setIconRect({ x = 3, y = 3, width = 18, height = 18 })
+        zOut:raise()
+        zOut:show()
+      end
+      -- Tap compact minimap -> open the interactive full-screen map; its close button returns here
+      local tapStartPos = nil
+      minimapWidget.onMousePress = function(self, pos, btn)
+        tapStartPos = { x = pos.x, y = pos.y }
+        if fullmapView then return UIMinimap.onMousePress(self, pos, btn) end
+        return false
+      end
+      minimapWidget.onMouseRelease = function(self, pos, btn)
+        if fullmapView then return UIMinimap.onMouseRelease(self, pos, btn) end
+        if tapStartPos then
+          local dx = math.abs(pos.x - tapStartPos.x)
+          local dy = math.abs(pos.y - tapStartPos.y)
+          tapStartPos = nil
+          if dx <= 8 and dy <= 8 then
+            toggleFullMap()
+            return true
+          end
+        end
+        tapStartPos = nil
+        return false
+      end
+    end
+  end
   local downloadMapButton = getDownloadMapButton()
   if downloadMapButton then
     local hasDownloadUrl = Services and type(Services.minimap) == 'string' and Services.minimap ~= ''
@@ -1249,8 +1336,14 @@ function loadMap(clean)
     -- The matching offline export also provides classic colors/path flags.
     -- Load it first, then preserve the user's explored/current OTMM overlay.
     local revealed = false
-    if g_minimap.mergeOtmm and g_resources.fileExists('/data/minimap_hd/minimap.otmm') then
-      revealed = g_minimap.loadOtmm('/data/minimap_hd/minimap.otmm')
+    local baseOtmm = nil
+    if g_resources.fileExists('/data/minimap/minimap.otmm') then
+      baseOtmm = '/data/minimap/minimap.otmm'
+    elseif g_resources.fileExists('/data/minimap_hd/minimap.otmm') then
+      baseOtmm = '/data/minimap_hd/minimap.otmm'
+    end
+    if baseOtmm and g_minimap.loadOtmm then
+      revealed = g_minimap.loadOtmm(baseOtmm)
     end
     if g_resources.fileExists(minimapFile) then
       if revealed then
@@ -1391,6 +1484,10 @@ function LoadTibiaMap()
 end
 
 function move(panel, height, index)
+  local mobileDock = m_interface.getMobileMinimapDock()
+  if mobileDock then
+    panel, height = mobileDock, mobileDock:getHeight()
+  end
   if not panel then
     return
   end

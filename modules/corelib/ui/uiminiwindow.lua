@@ -35,9 +35,33 @@ function UIMiniWindow.create()
   return miniwindow
 end
 
+local function isMobileWebMiniWindow()
+  return g_app ~= nil and g_platform ~= nil and g_app.isMobile ~= nil and g_platform.isBrowser ~= nil
+    and g_app.isMobile() and g_platform.isBrowser()
+end
+
+local MOBILE_SKIP_FLOAT_IDS = {
+  inventoryWindow = true,
+  minimapWindow = true,
+  mainButtons = true,
+  buttonsWindow = true,
+}
+
 function UIMiniWindow:open()
+  if isMobileWebMiniWindow() and not self.mobileFloatingContainer and not MOBILE_SKIP_FLOAT_IDS[self:getId() or ''] then
+    local parent = self:getParent()
+    local pid = parent and parent:getId() or ''
+    if not self.mobileFloatingPanel or pid == 'gameRightPanel' or pid == 'gameLeftPanel' or pid:find('RightPanel') or pid:find('LeftPanel') then
+      if modules.game_interface and modules.game_interface.floatMobileMiniWindow then
+        modules.game_interface.floatMobileMiniWindow(self)
+      end
+    end
+  end
   self:setVisible(true)
   self.isOpen = true
+  if self.mobileFloatingPanel or self.mobileFloatingContainer then
+    self:raise()
+  end
   signalcall(self.onOpen, self)
 end
 
@@ -388,6 +412,23 @@ function UIMiniWindow:onDragEnter(mousePos)
   local parent = self:getParent()
   if not parent then return false end
 
+  if self.mobileFloatingContainer or self.mobileFloatingPanel then
+    local headerH = self.mobileHeaderHeight or 28
+    if mousePos and (mousePos.y - self:getY()) > headerH then
+      return false
+    end
+    g_effects.cancelMove(self)
+    self.smoothDropActive = nil
+    self:breakAnchors()
+    self:raise()
+    local oldPos = self:getPosition()
+    self.movingReference = { x = mousePos.x - oldPos.x, y = mousePos.y - oldPos.y }
+    self:setPosition(oldPos)
+    self.free = true
+    self.dragStarted = true
+    return true
+  end
+
   local lockButton = self:getChildById('lockButton')
   if lockButton and lockButton:isOn() then
     return false
@@ -421,6 +462,13 @@ return false
 end
 
 function UIMiniWindow:onDragLeave(droppedWidget, mousePos)
+  if self.mobileFloatingContainer or self.mobileFloatingPanel then
+    self.dragStarted = false
+    self:bindRectToParent()
+    self.mobileSavedPos = self:getPosition()
+    return true
+  end
+
   local lockButton = self:getChildById('lockButton')
   if lockButton and lockButton:isOn() then
     return false
@@ -494,6 +542,9 @@ function UIMiniWindow:onDragLeave(droppedWidget, mousePos)
 end
 
 function UIMiniWindow:onDragMove(mousePos, mouseMoved)
+  if self.mobileFloatingContainer or self.mobileFloatingPanel then
+    return UIWindow.onDragMove(self, mousePos, mouseMoved)
+  end
   local oldMousePosY = mousePos.y - mouseMoved.y
   local children = rootWidget:recursiveGetChildrenByMarginPos(mousePos)
   local overAnyWidget = false

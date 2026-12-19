@@ -1,6 +1,8 @@
 -- Exercita funcoes reais do login, nao reproducoes da politica no teste.
 assert(loadfile('modules/corelib/security.lua'))()
 g_platform = { isBrowser = function() return true end }
+local mobile = false
+g_app = { isMobile = function() return mobile end }
 ASTRA_ALLOW_LOCAL_HTTP_LOGIN = false
 assert(ClientSecurity.canSendCredentials('https://login.example/login'))
 for _, url in ipairs({'http://remote.example/login', 'javascript:alert(1)', 'file:///x',
@@ -146,6 +148,29 @@ for _, scenario in ipairs({{true, false, false}, {true, true, false}, {true, fal
 end
 online, logging = false, false
 g_platform.isBrowser = function() return true end
+-- The mobile web form replaces the login window. It never receives the password
+-- back, and a submission only counts while the form is on screen.
+do
+  mobile = true
+  local calls, logins, doLogin = {}, {}, EnterGame.doLogin
+  g_platform.setMobileLogin = function(...) calls[#calls + 1] = {...}; return true end
+  EnterGame.doLogin = function(account, password) logins[#logins + 1] = {account, password} end
+  local window = upvalue(EnterGame.show, 'enterGame')
+  window.hide = function() end
+  local account = window.accountNameTextEdit
+  account.getText = function() return 'identifier' end
+  account.setText = function(_, text) account.text = text end
+  EnterGame.submitMobileWebLogin('early', 'fictitious', false)
+  assert(#logins == 0, 'a hidden form must not log in')
+  EnterGame.show()
+  assert(#calls == 1 and #calls[1] == 3 and calls[1][1] == true and calls[1][2] == 'identifier')
+  EnterGame.submitMobileWebLogin('player', 'fictitious', false)
+  assert(#logins == 1 and logins[1][1] == 'player' and logins[1][2] == 'fictitious' and account.text == 'player')
+  assert(calls[#calls][1] == false, 'the form must close when the login starts')
+  EnterGame.submitMobileWebLogin('player', 'fictitious', false)
+  assert(#logins == 1, 'one form must not log in twice')
+  EnterGame.doLogin, g_platform.setMobileLogin, mobile = doLogin, nil, false
+end
 -- Local bot features are untouched; insecure sharing stops before reading/archiving files.
 assert(loadfile('modules/game_bot/bot.lua'))()
 local sharingErrors = 0

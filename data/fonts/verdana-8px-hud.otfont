@@ -1,0 +1,6 @@
+Font
+  name: verdana-8px-hud
+  texture: verdana-8px-rounded
+  height: 12
+  glyph-size: 12 12
+  space-width: 3

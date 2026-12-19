@@ -327,8 +327,11 @@ void Creature::drawInformation(const Point& point, bool useGray, const Rect& par
     if (drawFlags & Otc::DrawNames) {
         if (useGray)
             m_nameCache.draw(textRect, fillColor);
-        else
+        else {
+            if (m_nameShaderGeneration != g_shaders.getGeneration())
+                updateNameShader();
             m_nameCache.draw(textRect, fillColor, m_nameShader);
+        }
 
         if (m_titleCache.hasText()) {
             Size titleSize = m_titleCache.getTextSize();
@@ -771,9 +774,15 @@ void Creature::setEchoRaidVisualState(int8 state)
     if (m_echoRaidVisualState == nextState)
         return;
     m_echoRaidVisualState = nextState;
-    if (nextState == EchoRaidVisualState::Warden)
+    updateNameShader();
+}
+
+void Creature::updateNameShader()
+{
+    m_nameShaderGeneration = g_shaders.getGeneration();
+    if (m_echoRaidVisualState == EchoRaidVisualState::Warden)
         m_nameShader = g_shaders.getShader(ECHO_WARDEN_NAME_SHADER);
-    else if (nextState == EchoRaidVisualState::Empowered)
+    else if (m_echoRaidVisualState == EchoRaidVisualState::Empowered)
         m_nameShader = g_shaders.getShader(ECHO_EMPOWERED_NAME_SHADER);
     else
         m_nameShader.reset();

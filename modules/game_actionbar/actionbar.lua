@@ -640,6 +640,86 @@ function offline()
 	offLineEvents()
 end
 
+local mobilePageSize = 7
+local mobileTotalPages = 4
+local mobilePage = 1
+local mobileEdit = false
+
+local function isMobileWeb()
+	return g_app ~= nil and g_platform ~= nil and g_app.isMobile() and g_platform.isBrowser()
+end
+
+local mobileSlotCoords = {
+	{ x = 42, y = 0 },
+	{ x = 84, y = 0 },
+	{ x = 126, y = 0 },
+	{ x = 0, y = 42 },
+	{ x = 42, y = 42 },
+	{ x = 84, y = 42 },
+	{ x = 126, y = 42 },
+}
+
+local function formatMobilePageDots(page, total)
+	local parts = {}
+	for p = 1, total do
+		parts[p] = (p == page) and '*' or 'o'
+	end
+	return table.concat(parts, ' ')
+end
+
+local function refreshMobilePage()
+	local bar = actionBars[1]
+	if not bar or not bar.pageButton or not bar.tabBar then return end
+	local maxSlots = mobilePageSize * mobileTotalPages
+	local first = (mobilePage - 1) * mobilePageSize + 1
+	local last = first + mobilePageSize - 1
+	for index, button in ipairs(bar.tabBar:getChildren()) do
+		local visible = (index >= first and index <= last and index <= maxSlots)
+		button:setVisible(visible)
+		if visible then
+			local cell = mobileSlotCoords[index - first + 1]
+			button:breakAnchors()
+			button:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+			button:addAnchor(AnchorTop, 'parent', AnchorTop)
+			button:setMarginLeft(cell.x)
+			button:setMarginTop(cell.y)
+			button:setSize({ width = 39, height = 39 })
+			if button.hotkeyLabel then button.hotkeyLabel:hide() end
+			local empty = not button.cache or (button.cache.actionType or 0) == 0
+			button:setImageSource(empty and '/images/game/mobile_v4/slot_empty' or '/images/game/mobile_v4/btn_normal')
+			button:setImageClip({ x = 0, y = 0, width = 48, height = 48 })
+			button:setImageBorder(5)
+			button:setOpacity(0.95)
+			if button.item then
+				button.item:setImageSource(empty and '/images/game/mobile_v4/slot_empty' or '/images/game/mobile_v4/btn_normal')
+				button.item:setImageBorder(5)
+				button.item:setImageClip({ x = 0, y = 0, width = 48, height = 48 })
+			end
+		end
+	end
+	bar.pageButton:setText(tostring(mobilePage) .. '/' .. tostring(mobileTotalPages))
+	local dots = bar.pageButton:getChildById('pageDots')
+	if dots then dots:setText(formatMobilePageDots(mobilePage, mobileTotalPages)) end
+	bar.pageButton:raise()
+	if modules.client_mobile and modules.client_mobile.refreshActionEditState then
+		modules.client_mobile.refreshActionEditState()
+	end
+end
+
+function advanceMobilePage()
+	mobilePage = (mobilePage % mobileTotalPages) + 1
+	refreshMobilePage()
+end
+
+function isMobileEdit()
+	return mobileEdit == true
+end
+
+function toggleMobileEdit()
+	mobileEdit = not mobileEdit
+	refreshMobilePage()
+end
+
 function onCreateActionBars()
 	local gameMapPanel = m_interface.gameMapPanel
 	if not gameMapPanel then
@@ -653,6 +733,7 @@ function onCreateActionBars()
 	for i = 1, #actionBars do
 		local actionbar = actionBars[i]
 		local enabled = Options.actionBar[i].isVisible
+		if isMobileWeb() then enabled = (i == 1) end
 
 		actionbar:setOn(enabled)
 		-- Hidden bars still need their configured hotkeys online. Until login,
@@ -671,6 +752,7 @@ function onCreateActionBars()
 
 	resizeLockButtons()
 	updateGameMapPanelMargin()
+	if isMobileWeb() then refreshMobilePage() end
 end
 
 function createActionBars()
@@ -686,7 +768,7 @@ function createActionBars()
 		if i <= 3 then
 			parent = bottomPanel
 			index = i
-			layout = 'actionbar'
+			layout = (i == 1 and isMobileWeb()) and 'mobilebar' or 'actionbar'
 			isVertical = false
 		elseif i <= 6 then
 			parent = leftPanel
@@ -709,6 +791,15 @@ function createActionBars()
 end
 
 function resizeLockButtons()
+	if isMobileWeb() then
+		local rp = m_interface.getRightLockPanel()
+		local bp = m_interface.getBottomLockPanel()
+		local lp = m_interface.getLeftLockPanel()
+		if rp then rp:setVisible(false) end
+		if bp then bp:setVisible(false) end
+		if lp then lp:setVisible(false) end
+		return
+	end
 	local rightLockPanel = m_interface.getRightLockPanel()
 	local rightCount = getActiveRightBars()
 	rightLockPanel:setVisible(true)
@@ -1231,8 +1322,19 @@ function updateButton(button)
 		-- filled slot takes, which this branch never reaches. Assigned even when
 		-- nothing is mirrored, so a slot that just lost its action stops
 		-- responding to clicks.
-		button.item.onClick = mirrored and function() onExecuteAction(button) end or nil
-		button.item.text.onClick = mirrored and function() onExecuteAction(button) end or nil
+		local onSlotClick = mirrored and function() onExecuteAction(button) end or nil
+		if not mirrored and isMobileWeb() then
+			-- A tap is the only way to open the menu of an empty slot by touch.
+			onSlotClick = function()
+				if button._mobileSkipClick then
+					button._mobileSkipClick = false
+				elseif button.onMouseRelease then
+					button.onMouseRelease(button, g_window.getMousePosition(), MouseRightButton)
+				end
+			end
+		end
+		button.item.onClick = onSlotClick
+		button.item.text.onClick = onSlotClick
 		setupButtonTooltip(button, true)
 		button.item:setDraggable(false)
 		configureButtonMouseRelease(button)
@@ -1401,8 +1503,46 @@ function updateButton(button)
     return true
   end
 
-  button.item.onClick = function() onExecuteAction(button) end
-  button.item.text.onClick = function() onExecuteAction(button) end
+  local function executeOrEdit()
+    if isMobileWeb() then
+      if button._mobileSkipClick then
+        button._mobileSkipClick = false
+        return
+      end
+      button.cache = getButtonCache(button)
+      if mobileEdit or (button.cache.actionType or 0) == 0 then
+        if button.onMouseRelease then
+          button.onMouseRelease(button, g_window.getMousePosition(), MouseRightButton)
+        end
+        return
+      end
+    end
+    onExecuteAction(button)
+  end
+  button.item.onClick = executeOrEdit
+  button.item.text.onClick = executeOrEdit
+  if isMobileWeb() then
+    button.item.onMousePress = function(self, mousePos, mouseButton)
+      button._mobilePressPos = { x = mousePos.x, y = mousePos.y }
+      -- A long press arrives as a right click, which opens the slot menu.
+      button._mobileSkipClick = false
+      return false
+    end
+    button.item.onMouseMove = function(self, mousePos)
+      if button._mobilePressPos then
+        local dx = math.abs(mousePos.x - button._mobilePressPos.x)
+        local dy = math.abs(mousePos.y - button._mobilePressPos.y)
+        if dx > 10 or dy > 10 then
+          button._mobileSkipClick = true
+        end
+      end
+      return false
+    end
+    button.item.onMouseRelease = function(self, mousePos, mouseButton)
+      button._mobilePressPos = nil
+      return false
+    end
+  end
   configureButtonMouseRelease(button)
   scheduleEvent(function() updateActionBar() end, 100)
 end
@@ -1460,6 +1600,7 @@ function configureButtonMouseRelease(button)
 		end
 		menu:display(mousePos)
 		end
+		if isMobileWeb() then scheduleEvent(refreshMobilePage, 50) end
 	end
 end
 
@@ -2816,6 +2957,10 @@ function switchChatMode(enabled)
 end
 
 function updateVisibleWidgets()
+	if isMobileWeb() then
+		refreshMobilePage()
+		return
+	end
 	for _, actionBar in pairs(actionBars) do
 		if actionBar:isVisible() then
 			local tabBar = actionBar.tabBar

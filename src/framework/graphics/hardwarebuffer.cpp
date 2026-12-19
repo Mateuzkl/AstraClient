@@ -41,7 +41,10 @@ HardwareBuffer::~HardwareBuffer()
 {
     VALIDATE(!g_app.isTerminated());
     uint id = m_id;
-    g_graphicsDispatcher.addEvent([id] {
-        glDeleteBuffers(1, &id);
+    const auto generation = m_generation;
+    g_graphicsDispatcher.addEvent([id, generation] {
+        // A restored context may have given the same name to another buffer.
+        if(generation == s_generation.load(std::memory_order_relaxed))
+            glDeleteBuffers(1, &id);
     });
 }

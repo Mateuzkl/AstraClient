@@ -1,0 +1,418 @@
+// Astra Web Mobile v4 - Dedicated Compact Touch Character Select Screen.
+// Pure 7-bit ASCII OTUI; preserves every widget id required by characterlist.lua.
+
+MobileCharCard < UIWidget
+  height: 50
+  background-color: #1c1922e0
+  border-width: 1
+  border-color: #3d3544
+  focusable: true
+  @onFocusChange: modules.client_entergame.onUpdateOnStates(self)
+  @onSetup: modules.client_entergame.onUpdateOnStates(self)
+
+  UICreature
+    id: outfit
+    size: 46 46
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 2
+    margin-top: -4
+    idle-animate: true
+    phantom: true
+
+  Label
+    id: name
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: pin.left
+    margin-top: 6
+    margin-left: 52
+    margin-right: 6
+    font: verdana-11px-rounded
+    color: #f3e4c3
+    text-align: left
+    phantom: true
+
+  UIWidget
+    id: main
+    size: 9 8
+    anchors.top: parent.top
+    anchors.right: pin.left
+    margin-top: 7
+    margin-right: 4
+    image-source: /images/game/entergame/maincharacter
+    visible: false
+    phantom: true
+
+  Label
+    id: details
+    anchors.top: name.bottom
+    anchors.left: parent.left
+    anchors.right: statusDailyReward.left
+    margin-top: 2
+    margin-left: 52
+    margin-right: 4
+    font: verdana-9px-bold
+    color: #aeb6c7
+    text-align: left
+    phantom: true
+
+  Label
+    id: level
+    size: 0 0
+    visible: false
+    anchors.top: parent.top
+    anchors.left: parent.left
+    phantom: true
+
+  Label
+    id: vocation
+    size: 0 0
+    visible: false
+    anchors.top: parent.top
+    anchors.left: parent.left
+    phantom: true
+
+  Label
+    id: worldName
+    size: 0 0
+    visible: false
+    anchors.top: parent.top
+    anchors.left: parent.left
+    &baseText: '%s (%s)'
+    phantom: true
+
+  Label
+    id: statusDailyReward
+    size: 11 19
+    anchors.bottom: parent.bottom
+    anchors.right: pin.left
+    margin-bottom: 5
+    margin-right: 6
+    image-source: /images/game/entergame/dailyreward_collected
+    image-clip: 0 0 11 19
+    phantom: true
+
+  Label
+    id: statusHidden
+    size: 11 19
+    anchors.bottom: parent.bottom
+    anchors.right: statusDailyReward.left
+    margin-bottom: 5
+    margin-right: 4
+    image-source: /images/game/entergame/hidden
+    image-clip: 0 0 11 19
+    visible: false
+    phantom: true
+
+  CheckBox
+    id: pin
+    size: 18 18
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 6
+    image-source: /images/ui/pin-button
+    image-clip: 0 0 12 12
+    image-rect: 3 3 12 12
+    visible: false
+    @onCheckChange: onPinCharacter(self, self:isChecked())
+    $checked:
+      image-clip: 0 12 12 12
+
+MobileCharActionBtn < UIButton
+  height: 36
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 5
+  font: verdana-11px-rounded
+  color: #edf1f8
+  text-align: center
+  focusable: false
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_green_on
+    color: #e8ffea
+
+MobileCharPrimaryBtn < UIButton
+  height: 36
+  image-source: /images/game/mobile_v4/btn_active
+  image-border: 5
+  font: verdana-11px-rounded
+  color: #fff6d2
+  text-align: center
+  focusable: false
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+
+UIWindow
+  id: charactersWindow
+  size: 620 338
+  anchors.horizontalCenter: parent.horizontalCenter
+  anchors.verticalCenter: parent.verticalCenter
+  image-source: /images/game/mobile_v4/panel_dark
+  image-border: 6
+  border-width: 1
+  border-color: #b58d47
+  padding: 0
+  visible: false
+  draggable: false
+  &mobileCharacterList: true
+  @onEnter: CharacterList.doLogin()
+  @onEscape: CharacterList.hide(true)
+  @onSetup: |
+    g_keyboard.bindKeyPress('Up', function() self:getChildById('characters'):focusPreviousChild(KeyboardFocusReason) end, self)
+    g_keyboard.bindKeyPress('Down', function() self:getChildById('characters'):focusNextChild(KeyboardFocusReason) end, self)
+
+  Panel
+    id: mobileCharHeader
+    height: 30
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    image-source: /images/game/mobile_v4/panel_header
+    image-border: 4
+    phantom: true
+
+    Label
+      id: mobileCharTitle
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 12
+      font: verdana-11px-rounded
+      color: #f4d68c
+      text: Selecionar Personagem
+      text-auto-resize: true
+      phantom: true
+
+    Label
+      id: mobileCharWorldTag
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 12
+      font: verdana-9px-bold
+      color: #b7c2d6
+      text: Astra Client 8.60
+      text-auto-resize: true
+      phantom: true
+
+  // Hidden sort table placeholder kept for characterlist.lua compatibility
+  UIWidget
+    id: characterTable
+    size: 0 0
+    visible: false
+    anchors.top: parent.top
+    anchors.left: parent.left
+
+    UIButton
+      id: characterSort
+      size: 0 0
+      visible: false
+
+  // Left Column: Compact Scrollable Touch Character List
+  Panel
+    id: leftListBox
+    anchors.top: mobileCharHeader.bottom
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    width: 344
+    margin: 8 4 8 8
+    background-color: #0f0d14d0
+    border-width: 1
+    border-color: #3c3547
+
+  VerticalScrollBar
+    id: characterListScrollBar
+    anchors.top: leftListBox.top
+    anchors.bottom: leftListBox.bottom
+    anchors.right: leftListBox.right
+    margin-top: 2
+    margin-bottom: 2
+    margin-right: 2
+    step: 52
+    pixels-scroll: true
+
+  TextList
+    id: characters
+    image-source: ""
+    anchors.top: leftListBox.top
+    anchors.bottom: leftListBox.bottom
+    anchors.left: leftListBox.left
+    anchors.right: characterListScrollBar.left
+    margin: 3 2 3 3
+    background-color: alpha
+    border-width: 0
+    padding: 0
+    focusable: false
+    vertical-scrollbar: characterListScrollBar
+    auto-focus: first
+    layout:
+      type: verticalBox
+      spacing: 4
+
+  // Right Column: Selected Character Spotlight & Touch Controls
+  Panel
+    id: rightStageBox
+    anchors.top: mobileCharHeader.bottom
+    anchors.bottom: parent.bottom
+    anchors.left: leftListBox.right
+    anchors.right: parent.right
+    margin: 8 8 8 6
+    background-color: #13111ad8
+    border-width: 1
+    border-color: #4c4054
+
+    Panel
+      id: stagePedestal
+      size: 92 92
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      margin-top: 10
+      background-color: #0b090fe8
+      border-width: 1
+      border-color: #8f6e38
+      phantom: true
+
+      UICreature
+        id: stageCreature
+        size: 80 80
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        margin-top: -6
+        margin-left: -4
+        idle-animate: true
+        phantom: true
+
+    Label
+      id: stageName
+      anchors.top: stagePedestal.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      margin-left: 8
+      margin-right: 8
+      font: verdana-11px-rounded
+      color: #f6dc96
+      text-align: center
+      text: Character
+      phantom: true
+
+    Label
+      id: stageDetails
+      anchors.top: stageName.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 3
+      margin-left: 8
+      margin-right: 8
+      font: verdana-9px-bold
+      color: #cfd6e4
+      text-align: center
+      text: Level 1
+      phantom: true
+
+    Label
+      id: stageWorld
+      anchors.top: stageDetails.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 2
+      margin-left: 8
+      margin-right: 8
+      font: verdana-8px-rounded
+      color: #9ba7be
+      text-align: center
+      text: AstraClient
+      phantom: true
+
+  // Account status bar anchored at bottom of right stage
+  Label
+    id: accountStatusIcon
+    size: 18 16
+    anchors.left: rightStageBox.left
+    anchors.bottom: autoReconnect.top
+    margin-left: 10
+    margin-bottom: 8
+    image-source: /images/game/entergame/premium
+    image-clip: 0 0 22 20
+    phantom: true
+
+  Label
+    id: accountStatusLabel
+    anchors.left: accountStatusIcon.right
+    anchors.right: rightStageBox.right
+    anchors.verticalCenter: accountStatusIcon.verticalCenter
+    margin-left: 6
+    margin-right: 8
+    font: verdana-9px-bold
+    color: #d7deeb
+    text: Free Account
+    text-align: left
+    phantom: true
+
+    $on:
+      color: #ff6b6b
+
+  MobileCharActionBtn
+    id: autoReconnect
+    height: 26
+    font: verdana-9px-bold
+    anchors.left: rightStageBox.left
+    anchors.right: rightStageBox.right
+    anchors.bottom: buttonOk.top
+    margin-left: 10
+    margin-right: 10
+    margin-bottom: 8
+    text: Auto reconnect: Off
+    @onClick: CharacterList.toggleAutoReconnect()
+
+  MobileCharPrimaryBtn
+    id: buttonOk
+    text: ENTRAR
+    anchors.left: rightStageBox.left
+    anchors.right: buttonCancel.left
+    anchors.bottom: rightStageBox.bottom
+    margin-left: 10
+    margin-right: 6
+    margin-bottom: 10
+    @onClick: CharacterList.doLogin()
+
+  MobileCharActionBtn
+    id: buttonCancel
+    width: 82
+    text: Voltar
+    anchors.right: rightStageBox.right
+    anchors.bottom: rightStageBox.bottom
+    margin-right: 10
+    margin-bottom: 10
+    @onClick: CharacterList.hide(true)
+
+  // Hidden compatibility controls expected by characterlist.lua
+  UIWidget
+    id: buttonHidden
+    size: 0 0
+    visible: false
+    CheckBox
+      id: checkBoxHidden
+      checked: true
+      visible: false
+
+  UIWidget
+    id: buttonOutfit
+    size: 0 0
+    visible: false
+    CheckBox
+      id: checkBoxOutfit
+      checked: true
+      visible: false
+
+  UIWidget
+    id: recordPanel
+    size: 0 0
+    visible: false
+    CheckBox
+      id: recordSession
+      checked: false
+      visible: false

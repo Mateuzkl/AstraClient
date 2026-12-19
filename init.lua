@@ -58,7 +58,11 @@ g_configs.loadSettings("/config.otml")
 -- set layout
 local settings = g_configs.getSettings()
 local layout = DEFAULT_LAYOUT
-if g_app.isMobile() then
+if g_app.isMobile() and g_platform.isBrowser() then
+  -- Use the complete Astra Web styles. The older native mobile layout replaces
+  -- the styles directory and omits controls required by the game modules.
+  layout = ""
+elseif g_app.isMobile() then
   layout = "mobile"
 elseif settings:exists('layout') then
   layout = settings:getValue('layout')

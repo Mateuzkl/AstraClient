@@ -162,6 +162,23 @@ if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/data/images/splash.png")
 endif()
 
 if(WASM)
+    # "mobile" keeps sprites and large artwork outside the first download.
+    set(ASTRA_WASM_PROFILE "desktop" CACHE STRING "Browser package: desktop or mobile")
+    set_property(CACHE ASTRA_WASM_PROFILE PROPERTY STRINGS desktop mobile)
+    if(ASTRA_WASM_PROFILE STREQUAL "mobile")
+        set(ASTRA_WASM_DEFAULT_POLICY "${CMAKE_SOURCE_DIR}/browser/mobile-assets.json")
+        set(ASTRA_WASM_DEFAULT_THREADS 2)
+        set(ASTRA_WASM_DEFAULT_INITIAL_MEMORY 268435456)
+        set(ASTRA_WASM_DEFAULT_MAXIMUM_MEMORY 805306368)
+    elseif(ASTRA_WASM_PROFILE STREQUAL "desktop")
+        set(ASTRA_WASM_DEFAULT_POLICY "${CMAKE_SOURCE_DIR}/browser/production-assets.json")
+        set(ASTRA_WASM_DEFAULT_THREADS 4)
+        set(ASTRA_WASM_DEFAULT_INITIAL_MEMORY 805306368)
+        set(ASTRA_WASM_DEFAULT_MAXIMUM_MEMORY 2147483648)
+    else()
+        message(FATAL_ERROR "ASTRA_WASM_PROFILE must be desktop or mobile")
+    endif()
+    configure_file(browser/spr-pager.js "${CMAKE_BINARY_DIR}/dist/spr-pager.js" COPYONLY)
     configure_file(browser/config.js "${CMAKE_BINARY_DIR}/dist/config.js" COPYONLY)
     configure_file(browser/runtime.js "${CMAKE_BINARY_DIR}/dist/runtime.js" COPYONLY)
     configure_file(browser/security.js "${CMAKE_BINARY_DIR}/dist/security.js" COPYONLY)
@@ -182,7 +199,7 @@ if(WASM)
 
     # Lista revisavel: um arquivo novo nunca entra automaticamente no pacote.
     find_program(ASTRA_NODE_EXECUTABLE NAMES node nodejs REQUIRED)
-    set(ASTRA_WEB_POLICY "${CMAKE_SOURCE_DIR}/browser/production-assets.json")
+    set(ASTRA_WEB_POLICY "${ASTRA_WASM_DEFAULT_POLICY}")
     set(ASTRA_WEB_TOOL "${CMAKE_SOURCE_DIR}/tools/browser_bundle.cjs")
     execute_process(COMMAND "${ASTRA_NODE_EXECUTABLE}" "${ASTRA_WEB_TOOL}" stage-path
         "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}"
@@ -203,15 +220,25 @@ if(WASM)
         "${ASTRA_WASM_THINGS_DIR}/Tibia.dat" "${ASTRA_WASM_THINGS_DIR}/Tibia.spr"
         "${ASTRA_WASM_THINGS_DIR}/Tibia.otfi" "${ASTRA_WASM_THINGS_DIR}/Tibia.otml")
     list(APPEND ASTRA_WASM_ASSET_FILES ${ASTRA_SELECTED_THINGS})
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ASTRA_WEB_POLICY}" "${ASTRA_WEB_TOOL}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ASTRA_WEB_POLICY}"
+        "${CMAKE_SOURCE_DIR}/browser/production-assets.json" "${ASTRA_WEB_TOOL}")
     add_custom_target(astra_web_assets
         COMMAND "${ASTRA_NODE_EXECUTABLE}" "${ASTRA_WEB_TOOL}" stage
             "${CMAKE_SOURCE_DIR}" "${ASTRA_WEB_POLICY}" "${ASTRA_WEB_STAGE}" "${ASTRA_WASM_THINGS_DIR}"
         VERBATIM)
     add_dependencies(${PROJECT_NAME} astra_web_assets)
-    set(ASTRA_WASM_PTHREAD_POOL_SIZE "4" CACHE STRING "Number of worker threads created before main()")
-    set(ASTRA_WASM_INITIAL_MEMORY "805306368" CACHE STRING "Initial WebAssembly memory in bytes")
-    set(ASTRA_WASM_MAXIMUM_MEMORY "2147483648" CACHE STRING "Maximum WebAssembly memory in bytes")
+    # Empty means "use the default of the selected profile", so an explicit value always wins.
+    set(ASTRA_WASM_PTHREAD_POOL_SIZE "" CACHE STRING "Number of worker threads created before main() (empty: profile default)")
+    set(ASTRA_WASM_INITIAL_MEMORY "" CACHE STRING "Initial WebAssembly memory in bytes (empty: profile default)")
+    set(ASTRA_WASM_MAXIMUM_MEMORY "" CACHE STRING "Maximum WebAssembly memory in bytes (empty: profile default)")
+    if("${ASTRA_WASM_PTHREAD_POOL_SIZE}" STREQUAL "")
+        set(ASTRA_WASM_PTHREAD_POOL_SIZE "${ASTRA_WASM_DEFAULT_THREADS}")
+    endif()
+    foreach(setting INITIAL_MEMORY MAXIMUM_MEMORY)
+        if("${ASTRA_WASM_${setting}}" STREQUAL "")
+            set(ASTRA_WASM_${setting} "${ASTRA_WASM_DEFAULT_${setting}}")
+        endif()
+    endforeach()
 
     target_compile_options(${PROJECT_NAME} PRIVATE
         -pthread
@@ -242,7 +269,7 @@ if(WASM)
         -sPTHREAD_POOL_SIZE=${ASTRA_WASM_PTHREAD_POOL_SIZE}
         -sEXIT_RUNTIME=1
         -sENVIRONMENT=web,worker
-        -sEXPORTED_RUNTIME_METHODS=ccall
+        -sEXPORTED_RUNTIME_METHODS=ccall,HEAPU8,wasmMemory
         "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free']"
         -sDYNAMIC_EXECUTION=0
         -lidbfs.js
@@ -256,7 +283,8 @@ if(WASM)
     # Dependencias exatas; packs nao selecionados nao provocam relink/reconfigure.
     list(APPEND ASTRA_WASM_ASSET_FILES "${CMAKE_SOURCE_DIR}/browser/shell.html"
         "${CMAKE_SOURCE_DIR}/tools/browser_manifest.py" "${ASTRA_WEB_TOOL}" "${ASTRA_WEB_POLICY}")
-    set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS ${ASTRA_WASM_ASSET_FILES})
+    set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS ${ASTRA_WASM_ASSET_FILES}
+        "${ASTRA_WEB_STAGE}/preload.rsp")
 
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         target_link_options(${PROJECT_NAME} PRIVATE
@@ -271,6 +299,26 @@ if(WASM)
         SUFFIX ".html"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/dist"
     )
+    if(ASTRA_WASM_PROFILE STREQUAL "mobile")
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${ASTRA_NODE_EXECUTABLE}" "${ASTRA_WEB_TOOL}" prepare-spr
+                "${ASTRA_WASM_THINGS_DIR}" "${CMAKE_BINARY_DIR}/dist"
+            COMMAND "${ASTRA_NODE_EXECUTABLE}" "${ASTRA_WEB_TOOL}" prepare-deferred
+                "${CMAKE_SOURCE_DIR}" "${ASTRA_WEB_POLICY}" "${CMAKE_BINARY_DIR}/dist"
+            # Newer than the link inputs, or the next build would generate them again.
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_BINARY_DIR}/dist/Tibia.spr"
+                "${CMAKE_BINARY_DIR}/dist/spr-manifest.json" "${CMAKE_BINARY_DIR}/dist/deferred-manifest.json"
+            BYPRODUCTS "${CMAKE_BINARY_DIR}/dist/Tibia.spr" "${CMAKE_BINARY_DIR}/dist/spr-manifest.json"
+                "${CMAKE_BINARY_DIR}/dist/deferred-manifest.json"
+            VERBATIM)
+    else()
+        # Left over when the same build directory was used for the mobile profile.
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_BINARY_DIR}/dist/Tibia.spr"
+                "${CMAKE_BINARY_DIR}/dist/spr-manifest.json" "${CMAKE_BINARY_DIR}/dist/deferred-manifest.json"
+                "${CMAKE_BINARY_DIR}/dist/assets"
+            VERBATIM)
+    endif()
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/browser_manifest.py" "${CMAKE_BINARY_DIR}/dist"
         COMMAND "${ASTRA_NODE_EXECUTABLE}" "${ASTRA_WEB_TOOL}" audit

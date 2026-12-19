@@ -583,7 +583,7 @@ function Chat:onTalk(name, level, mode, text, channelId, pos, statement, groupId
     end
 
     if not self:ignoreMessage(mode, name) then
-        return
+        return false
     end
 
     self:sendMapText(mode, pos, name, text)
