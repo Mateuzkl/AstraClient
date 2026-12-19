@@ -787,9 +787,21 @@ local function updateSpecificTargets(damageBoostData, panel)
 	updatePanel(panel:recursiveGetChildById("infoPanel5"), updateData)
 end
 
+-- Returns the window panel only while the given stats page (2 offence, 3 defence,
+-- 4 misc) is still the open one, so a late reply cannot cover another page.
+local function getAstraStatsPanel(page)
+    local panel = getWindowPanel()
+    local button = panel and buttonspack[1] == "on" and g_ui.getRootWidget():recursiveGetChildById('button1')
+    local extra = button and button.ButtonExtraPanel:recursiveGetChildById('buttonsExtra' .. page)
+    if not extra or not extra.arrowRef:isExplicitlyVisible() then return nil end
+    panel:destroyChildren()
+    return panel
+end
+
 local function setAstraStatValue(panel, id, value)
     local widget = panel:recursiveGetChildById(id)
     if widget then
+        widget:setVisible(true)
         local label = widget:recursiveGetChildById('value')
         if label then
             label:setText(tostring(value))
@@ -800,7 +812,7 @@ local function setAstraStatValue(panel, id, value)
 end
 
 function Character.onAstraOffenceStats(criticalChance, criticalDamage, lifeLeech, manaLeech)
-    local panel = getWindowPanel()
+    local panel = getAstraStatsPanel(2)
     if not panel then return end
     panel:setImageSource('/game_cyclopedia/images/ui/panel-background')
     local view = g_ui.createWidget('OffenseStats', panel)
@@ -811,7 +823,7 @@ function Character.onAstraOffenceStats(criticalChance, criticalDamage, lifeLeech
 end
 
 function Character.onAstraDefenceStats(armor, defense, mitigation, shielding)
-    local panel = getWindowPanel()
+    local panel = getAstraStatsPanel(3)
     if not panel then return end
     panel:setImageSource('/game_cyclopedia/images/ui/panel-background')
     local view = g_ui.createWidget('DefenseStats', panel)
@@ -822,7 +834,7 @@ function Character.onAstraDefenceStats(armor, defense, mitigation, shielding)
 end
 
 function Character.onAstraMiscStats(blessings, maxBlessings)
-    local panel = getWindowPanel()
+    local panel = getAstraStatsPanel(4)
     if not panel then return end
     panel:setImageSource('/game_cyclopedia/images/ui/panel-background')
     local view = g_ui.createWidget('MiscStats', panel)
@@ -1932,7 +1944,8 @@ function Character.onShowAppearances(onSort)
                 widget.outfit:setOutfit({type = data[1], addons = data[3], head = colors[1] or 0, body = colors[2] or 0, legs = colors[3] or 0, feet = colors[4] or 0})
             elseif mount then
                 widget.store:setVisible(data[3] == 2)
-                widget.outfit:setOutfit({type = data[1]})
+                local colors = appearancesList.mountColors[1] or {}
+                widget.outfit:setOutfit({type = data[1], head = colors[1] or 0, body = colors[2] or 0, legs = colors[3] or 0, feet = colors[4] or 0})
             end
         end
 

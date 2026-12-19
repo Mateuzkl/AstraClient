@@ -518,11 +518,6 @@ function onOptionChange(widget)
     g_game.requestResource(ResourceMaxCharmBalance)
     g_game.requestResource(ResourceMaxEchoeBalance)
 
-    -- Request windows
-    g_game.requestCyclopediaData(0)
-    g_game.requestCyclopediaData(2)
-    g_game.requestCyclopediaData(9)
-
     local characterPanel = VisibleCyclopediaPanel
     characterInitEvent = scheduleEvent(function()
       characterInitEvent = nil
