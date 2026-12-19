@@ -50,6 +50,7 @@ end
 
 function Titles.parseData(currentTitle, list)
 	currentTitleId = currentTitle
+	currentTitleEnabled = false
 	currentTitleList = list
 	table.sort(list, function(a, b) return a.name:lower() < b.name:lower() end)
 	Titles.show()
@@ -168,7 +169,7 @@ function Titles.selectTitle(list, selected, oldSelection)
 	local editButton = selected:recursiveGetChildById("editButton")
 
 	local textColor = currentTitleId == selected.titleData.id and "#ff9854" or "#f4f4f4"
-	local buttonEnabled = (not selected.titleData.permanent or selected.titleData.unlocked)
+	local buttonEnabled = selected.titleData.unlocked or currentTitleId == selected.titleData.id
 
 	nameWidget:setColor(textColor)
 	descriptionWidget:setVisible(true)
@@ -196,22 +197,12 @@ function Titles.onEditTitle()
     menu:setGameMenu(true)
 	if equippedTitle then
     	menu:addOption("Remove current character title", function()
-			if currentTitleEnabled then
-				g_game.updateCharacterTitle(0)
-			end
-
-			currentTitleId = 0
-			currentTitleEnabled = false
-			Titles.show()
+			-- The server answers with the title list, which updates the view.
+			g_game.updateCharacterTitle(0)
 	 	end)
 	else
 		menu:addOption("Set as character title", function()
-			if titleData.unlocked then
-				g_game.updateCharacterTitle(titleData.id)
-			end
-			
-			currentTitleId = titleData.id
-			Titles.show()
+			g_game.updateCharacterTitle(titleData.id)
 	 	end)
 	end
 

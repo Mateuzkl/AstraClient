@@ -1671,7 +1671,7 @@ function Character.showItemSummaryGrid(searchText)
 
             local widget = g_ui.createWidget('ItemGridView', itemSummary.gridView.grid)
             widget.item:setItemId(data[1])
-            widget.item:setItemCount(data[2])
+            widget.item:setItemCount(data[3])
             widget.item:setTooltip(itemName)
 
             :: continue ::
@@ -1803,7 +1803,7 @@ function Character.showItemSummaryList(searchText)
             local widget = g_ui.createWidget('ItemListView', itemSummary.listView.listSummary)
             widget.name:setText(itemName)
             widget.item:setItemId(data[1])
-            widget.count:setText(data[2])
+            widget.count:setText(data[3])
 
             :: continue ::
         end
