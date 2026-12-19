@@ -33,6 +33,9 @@ public:
     virtual ~AnimatedTexture();
 
     void replace(const ImagePtr& image) { }
+    void replaceFrames(const std::vector<ImagePtr>& frames);
+    // Swaps a one-frame stand-in for the real animation. Call on the graphics dispatcher.
+    void setFrames(const std::vector<ImagePtr>& frames, const std::vector<int>& framesDelay);
     void update();
 
     virtual bool isAnimatedTexture() { return true; }

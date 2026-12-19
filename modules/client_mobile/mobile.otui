@@ -1,3 +1,221 @@
+// Astra Web Mobile v4 - Dedicated Touch HUD, Compact Vitals, Collapsible Hunting Analyser,
+// Top-Right Toolbar + Menu + Settings, Left Utility/Stance Cluster, Right Combat Row & Floating Chat Feed.
+// Pure 7-bit ASCII OTUI (no literal quotes around text values); overlays transparently over full-viewport map.
+
+MobileV4Btn < UIButton
+  size: 39 39
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 5
+  icon-rect: 7 7 25 25
+  font: verdana-9px-bold
+  color: #e6ebf4
+  text-align: center
+  focusable: false
+  opacity: 0.94
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+    icon-rect: 8 8 25 25
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_active
+    color: #fff3c4
+
+  $checked:
+    image-source: /images/game/mobile_v4/btn_active
+    color: #fff3c4
+
+MobileV4AttackBtn < UIButton
+  size: 39 39
+  image-source: /images/game/mobile_v4/btn_attack
+  image-border: 5
+  icon-rect: 7 7 25 25
+  font: verdana-9px-bold
+  color: #ffded8
+  focusable: false
+  opacity: 0.96
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_attack_on
+    icon-rect: 8 8 25 25
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_attack_on
+
+MobileV4HelperBtn < UIButton
+  size: 39 39
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 5
+  icon-rect: 7 7 25 25
+  focusable: false
+  opacity: 0.94
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+    icon-rect: 8 8 25 25
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_green_on
+
+MobileV4ToolbarBtn < UIButton
+  size: 30 30
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 4
+  icon-rect: 5 5 20 20
+  focusable: false
+  opacity: 0.94
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+    icon-rect: 6 6 20 20
+
+  $checked:
+    image-source: /images/game/mobile_v4/btn_active
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_active
+
+MobileV4MenuTile < UIButton
+  size: 112 32
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 4
+  font: verdana-11px-rounded
+  color: #edf1f8
+  text-align: center
+  focusable: false
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+
+  $checked:
+    image-source: /images/game/mobile_v4/btn_active
+    color: #fff2be
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_active
+    color: #fff2be
+
+MobileV4Chip < UIButton
+  height: 28
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 4
+  font: verdana-9px-bold
+  color: #e2e7f0
+  text-align: center
+  focusable: false
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+
+  $on:
+    image-source: /images/game/mobile_v4/btn_active
+    color: #fff3c0
+
+MobileV4Label < Label
+  font: verdana-9px-bold
+  color: #d4dae6
+  phantom: true
+  focusable: false
+
+MobileV4Panel < Panel
+  image-source: /images/game/mobile_v4/panel_dark
+  image-border: 4
+
+MobileV4MiniRow < Panel
+  height: 13
+  phantom: true
+  focusable: false
+
+  Label
+    id: rowKey
+    font: verdana-8px-hud
+    color: #b7c0ce
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    text-auto-resize: true
+    phantom: true
+
+  Label
+    id: rowVal
+    font: verdana-8px-hud
+    color: #f0f3f8
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    text-auto-resize: true
+    text-align: right
+    phantom: true
+
+MobileV4ModalPanBtn < UIButton
+  size: 26 26
+  image-source: /images/game/mobile_v4/btn_normal
+  image-border: 4
+  font: verdana-9px-bold
+  color: #f3e2bc
+  text-align: center
+  focusable: false
+
+  $pressed:
+    image-source: /images/game/mobile_v4/btn_pressed
+
+MobileV4ModalBackdrop < UIWidget
+  id: mobileModalBackdrop
+  anchors.fill: parent
+  background-color: #05070bcc
+  visible: false
+  focusable: false
+  phantom: false
+
+MobileV4ModalBar < Panel
+  id: mobileModalBar
+  height: 30
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: 4
+  margin-right: 4
+  padding: 2
+  image-source: /images/game/mobile_v4/panel_dark
+  image-border: 4
+  visible: false
+  focusable: false
+  layout:
+    type: horizontalBox
+    fit-children: true
+    spacing: 3
+
+  MobileV4ModalPanBtn
+    id: modalPanLeft
+    text: <
+    visible: false
+
+  MobileV4ModalPanBtn
+    id: modalPanUp
+    text: ^
+    visible: false
+
+  MobileV4ModalPanBtn
+    id: modalPanDown
+    text: v
+    visible: false
+
+  MobileV4ModalPanBtn
+    id: modalPanRight
+    text: >
+    visible: false
+
+  UIButton
+    id: modalCloseBtn
+    size: 62 26
+    image-source: /images/game/mobile_v4/btn_attack
+    image-border: 4
+    font: verdana-9px-bold
+    color: #ffe6e0
+    text: X Fechar
+    text-align: center
+    focusable: false
+
+    $pressed:
+      image-source: /images/game/mobile_v4/btn_attack_on
+
 UIWidget
   anchors.fill: parent
   focusable: false
@@ -5,8 +223,8 @@ UIWidget
 
   UIProgressRect
     id: cursor
-    size: 64 64
-    background: #FF5858
+    size: 54 54
+    background: #d8c896
     percent: 100
     visible: false
     x: 0
@@ -14,25 +232,885 @@ UIWidget
     focusable: false
     phantom: true
 
-  UIWidget
-    id: keypad
-    size: 200 150
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    phantom: false
-    focusable: false
+  // ---- Top-Left: Compact Collapsible Hunting Analyser right below Minimap ----
+  MobileV4Panel
+    id: mobileAnalyserPanel
+    size: 118 118
+    anchors.top: parent.top
+    anchors.left: parent.left
+    margin-top: 114
+    margin-left: 4
+    padding: 0
     visible: false
-    background: #00000044
-    image-source: /images/game/mobile/keypad
-    image-fixed-ratio: true
-    image-rect: 25 0 150 150
+    focusable: false
+
+    Panel
+      id: analyserHeader
+      height: 18
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      image-source: /images/game/mobile_v4/panel_header
+      image-border: 3
+      focusable: false
+
+      UIButton
+        id: analyserMenuBtn
+        size: 20 16
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-right: 1
+        font: verdana-8px-hud
+        color: #f0d78c
+        text: ...
+        text-align: center
+        focusable: false
+
+      UIButton
+        id: analyserCollapseBtn
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: analyserMenuBtn.left
+        padding-left: 6
+        font: verdana-8px-hud
+        color: #e8ecf4
+        text-align: left
+        text: v Hunting
+        focusable: false
+
+    Panel
+      id: analyserBody
+      anchors.top: analyserHeader.bottom
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      padding: 3 5 3 5
+      phantom: true
+      focusable: false
+      layout:
+        type: verticalBox
+        spacing: 1
+
+      MobileV4MiniRow
+        id: rowSession
+      MobileV4MiniRow
+        id: rowXpGain
+      MobileV4MiniRow
+        id: rowXpHour
+      MobileV4MiniRow
+        id: rowLoot
+      MobileV4MiniRow
+        id: rowSupplies
+      MobileV4MiniRow
+        id: rowBalance
+      MobileV4MiniRow
+        id: rowDamage
+
+  // ---- Top-Center-Left: Compact Transparent Vitals HUD (NO opaque box, matches Reference Image 2) ----
+  UIWidget
+    id: mobileVitalsHud
+    size: 162 56
+    anchors.top: parent.top
+    anchors.left: parent.left
+    margin-top: 5
+    margin-left: 126
+    visible: false
+    phantom: true
+    focusable: false
 
     UIWidget
+      id: hpIcon
+      size: 13 13
+      anchors.top: parent.top
+      anchors.left: parent.left
+      image-source: /images/game/mobile_v4/icon_heart
+      phantom: true
+
+    UIWidget
+      id: hpTrack
+      size: 92 11
+      anchors.top: parent.top
+      anchors.left: hpIcon.right
+      margin-top: 1
+      margin-left: 3
+      image-source: /images/game/mobile_v4/bar_track
+      image-border: 2
+      phantom: true
+
+      UIWidget
+        id: hpFill
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: 90
+        margin: 1
+        image-source: /images/game/mobile_v4/bar_hp
+        image-border: 2
+        phantom: true
+
+    Label
+      id: hpText
+      font: verdana-8px-hud
+      color: #ffffff
+      anchors.verticalCenter: hpTrack.verticalCenter
+      anchors.left: hpTrack.right
+      margin-left: 4
+      text-auto-resize: true
+      text: 0
+      phantom: true
+
+    UIWidget
+      id: mpIcon
+      size: 13 13
+      anchors.top: hpIcon.bottom
+      anchors.left: parent.left
+      margin-top: 2
+      image-source: /images/game/mobile_v4/icon_mana
+      phantom: true
+
+    UIWidget
+      id: mpTrack
+      size: 92 11
+      anchors.top: hpTrack.bottom
+      anchors.left: mpIcon.right
+      margin-top: 4
+      margin-left: 3
+      image-source: /images/game/mobile_v4/bar_track
+      image-border: 2
+      phantom: true
+
+      UIWidget
+        id: mpFill
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: 90
+        margin: 1
+        image-source: /images/game/mobile_v4/bar_mp
+        image-border: 2
+        phantom: true
+
+    Label
+      id: mpText
+      font: verdana-8px-hud
+      color: #ffffff
+      anchors.verticalCenter: mpTrack.verticalCenter
+      anchors.left: mpTrack.right
+      margin-left: 4
+      text-auto-resize: true
+      text: 0
+      phantom: true
+
+    UIWidget
+      id: xpIcon
+      size: 12 12
+      anchors.top: mpIcon.bottom
+      anchors.left: parent.left
+      margin-top: 2
+      image-source: /images/game/mobile_v4/icon_xp
+      phantom: true
+
+    UIWidget
+      id: xpTrack
+      size: 92 7
+      anchors.verticalCenter: xpIcon.verticalCenter
+      anchors.left: mpTrack.left
+      image-source: /images/game/mobile_v4/bar_track
+      image-border: 1
+      phantom: true
+
+      UIWidget
+        id: xpFill
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: 0
+        margin: 1
+        image-source: /images/game/mobile_v4/bar_xp
+        image-border: 1
+        phantom: true
+
+    Label
+      id: levelText
+      font: verdana-8px-hud
+      color: #f4df9a
+      anchors.verticalCenter: xpTrack.verticalCenter
+      anchors.left: xpTrack.right
+      margin-left: 4
+      text-auto-resize: true
+      text: 1
+      phantom: true
+
+    UIWidget
+      id: pingIcon
+      size: 15 11
+      anchors.top: xpIcon.bottom
+      anchors.left: parent.left
+      margin-top: 2
+      image-source: /images/game/mobile_v4/icon_ping_good
+      phantom: true
+
+    Label
+      id: pingText
+      font: verdana-8px-hud
+      color: #dce4ef
+      anchors.verticalCenter: pingIcon.verticalCenter
+      anchors.left: pingIcon.right
+      margin-left: 4
+      text-auto-resize: true
+      text: --ms
+      phantom: true
+
+  // ---- Dynamic Target Bar (visible ONLY while attacking a creature) ----
+  MobileV4Panel
+    id: mobileTargetBar
+    size: 168 32
+    anchors.top: parent.top
+    anchors.horizontalCenter: parent.horizontalCenter
+    margin-top: 4
+    padding: 3 6 3 6
+    visible: false
+    phantom: true
+
+    Label
+      id: targetPctLabel
+      font: verdana-9px-bold
+      color: #ffffff
+      anchors.top: parent.top
+      anchors.right: parent.right
+      text-auto-resize: true
+      text: 100%
+      phantom: true
+
+    Label
+      id: targetNameLabel
+      font: verdana-9px-bold
+      color: #ffa096
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: targetPctLabel.left
+      text-align: left
+      phantom: true
+
+    UIWidget
+      id: targetHpTrack
+      height: 9
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      image-source: /images/game/mobile_v4/bar_track
+      image-border: 2
+      phantom: true
+
+      UIWidget
+        id: targetHpFill
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: 154
+        margin: 1
+        image-source: /images/game/mobile_v4/bar_hp
+        image-border: 2
+        phantom: true
+
+  // ---- Floating Transparent Recent-Chat Feed (when Chat drawer is closed; phantom so taps pass through) ----
+  UIWidget
+    id: mobileChatFeed
+    size: 240 62
+    anchors.bottom: parent.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+    margin-bottom: 6
+    visible: false
+    phantom: true
+    focusable: false
+    layout:
+      type: verticalBox
+      spacing: 1
+
+    Label
+      id: feedLine1
+      font: verdana-8px-hud
+      color: #f4f6fa
+      text-wrap: false
+      height: 14
+      phantom: true
+    Label
+      id: feedLine2
+      font: verdana-8px-hud
+      color: #f4f6fa
+      text-wrap: false
+      height: 14
+      phantom: true
+    Label
+      id: feedLine3
+      font: verdana-8px-hud
+      color: #f4f6fa
+      text-wrap: false
+      height: 14
+      phantom: true
+    Label
+      id: feedLine4
+      font: verdana-8px-hud
+      color: #f4f6fa
+      text-wrap: false
+      height: 14
+      phantom: true
+
+  // ---- Top-Right 4-Icon Toolbar above Equipment (matches Reference Image 2) ----
+  UIWidget
+    id: mobileTopRightBar
+    size: 126 30
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 4
+    margin-right: 4
+    visible: false
+    focusable: false
+    phantom: true
+    layout:
+      type: horizontalBox
+      spacing: 2
+
+    MobileV4ToolbarBtn
+      id: topMenuToggle
+      icon-source: /images/game/mobile_v4/icon_menu
+
+    MobileV4ToolbarBtn
+      id: topLockBtn
+      icon-source: /images/game/mobile_v4/icon_lock_closed
+
+    MobileV4ToolbarBtn
+      id: topSettingsBtn
+      icon-source: /images/game/mobile_v4/icon_settings
+
+    MobileV4ToolbarBtn
+      id: topEquipToggle
+      icon-source: /images/game/mobile_v4/icon_equip
+
+  // ---- Bottom-Left Utility / Combat-Stance Cluster right beside Circular Joystick ----
+  UIWidget
+    id: leftQuickCluster
+    size: 165 81
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    margin-left: 122
+    margin-bottom: 6
+    visible: false
+    focusable: false
+    phantom: true
+
+    MobileV4Btn
+      id: leftPageBtn
+      anchors.top: parent.top
+      anchors.left: parent.left
+      text: 1/2
+      color: #f2d98c
+
+    MobileV4Btn
+      id: leftBtn1
+      anchors.top: parent.top
+      anchors.left: leftPageBtn.right
+      margin-left: 3
+      icon-source: /images/game/mobile_v4/icon_store
+
+    MobileV4Btn
+      id: leftBtn2
+      anchors.top: parent.top
+      anchors.left: leftBtn1.right
+      margin-left: 3
+      icon-source: /images/game/mobile_v4/icon_battlepass
+
+    MobileV4Btn
+      id: leftBtn3
+      anchors.top: parent.top
+      anchors.left: leftBtn2.right
+      margin-left: 3
+      icon-source: /images/game/mobile_v4/icon_autoloot
+
+    MobileV4Btn
+      id: leftBtn4
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      icon-source: /images/game/mobile_v4/icon_equip
+
+    MobileV4Btn
+      id: leftBtn5
+      anchors.bottom: parent.bottom
+      anchors.left: leftBtn4.right
+      margin-left: 3
+      icon-source: /images/game/mobile_v4/icon_backpack
+
+    MobileV4Btn
+      id: leftBtn6
+      anchors.bottom: parent.bottom
+      anchors.left: leftBtn5.right
+      margin-left: 3
+      icon-source: /images/game/mobile_v4/icon_analyser
+
+    MobileV4Btn
+      id: leftChatBtn
+      anchors.bottom: parent.bottom
+      anchors.left: leftBtn6.right
+      margin-left: 3
+      icon-source: /images/game/mobile_v4/icon_chat
+
+      UIWidget
+        id: chatUnreadBadge
+        size: 15 15
+        anchors.top: parent.top
+        anchors.right: parent.right
+        margin-top: 1
+        margin-right: 1
+        image-source: /images/game/mobile_v4/badge_red
+        visible: false
+        phantom: true
+
+        Label
+          id: chatUnreadText
+          font: verdana-8px-hud
+          color: #ffffff
+          anchors.centerIn: parent
+          phantom: true
+
+  // ---- Bottom-Right Helper + Edit side column (sits cleanly left of 2-row 1/4 Action Grid) ----
+  UIWidget
+    id: rightAuxCol
+    size: 39 81
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    margin-right: 174
+    margin-bottom: 48
+    visible: false
+    focusable: false
+    phantom: true
+
+    MobileV4HelperBtn
+      id: btnHelper
+      anchors.top: parent.top
+      anchors.left: parent.left
+      icon-source: /images/game/mobile_v4/icon_helper
+
+    MobileV4Btn
+      id: btnEditSlots
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      icon-source: /images/game/mobile_v4/icon_edit
+
+  // ---- Bottom-Right Combat Action Row: [? Look] [Turn] [Follow] [Use] [Attack] ----
+  UIWidget
+    id: rightCombatRow
+    size: 207 39
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    margin-right: 6
+    margin-bottom: 6
+    visible: false
+    focusable: false
+    phantom: true
+    layout:
+      type: horizontalBox
+      spacing: 3
+
+    MobileV4Btn
+      id: btnLook
+      icon-source: /images/game/mobile_v4/icon_look
+
+    MobileV4Btn
+      id: btnTurn
+      icon-source: /images/game/mobile_v4/icon_turn
+
+    MobileV4Btn
+      id: btnFollow
+      icon-source: /images/game/mobile_v4/icon_follow
+
+    MobileV4Btn
+      id: btnUse
+      icon-source: /images/game/mobile_v4/icon_use
+
+    MobileV4AttackBtn
+      id: btnAttack
+      icon-source: /images/game/mobile_v4/icon_attack
+
+  // ---- Collapsible Astra Client Feature Menu Popover (opens below Top-Right Toolbar) ----
+  MobileV4Panel
+    id: mobileMenuPanel
+    size: 248 248
+    anchors.top: mobileTopRightBar.bottom
+    anchors.right: mobileTopRightBar.right
+    margin-top: 4
+    padding: 7
+    visible: false
+    focusable: false
+
+    VerticalScrollBar
+      id: menuScrollBar
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.right: parent.right
+      step: 35
+      pixels-scroll: true
+
+    ScrollablePanel
+      id: menuScroll
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      anchors.right: menuScrollBar.left
+      margin-right: 4
+      vertical-scrollbar: menuScrollBar
+      layout:
+        type: grid
+        cell-size: 110 30
+        cell-spacing: 5
+        num-columns: 2
+
+      MobileV4MenuTile
+        id: menuStore
+        text: Store
+      MobileV4MenuTile
+        id: menuBattlePass
+        text: Battle Pass
+      MobileV4MenuTile
+        id: menuTaskHunt
+        text: Task Hunt
+      MobileV4MenuTile
+        id: menuAutoLoot
+        text: Auto Loot
+      MobileV4MenuTile
+        id: menuPrey
+        text: Prey
+      MobileV4MenuTile
+        id: menuImbuing
+        text: Imbuements
+      MobileV4MenuTile
+        id: menuCyclopedia
+        text: Cyclopedia
+      MobileV4MenuTile
+        id: menuForge
+        text: Forge
+      MobileV4MenuTile
+        id: menuSkills
+        text: Skills
+      MobileV4MenuTile
+        id: menuBattle
+        text: Battle List
+      MobileV4MenuTile
+        id: menuVip
+        text: VIP List
+      MobileV4MenuTile
+        id: menuSpells
+        text: Spell List
+      MobileV4MenuTile
+        id: menuQuests
+        text: Quest Log
+      MobileV4MenuTile
+        id: menuDailyReward
+        text: Daily Reward
+      MobileV4MenuTile
+        id: menuWheel
+        text: Wheel
+      MobileV4MenuTile
+        id: menuProficiency
+        text: Proficiency
+      MobileV4MenuTile
+        id: menuHighscores
+        text: Highscores
+      MobileV4MenuTile
+        id: menuCompendium
+        text: Compendium
+      MobileV4MenuTile
+        id: menuBlessings
+        text: Blessings
+      MobileV4MenuTile
+        id: menuBosstiary
+        text: Bosstiary
+      MobileV4MenuTile
+        id: menuOutfit
+        text: Outfit
+      MobileV4MenuTile
+        id: menuParty
+        text: Party List
+      MobileV4MenuTile
+        id: menuAnalyser
+        text: Analisadores
+      MobileV4MenuTile
+        id: menuHelper
+        text: Helper
+      MobileV4MenuTile
+        id: menuGameOptions
+        text: Opcoes Jogo
+      MobileV4MenuTile
+        id: menuSettings
+        text: Config. Mobile
+      MobileV4MenuTile
+        id: menuFullscreen
+        text: Tela Cheia
+      MobileV4MenuTile
+        id: menuWebOptions
+        text: Opcoes Web
+      MobileV4MenuTile
+        id: menuLogout
+        text: Sair / Logout
+
+  // ---- Viewport-Safe Scrollable Mobile Settings Drawer ----
+  MobileV4Panel
+    id: mobileSettingsDrawer
+    size: 368 296
+    anchors.centerIn: parent
+    padding: 8 10 8 10
+    visible: false
+    focusable: true
+
+    MobileV4ToolbarBtn
+      id: settingsCloseBtn
+      size: 26 26
+      icon-rect: 5 5 16 16
+      anchors.top: parent.top
+      anchors.right: parent.right
+      icon-source: /images/game/mobile_v4/icon_close
+
+    Label
+      id: settingsTitle
+      font: verdana-11px-rounded
+      color: #f2f5fa
+      text: Configuracoes Mobile
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: settingsCloseBtn.left
+      margin-top: 2
+      text-align: center
+      phantom: true
+
+    VerticalScrollBar
+      id: settingsScrollBar
+      anchors.top: settingsCloseBtn.bottom
+      anchors.bottom: parent.bottom
+      anchors.right: parent.right
+      margin-top: 8
+      step: 32
+      pixels-scroll: true
+
+    ScrollablePanel
+      id: settingsScroll
+      anchors.top: settingsCloseBtn.bottom
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      anchors.right: settingsScrollBar.left
+      margin-top: 8
+      margin-right: 4
+      vertical-scrollbar: settingsScrollBar
+      layout:
+        type: verticalBox
+        spacing: 6
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: Zoom Mapa
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgZoomIn
+            width: 74
+            text: Mais Perto
+          MobileV4Chip
+            id: cfgZoomAuto
+            width: 74
+            text: Auto
+          MobileV4Chip
+            id: cfgZoomOut
+            width: 74
+            text: Mais Longe
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: Arcos HP/MP
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgArcsOn
+            width: 112
+            text: Ligado
+          MobileV4Chip
+            id: cfgArcsOff
+            width: 112
+            text: Desligado
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: Joystick
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgJoyLeft
+            width: 112
+            text: Esquerda
+          MobileV4Chip
+            id: cfgJoyRight
+            width: 112
+            text: Direita
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: Escala UI
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgScaleAuto
+            width: 74
+            text: Auto
+          MobileV4Chip
+            id: cfgScaleCompact
+            width: 74
+            text: Compacto
+          MobileV4Chip
+            id: cfgScaleLarge
+            width: 74
+            text: Grande
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: FPS Maximo
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgFps30
+            width: 74
+            text: 30 FPS
+          MobileV4Chip
+            id: cfgFps45
+            width: 74
+            text: 45 FPS
+          MobileV4Chip
+            id: cfgFps60
+            width: 74
+            text: 60 FPS
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: Graficos
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgLights
+            width: 112
+            text: Luzes: On
+          MobileV4Chip
+            id: cfgShowFps
+            width: 112
+            text: FPS: Off
+
+      Panel
+        height: 28
+        phantom: true
+        MobileV4Label
+          text: Navegador
+          width: 92
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+        Panel
+          anchors.left: prev.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          phantom: true
+          layout:
+            type: horizontalBox
+            spacing: 5
+          MobileV4Chip
+            id: cfgWebFullscreen
+            width: 74
+            text: Tela Cheia
+          MobileV4Chip
+            id: cfgWebOptions
+            width: 74
+            text: Opcoes Web
+          MobileV4Chip
+            id: cfgWebDesktop
+            width: 74
+            text: Modo PC
+
+  UIWidget
+    id: keypad
+    size: 1 1
+    visible: false
+    phantom: true
+    focusable: false
+    UIWidget
       id: pointer
-      size: 49 49
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.horizontalCenter: parent.horizontalCenter
-      image-source: /images/game/mobile/keypad_pointer
-      image-fixed-ratio: true
+      size: 1 1
+      visible: false
       phantom: true
       focusable: false

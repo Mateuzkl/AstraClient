@@ -1,7 +1,4 @@
 CharacterList = { }
-CharacterList.message = ''
-CharacterList.waiting = false
-CharacterList.scheduleTime = 5
 
 local function worldIsComingSoon(worldId)
   local world = Worlds:getWorldById(worldId)
@@ -27,6 +24,72 @@ local autoReconnectBlocked = false
 local lastWidget
 local lastLogout = 0
 local suppressCheckCallbacks = false
+
+local function isMobileWeb()
+  return g_app ~= nil and g_platform ~= nil and g_app.isMobile ~= nil and g_platform.isBrowser ~= nil
+    and g_app.isMobile() and g_platform.isBrowser()
+end
+
+local function fitMobileCharacterWindow()
+  if not isMobileWeb() or not charactersWindow or charactersWindow:isDestroyed() then return end
+  if not charactersWindow.mobileCharacterList then return end
+  local root = g_ui.getRootWidget()
+  if not root then return end
+  local rw, rh = root:getWidth(), root:getHeight()
+  if rw <= 0 or rh <= 0 then return end
+  local w = math.max(540, math.min(680, rw - 16))
+  local h = math.max(300, math.min(346, rh - 14))
+  if w > rw - 8 then w = math.max(300, rw - 8) end
+  if h > rh - 8 then h = math.max(240, rh - 8) end
+  charactersWindow:setSize({ width = w, height = h })
+  local leftBox = charactersWindow:getChildById('leftListBox')
+  if leftBox then
+    leftBox:setWidth(math.floor(w * 0.55))
+  end
+  charactersWindow:centerIn('parent')
+  charactersWindow.startPos = charactersWindow:getPosition()
+  if modules.client_topmenu and modules.client_topmenu.getTopMenu then
+    local tm = modules.client_topmenu.getTopMenu()
+    if tm then tm:hide() end
+  end
+end
+
+local function updateMobileStagePreview(widget)
+  if not isMobileWeb() or not charactersWindow or charactersWindow:isDestroyed() then return end
+  if not charactersWindow.mobileCharacterList or not widget then return end
+  local stageCreature = charactersWindow:recursiveGetChildById('stageCreature')
+  local stageName = charactersWindow:recursiveGetChildById('stageName')
+  local stageDetails = charactersWindow:recursiveGetChildById('stageDetails')
+  local stageWorld = charactersWindow:recursiveGetChildById('stageWorld')
+  if stageCreature and widget.characterOutfit then
+    stageCreature:setOutfit(widget.characterOutfit)
+    stageCreature:show()
+  elseif stageCreature then
+    stageCreature:hide()
+  end
+  if stageName then stageName:setText(tostring(widget.characterName or '')) end
+  if stageDetails then
+    local lv = tostring(widget.characterLevel or '')
+    local voc = tostring(widget.vocationName or '')
+    if lv ~= '' and voc ~= '' then
+      stageDetails:setText('Level ' .. lv .. ' - ' .. voc)
+    elseif lv ~= '' then
+      stageDetails:setText('Level ' .. lv)
+    else
+      stageDetails:setText(voc)
+    end
+  end
+  if stageWorld then
+    local wn = tostring(widget.gameworldName or widget.worldName or '')
+    local pt = tostring(widget.pvpTypeLabel or '')
+    stageWorld:setText(pt ~= '' and (wn .. ' (' .. pt .. ')') or wn)
+  end
+end
+
+CharacterList.message = ''
+CharacterList.waiting = false
+CharacterList.scheduleTime = 5
+
 
 local SORT_COLUMN = {
   Character = 1,
@@ -629,7 +692,7 @@ end
 
 function CharacterList.create(characters, account, otui)
   removeAutoReconnectEvent()
-  if not otui then otui = 'characterlist' end
+  if not otui then otui = isMobileWeb() and 'characterlist_mobile' or 'characterlist' end
   if charactersWindow then
     charactersWindow:destroy()
   end
@@ -653,17 +716,22 @@ function CharacterList.create(characters, account, otui)
   if showOutfit == nil then
     showOutfit = true
   end
-  if not showOutfit then
-    charactersWindow.characterTable.characterSort:setTextOffset("-206 0")
-  else
-    charactersWindow.characterTable.characterSort:setTextOffset("-73 0")
+  if charactersWindow.characterTable and charactersWindow.characterTable.characterSort and not charactersWindow.mobileCharacterList then
+    if not showOutfit then
+      charactersWindow.characterTable.characterSort:setTextOffset("-206 0")
+    else
+      charactersWindow.characterTable.characterSort:setTextOffset("-73 0")
+    end
   end
 
   local outfitCheckBox = charactersWindow:recursiveGetChildById('checkBoxOutfit')
   setCheckedWithoutCallback(outfitCheckBox, showOutfit)
 
   characterList.onChildFocusChange = function(self, focusChild, oldFocusChild)
-    if focusChild then self:ensureChildVisible(focusChild) end
+    if focusChild then
+      self:ensureChildVisible(focusChild)
+      updateMobileStagePreview(focusChild)
+    end
     removeAutoReconnectEvent()
   end
   CharacterList.rebuildCharactersList()
@@ -729,11 +797,17 @@ function CharacterList.show()
   g_client.setInputLockWidget(charactersWindow)
 
   charactersWindow.static = not g_game.isOnline()
-  if not charactersWindow.startPos then
-    charactersWindow.startPos = charactersWindow:getPosition()
+  if isMobileWeb() and charactersWindow.mobileCharacterList then
+    if modules.client_background and modules.client_background.toggleLogo then
+      modules.client_background.toggleLogo(false)
+    end
+    fitMobileCharacterWindow()
+  else
+    if not charactersWindow.startPos then
+      charactersWindow.startPos = charactersWindow:getPosition()
+    end
+    charactersWindow:setPosition(charactersWindow.startPos)
   end
-
-  charactersWindow:setPosition(charactersWindow.startPos)
   updateAutoReconnectButton()
 
   local camRecord = g_settings.getBoolean("recordSession", false)
@@ -770,11 +844,14 @@ function CharacterList.showAgain()
   if characterList and characterList:hasChildren() then
     CharacterList.show()
     charactersWindow.static = not g_game.isOnline()
-    if not charactersWindow.startPos then
-      charactersWindow.startPos = charactersWindow:getPosition()
+    if isMobileWeb() and charactersWindow.mobileCharacterList then
+      fitMobileCharacterWindow()
+    else
+      if not charactersWindow.startPos then
+        charactersWindow.startPos = charactersWindow:getPosition()
+      end
+      charactersWindow:setPosition(charactersWindow.startPos)
     end
-  
-    charactersWindow:setPosition(charactersWindow.startPos)
     scheduleAutoReconnect()
   end
 end
@@ -875,17 +952,35 @@ function onUpdateOnStates(self)
     return
   end
 
-  self:setBackgroundColor("#585858")
+  self:setBackgroundColor(self.mobileCard and "#4f3c22e8" or "#585858")
+  if self.mobileCard then
+    self:setBorderColor("#e2ba64")
+  end
   local children = self:getChildren()
   for i=1,#children do
-    children[i]:setColor("#f4f4f4")
-    if children[i]:getId() == "pin" then
+    local cid = children[i]:getId()
+    if self.mobileCard and cid == "details" then
+      children[i]:setColor("#e3e8f2")
+    elseif self.mobileCard and cid == "name" then
+      children[i]:setColor("#fff5d0")
+    else
+      children[i]:setColor("#f4f4f4")
+    end
+    if cid == "pin" then
       children[i]:setVisible(true)
     end
+  end
+  if self.mobileCard then
+    updateMobileStagePreview(self)
   end
 
   if lastWidget and lastWidget ~= self then
     lastWidget:setBackgroundColor(lastWidget.realColor)
+    if lastWidget.mobileCard then
+      lastWidget:setBorderColor("#3d3544")
+      local det = lastWidget:getChildById("details")
+      if det then det:setColor("#aeb6c7") end
+    end
     if lastWidget.pin then
       lastWidget.pin:setVisible(false)
     end
@@ -939,7 +1034,8 @@ function CharacterList.rebuildCharactersList(focusNameOverride, focusWorldOverri
   local pinnedLookup = getPinnedCharacters()
   local characters = buildCharacters(pinnedLookup)
   local showOutfit = Options.getOption('characterSelectionShowOutfits') ~= false
-  if charactersWindow.characterTable then
+  local isMobileList = isMobileWeb() and charactersWindow and charactersWindow.mobileCharacterList
+  if charactersWindow.characterTable and charactersWindow.characterTable.characterSort and not isMobileList then
     charactersWindow.characterTable.characterSort:setTextOffset(showOutfit and '-73 0' or '-206 0')
   end
 
@@ -948,8 +1044,10 @@ function CharacterList.rebuildCharactersList(focusNameOverride, focusWorldOverri
   local focusLabel
   local firstWidget
   for i, characterInfo in ipairs(characters) do
-    local widget = g_ui.createWidget(showOutfit and 'CharacterWidgetOn' or 'CharacterWidgetOff', characterList)
-    widget.realColor = i % 2 == 0 and '#414141' or '#484848'
+    local styleName = isMobileList and 'MobileCharCard' or (showOutfit and 'CharacterWidgetOn' or 'CharacterWidgetOff')
+    local widget = g_ui.createWidget(styleName, characterList)
+    widget.mobileCard = isMobileList
+    widget.realColor = isMobileList and (i % 2 == 0 and '#18151fe0' or '#201c28e0') or (i % 2 == 0 and '#414141' or '#484848')
     widget:setBackgroundColor(widget.realColor)
 
     local pvpType = PvPTypes[characterInfo.pvpType] or PvPTypes[0] or ''
@@ -992,6 +1090,25 @@ function CharacterList.rebuildCharactersList(focusNameOverride, focusWorldOverri
     widget.worldHost = characterInfo.worldHost or characterInfo.worldIp
     widget.worldPort = characterInfo.worldPort
     widget.vocationName = characterInfo.vocation
+    widget.characterLevel = characterInfo.level
+    widget.characterOutfit = characterInfo.outfit
+    widget.pvpTypeLabel = comingSoon and 'Coming Soon' or pvpType
+    if isMobileList then
+      local detailsLbl = widget:getChildById('details')
+      if detailsLbl then
+        local lvStr = characterInfo.level and ('Lv ' .. tostring(characterInfo.level)) or ''
+        local vocStr = tostring(characterInfo.vocation or '')
+        local worldStr = tostring(characterInfo.worldName or '')
+        local summary = lvStr
+        if vocStr ~= '' then summary = summary ~= '' and (summary .. ' - ' .. vocStr) or vocStr end
+        if worldStr ~= '' then summary = summary ~= '' and (summary .. ' | ' .. worldStr) or worldStr end
+        detailsLbl:setText(summary)
+      end
+      local outfitW = widget:getChildById('outfit')
+      if outfitW and characterInfo.outfit then
+        outfitW:setOutfit(characterInfo.outfit)
+      end
+    end
     local pin = widget:getChildById('pin')
     setCheckedWithoutCallback(pin, isCharacterPinned(widget.characterName, widget.worldName, pinnedLookup))
 
@@ -1006,6 +1123,7 @@ function CharacterList.rebuildCharactersList(focusNameOverride, focusWorldOverri
   if focusLabel then
     characterList:focusChild(focusLabel, KeyboardFocusReason, true)
     characterList:ensureChildVisible(focusLabel)
+    updateMobileStagePreview(focusLabel)
     local currentList = characterList
     local visibleName, visibleWorld = focusLabel.characterName, focusLabel.worldName
     addEvent(function()
@@ -1055,4 +1173,8 @@ function SetLoginOption(worldID)
   end
 
   CharacterList.doLoginExtended(characterInfo)
+end
+
+function CharacterList.fitMobileViewport()
+  fitMobileCharacterWindow()
 end

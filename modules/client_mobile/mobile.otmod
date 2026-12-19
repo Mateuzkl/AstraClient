@@ -4,6 +4,6 @@ Module
   author: Mateuzkl
   website: https://github.com/Mateuzkl/AstraClient
   sandboxed: true
-  scripts: [ mobile ]
+  scripts: [ mobile, touch_scroll ]
   @onLoad: init()
   @onUnload: terminate()

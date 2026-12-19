@@ -42,6 +42,8 @@ public:
     bool removeFile(std::string file);
     ticks_t getFileModificationTime(std::string file);
     bool openUrl(std::string url, bool now = false);
+    // Shows or hides the page's own sign-in form. False where the page has none.
+    bool setMobileLogin(bool visible, std::string account, bool remember);
     bool openDir(std::string path, bool now = false);
     std::string getCPUName();
     double getTotalSystemMemory();

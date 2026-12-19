@@ -1,0 +1,153 @@
+:root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; color: #f2eee8; background: #090a0d; }
+* { box-sizing: border-box; }
+html, body, #astra-root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .38; }
+button:focus-visible, summary:focus-visible { outline: 2px solid #b3d8ff; outline-offset: 5px; }
+#canvas { width: 100%; height: 100%; display: block; border: 0; outline: 0; background: #000; touch-action: none; cursor: auto; }
+#astra-virtual-keyboard { position: fixed; left: 8px; top: 8px; width: 32px; height: 32px; opacity: .01; pointer-events: none; z-index: 6; }
+#astra-open-keyboard { position: fixed; right: 12px; bottom: 12px; z-index: 7; padding: 10px 14px; color: #fff; background: #171923; border: 1px solid #c69743; border-radius: 8px; box-shadow: 0 4px 18px #000b; font-size: 14px; }
+#astra-status { position: fixed; z-index: 4; inset: auto 16px 16px; padding: 8px 12px; color: #d8e2f1; background: #10121fec; border: 1px solid #354258; border-radius: 8px; font: 13px/1.4 ui-monospace, monospace; pointer-events: none; }
+#launcher-message, #splash-message { white-space: pre-line; }
+#astra-status:empty, [hidden] { display: none !important; }
+#astra-launcher { position: fixed; z-index: 5; inset: 0; overflow: auto; display: flex; flex-direction: column; background: #090a0d; opacity: 1; transition: opacity 300ms ease; }
+#astra-launcher[data-fading] { opacity: 0; pointer-events: none; }
+#astra-launcher[data-mode="error"] { transition: none; }
+#astra-launcher::before { content: ""; position: fixed; inset: -3% -8%; pointer-events: none; background: linear-gradient(90deg, #08090dcc, #17100d55 50%, #08090d99), linear-gradient(0deg, #08090dcc, #21130b11 60%, #08090d99); animation: astra-background-pan 75s ease-in-out infinite alternate; will-change: transform; }
+#astra-launcher::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 37%, #9f541b24, transparent 58%); }
+.launcher-nav, .launcher-main, .launcher-footer { position: relative; z-index: 1; }
+.launcher-nav { display: flex; justify-content: space-between; align-items: center; padding: 28px 48px; font-size: 12px; letter-spacing: .16em; color: #d4c8b8; }
+.nav-brand { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; color: #fff8ed; }
+.astra-mark { width: 34px; height: 34px; display: grid; place-items: center; background: linear-gradient(145deg, #b84230, #5b1014 72%); border: 1px solid #e4b457; transform: rotate(45deg); border-radius: 7px; box-shadow: 0 3px 0 #34100e, 0 0 20px #b8502633; }
+.astra-mark span { transform: rotate(-45deg); font-family: Georgia, serif; font-size: 13px; font-weight: 800; color: #fff0c2; letter-spacing: -.08em; }
+.nav-tag { border: 1px solid #c6974344; border-radius: 30px; padding: 8px 13px; background: #14110d99; }
+.launcher-main { flex: 1; width: min(580px, calc(100% - 40px)); margin: auto; display: flex; flex-direction: column; justify-content: center; padding: 15px 0 30px; text-align: center; }
+.brand-lockup { display: block; width: min(390px, 78vw); height: auto; margin-left: auto; margin-right: auto; }
+.hero-logo { margin-top: -4px; margin-bottom: 8px; filter: drop-shadow(0 12px 22px #000b) drop-shadow(0 0 24px #bd762833); }
+.eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .28em; color: #e3bd71; margin: 0 0 12px; }
+h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(39px, 5vw, 58px); font-weight: 700; letter-spacing: .18em; line-height: 1.05; color: #f5eee2; text-shadow: 0 4px 26px #d5963d44; }
+h1 span { color: #d2a550; }
+.launcher-subtitle { margin: 12px 0 8px; font-size: 18px; letter-spacing: .025em; color: #e4ddd2; }
+.launcher-powered { margin: 0 0 30px; font-size: 12px; color: #bfb3a4; }
+.launcher-powered strong { font-weight: 600; color: #e5cf9e; }
+.launcher-card { text-align: left; background: linear-gradient(145deg, #24201bdc, #101013f2); border: 1px solid #c6974348; border-radius: 20px; padding: 29px 30px 24px; box-shadow: 0 24px 80px #0009, 0 0 45px #a456201a, inset 0 1px 0 #f4d38d20; backdrop-filter: blur(16px); }
+.card-header { display: flex; gap: 12px; align-items: center; margin-bottom: 21px; }
+.package-icon { display: grid; place-items: center; flex: none; width: 43px; height: 43px; background: #d59b2a14; color: #e4bd6a; border: 1px solid #c6974339; border-radius: 12px; }
+.package-icon svg { width: 25px; height: 25px; }
+h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+.card-caption { font-size: 12px; margin: 0; color: #aba6bb; }
+.data-info { margin: 0; padding: 16px 0; border-top: 1px solid #c697431a; border-bottom: 1px solid #c697431a; display: grid; gap: 13px; }
+.data-info div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+.data-info dt { color: #aaa5bc; }
+.data-info dd { margin: 0; color: #ede8f9; font-weight: 500; }
+#launcher-state { display: inline-flex; gap: 7px; align-items: center; font-size: 12px; color: #e3bd71; }
+#launcher-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 9px currentColor; }
+#launcher-state.ready { color: #92eac0; }
+#launcher-state.error { color: #ffaeae; }
+.launcher-actions { display: flex; justify-content: center; margin-top: 14px; }
+.launcher-actions .secondary { min-width: 180px; }
+.secondary { color: #e3dbcf; background: #c697430d; border: 1px solid #b8a27c4d; border-radius: 9px; padding: 10px 6px; font-size: 12px; transition: background .15s, border-color .15s; }
+.secondary:hover:not(:disabled) { background: #c697432b; border-color: #e0bd77; }
+.play-button { width: 100%; margin: 17px 0 0; padding: 17px 16px; border: 1px solid #fff0b3; border-radius: 8px; background: linear-gradient(180deg, #ffe58b 0%, #f3be42 25%, #d7951f 76%, #b97611 100%); color: #382407; font-size: 16px; font-weight: 800; letter-spacing: .12em; text-shadow: 0 1px #fff5; box-shadow: 0 5px 0 #68420f, 0 10px 24px #0008, inset 0 1px 0 #fff9; transition: transform .15s, filter .15s, box-shadow .15s; }
+.play-button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 6px 0 #68420f, 0 13px 30px #bd851f55, inset 0 1px 0 #fff; }
+.play-button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #68420f, 0 5px 14px #0008, inset 0 1px 0 #fff9; }
+.play-button svg { width: 14px; height: 14px; margin-right: 9px; vertical-align: -1px; }
+.launch-message { font-size: 12px; line-height: 1.5; color: #b9b1cb; min-height: 18px; margin: 14px 0 0; text-align: center; overflow-wrap: anywhere; }
+.launch-message.error { color: #ffb1b1; }
+.launcher-progress-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.launcher-progress { flex: 1; height: 6px; accent-color: #d6a644; }
+#launcher-percent, #splash-percent { min-width: 42px; color: #e2bd70; font: 700 13px/1 ui-monospace, monospace; text-align: right; }
+.launcher-features { display: flex; justify-content: center; gap: 24px; flex-wrap: wrap; margin-top: 24px; font-size: 11px; color: #bcb4ce; }
+.launcher-features span::before { content: "✧"; margin-right: 6px; color: #e0b95e; }
+.launcher-footer { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 22px 180px 22px 48px; font-size: 11px; color: #91899f; }
+.launcher-footer span:last-child { letter-spacing: .11em; font-size: 10px; }
+.launcher-confirm { color: #dfd1f6; text-align: center; border-top: 1px solid #c6b0ff22; margin-top: 16px; padding-top: 14px; font-size: 12px; line-height: 1.5; }
+.launcher-confirm button { margin: 5px; padding: 7px 18px; }
+#astra-performance { position: fixed; z-index: 8; top: 12px; right: 12px; width: min(360px, calc(100% - 24px)); padding: 12px; border: 1px solid #78849977; border-radius: 9px; background: #0b1021e8; font: 11px/1.5 ui-monospace, monospace; color: #ccd9ed; }
+#astra-performance pre { white-space: pre-wrap; margin-bottom: 0; }
+#astra-performance-close { position: absolute; top: 6px; right: 6px; border: 0; background: transparent; color: #bfc9df; font-size: 19px; padding: 2px 6px; }
+#astra-performance summary { padding-right: 22px; cursor: pointer; }
+#astra-web-options { position: fixed; z-index: 9; bottom: 12px; right: 12px; font-size: 12px; }
+#astra-web-options-button { border: 1px solid #b8a27c55; border-radius: 8px; color: #e0d4c0; background: #16130fed; padding: 8px 12px; }
+#astra-web-options-panel { position: absolute; bottom: 42px; right: 0; width: 250px; border: 1px solid #b8a27c55; border-radius: 10px; background: #16130ff5; padding: 17px; box-shadow: 0 8px 30px #0005; }
+#astra-web-options-panel label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+#astra-web-options-panel input { accent-color: #d6a644; }
+#astra-web-options-panel p { margin: 12px 0 0; font-size: 10px; color: #a7a1b6; }
+@media (max-height: 740px) { .launcher-nav { padding-top: 18px; padding-bottom: 15px; } .launcher-powered { margin-bottom: 20px; } .hero-logo { width: min(290px, 70vw); } h1 { font-size: 42px; } .launcher-card { padding: 23px 26px 20px; } .launcher-main { padding-bottom: 15px; } .launcher-footer { padding-top: 12px; padding-bottom: 12px; } }
+@media (max-width: 600px) { .launcher-nav, .launcher-footer { padding-left: 22px; padding-right: 22px; } .nav-tag { display: none; } .launcher-card { padding: 23px; } .launcher-footer span:last-child { display: none; } .launcher-features { gap: 10px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Loading reuses the launcher overlay; the full-size canvas stays untouched. */
+#astra-launcher:not([data-mode="manage"])::before { background: radial-gradient(ellipse at 50% 45%, #49240e55, #050505 68%); }
+#astra-launcher:not([data-mode="manage"]) .launcher-main { width: min(720px, calc(100% - 36px)); }
+#astra-launcher:not([data-mode="manage"]) .launcher-main > :not(#launcher-splash):not(#launcher-reload) { display: none; }
+#astra-launcher:not([data-mode="manage"]) .launcher-nav { visibility: hidden; }
+#launcher-splash { margin: auto; text-align: center; }
+.splash-logo { width: min(420px, 76vw, 46vh); margin-top: -3vh; margin-bottom: 12px; filter: drop-shadow(0 12px 28px #000d) drop-shadow(0 0 30px #bd762833); }
+.splash-kicker { font-size: 10px; letter-spacing: .28em; color: #e2bd70; margin: 0 0 15px; }
+#splash-title { font: 400 clamp(22px, 3vw, 30px)/1.2 Georgia, serif; color: #edf5ff; margin: 0 0 13px; }
+#splash-message { color: #b6cbe5; font-size: 13px; line-height: 1.5; min-height: 20px; max-width: 540px; overflow-wrap: anywhere; margin: 0 auto 20px; }
+#splash-progress-row { display: flex; align-items: center; gap: 12px; width: min(390px, 80vw); margin: auto; }
+#splash-progress { flex: 1; height: 7px; accent-color: #d6a644; border: 0; border-radius: 5px; }
+.splash-tip { max-width: 540px; min-height: 44px; margin: 20px auto 0; color: #e2bd70; font-size: 13px; line-height: 1.5; }
+.splash-caption { color: #7185a0; font-size: 11px; margin-top: 17px; }
+#launcher-reload { margin: 24px auto 0; padding: 12px 30px; }
+#astra-launcher[data-mode="error"] #splash-message { color: #ffb7b0; }
+#astra-launcher[data-mode="error"] .splash-caption { display: none; }
+
+/* Astra Web loading scene: the progress percentage is shown only for measured bytes. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+#astra-launcher:not([data-mode="manage"])::before { background: linear-gradient(90deg, #090608e0, #17080d84 50%, #090608d8), linear-gradient(0deg, #090608d8, #09060824 45%, #090608cc); }
+#astra-launcher:not([data-mode="manage"])::after { background: radial-gradient(circle at 50% 39%, #cf243044, transparent 42%); }
+#astra-launcher:not([data-mode="manage"]) .launcher-main { width: min(800px, calc(100% - 32px)); }
+#launcher-splash { width: 100%; padding: 18px 0 12px; }
+.splash-crest { width: clamp(220px, 28vw, 330px); aspect-ratio: 1; display: grid; place-items: center; position: relative; margin: 0 auto 5px; }
+.splash-crest::before { content: ""; position: absolute; inset: 5%; border-radius: 50%; background: conic-gradient(from -35deg, transparent 0 12%, #c51a32 20%, #f4a64f 33%, transparent 42% 57%, #992033 70%, #ee8647 83%, transparent 92%); opacity: .9; mask: radial-gradient(circle, transparent 66%, #000 67% 69%, transparent 70%); animation: dragon-ring 9s linear infinite; }
+.splash-crest::after { content: ""; position: absolute; inset: 10%; border-radius: 50%; box-shadow: 0 0 45px #a20e2650, inset 0 0 35px #9c162640; pointer-events: none; }
+.splash-logo { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: screen; filter: drop-shadow(0 12px 25px #000b); }
+.splash-brand { margin: 0 auto 25px; color: #fff1e2; font-size: 13px; font-weight: 800; letter-spacing: .36em; text-shadow: 0 2px 16px #000; }
+.splash-brand span { color: #f04754; }
+.splash-brand small { display: block; margin-top: 8px; font-size: 10px; letter-spacing: .6em; color: #e7b573; }
+#splash-progress-row { display: flex; flex-direction: column; align-items: stretch; gap: 11px; width: min(510px, 88vw); margin: auto; }
+#splash-progress { width: 100%; height: 6px; flex: none; appearance: none; background: #321b22; border: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px #91303d55, 0 0 20px #ae203033; }
+#splash-progress::-webkit-progress-bar { background: #321b22; border-radius: 10px; }
+#splash-progress::-webkit-progress-value { background: linear-gradient(90deg, #aa1936, #ef4a58 60%, #f0a64f); border-radius: 10px; }
+#splash-progress::-moz-progress-bar { background: linear-gradient(90deg, #aa1936, #ef4a58 60%, #f0a64f); border-radius: 10px; }
+#splash-progress:not([value]) { background: linear-gradient(90deg, #321b22 0%, #c3233c 48%, #efaa59 52%, #321b22 100%); background-size: 210% 100%; animation: dragon-progress 1.9s ease-in-out infinite; }
+.splash-progress-detail { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; min-height: 22px; font: 12px/1.5 ui-monospace, monospace; }
+#splash-percent { color: #f9e6d9; font: 700 14px/1.5 ui-monospace, monospace; text-align: left; }
+#splash-message { color: #c8b5b8; min-height: 0; max-width: none; margin: 0 0 0 auto; text-align: right; }
+.splash-stages { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin: 24px auto 0; }
+.splash-stages span { border: 1px solid #80606a70; border-radius: 18px; padding: 6px 12px; background: #0c090dcc; color: #8f8188; font: 700 10px/1 ui-monospace, monospace; letter-spacing: .1em; }
+.splash-stages span[data-state="active"] { color: #ffe2dd; border-color: #ec435b; box-shadow: 0 0 17px #d5294455, inset 0 0 12px #d5294428; }
+.splash-stages span[data-state="done"] { color: #edbd72; border-color: #ba7c4e8c; }
+.splash-stages span[data-state="done"]::before { content: "✓ "; }
+.splash-tip { color: #edc998; margin-top: 27px; }
+.splash-caption { color: #a58b8e; }
+#astra-launcher[data-mode="error"] .splash-brand, #astra-launcher[data-mode="error"] .splash-stages { display: none; }
+#astra-launcher[data-mode="error"] #splash-title { position: static; width: auto; height: auto; margin: 15px auto; overflow: visible; clip: auto; white-space: normal; color: #fff2ea; }
+#astra-launcher[data-mode="error"] #splash-progress-row { gap: 0; }
+#astra-launcher[data-mode="error"] #splash-message { text-align: center; margin: auto; color: #ffb7b0; }
+.android-app-fallback { width: min(500px, 92vw); margin: 18px auto 0; padding: 15px; border: 1px solid #a63e4880; border-radius: 12px; background: #120b10e8; color: #e9d8d3; text-align: center; box-shadow: 0 12px 28px #0008; }
+.android-app-fallback strong { display: block; font-size: 13px; color: #ffe2cd; }
+.android-app-fallback p { margin: 6px 0 12px; font-size: 12px; line-height: 1.45; }
+.android-app-fallback > small { display: block; margin-top: 10px; color: #bca8a3; font-size: 10px; line-height: 1.4; }
+.android-app-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.android-app-links a { display: inline-flex; align-items: baseline; gap: 5px; padding: 9px 12px; border: 1px solid #cf5b61; border-radius: 7px; background: #5d1723; color: #fff1e9; font-size: 12px; font-weight: 700; text-decoration: none; }
+.android-app-links a:hover { background: #7d2230; }
+.android-app-links small { color: #edb1aa; font-size: 10px; font-weight: 400; }
+@keyframes dragon-ring { to { transform: rotate(360deg); } }
+@keyframes dragon-progress { to { background-position: -210% 0; } }
+@keyframes astra-background-pan { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+@media (max-width: 600px) { .splash-crest { width: min(62vw, 270px); } .splash-brand { font-size: 11px; letter-spacing: .26em; } .splash-stages { gap: 5px; margin-top: 18px; } .splash-stages span { padding: 5px 8px; font-size: 9px; } .splash-progress-detail { flex-direction: column; align-items: flex-start; gap: 3px; } #splash-message { margin-left: 0; text-align: left; } }
+@media (max-height: 650px) { .splash-crest { width: min(40vh, 230px); } .splash-brand { margin-bottom: 15px; } .splash-tip { margin-top: 15px; } }
+@media (prefers-reduced-motion: reduce) { .splash-crest::before, #splash-progress:not([value]), #astra-launcher::before { animation: none; } }
+
+/* Desktop loading starts immediately; keep optional tools collapsed. */
+#astra-web-options-panel[hidden]{display:none!important}
+
+/* Desktop loading starts immediately; keep optional tools collapsed. */
+#astra-web-options-panel[hidden]{display:none!important}
+
+/* Desktop loading starts immediately; keep optional tools collapsed. */
+#astra-web-options-panel[hidden]{display:none!important}

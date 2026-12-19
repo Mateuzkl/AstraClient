@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR" data-astra-profile="mobile" data-joystick-side="left">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#070b12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Astra Web Mobile</title>
+  <link rel="stylesheet" href="launcher.css">
+  <link rel="stylesheet" href="profile-v4.css">
+  <script src="profile-v4.js"></script>
+</head>
+<body>
+  <div id="astra-root">
+    <canvas id="canvas" tabindex="0"></canvas>
+    <textarea id="astra-virtual-keyboard" aria-label="Digite no jogo" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <button id="astra-open-keyboard" type="button" hidden aria-label="Abrir teclado para digitar no jogo">⌨ Abrir teclado</button>
+    <div id="astra-status"></div>
+  </div>
+  <section id="astra-launcher" data-mode="manage" aria-label="Inicializador do Astra Web">
+    <nav class="launcher-nav" aria-label="Marca Astra Web">
+      <div class="nav-brand"><div class="astra-mark" aria-hidden="true"><span>A</span></div> ASTRA WEB</div>
+      <span class="nav-tag">CLIENTE MMORPG NO NAVEGADOR</span>
+    </nav>
+    <main class="launcher-main">
+      <section id="launcher-splash" hidden aria-label="Abrindo Astra Web" aria-busy="true">
+        <div class="splash-crest"><img class="splash-logo" src="astra-client-emblem.png" alt="Astra Client"></div>
+        <p class="splash-brand">ASTRA <span>CLIENT</span> <small>WEB CLIENT</small></p>
+        <h2 id="splash-title" class="visually-hidden">Abrindo Astra Web</h2>
+        <div class="splash-progress-row" id="splash-progress-row">
+          <progress id="splash-progress" max="100" value="0" aria-label="Progresso dos dados do jogo"></progress>
+          <div class="splash-progress-detail"><strong id="splash-percent" hidden aria-live="off">0%</strong><span id="splash-message" role="status" aria-live="polite">Preparando dados do jogo…</span></div>
+        </div>
+        <div class="splash-stages" aria-label="Etapas de carregamento">
+          <span id="splash-stage-0">DADOS</span><span id="splash-stage-1">MOTOR</span><span id="splash-stage-2">INTERFACE</span><span id="splash-stage-3">MUNDO</span>
+        </div>
+        <p class="splash-tip" id="splash-tip" aria-live="polite"></p>
+        <p class="splash-caption">O jogo abre no navegador. Nenhum aplicativo será instalado.</p>
+        <div id="android-app-fallback" class="android-app-fallback" hidden>
+          <strong>Seu Android não conseguiu abrir o Astra Web?</strong>
+          <p>Atualize o Chrome e o Android System WebView na Play Store e tente novamente.</p>
+        </div>
+      </section>
+      <img class="brand-lockup hero-logo" src="astra-client-emblem.png" alt="Astra Client">
+      <p class="eyebrow">SUA PRÓXIMA AVENTURA COMEÇA AQUI</p>
+      <h1>ASTRA <span>WEB</span></h1>
+      <p class="launcher-subtitle">Jogue com controles de toque no celular ou tablet</p>
+      <p class="launcher-powered">Desenvolvido por <strong>JokerCore</strong></p>
+      <section class="launcher-card" id="launcher-card" aria-labelledby="game-data-title" aria-busy="true">
+        <div class="card-header">
+          <div class="package-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg></div>
+          <div><h2 id="game-data-title">Dados do jogo no navegador</h2><p class="card-caption" id="launcher-size">Verificando dados salvos…</p></div>
+        </div>
+        <dl class="data-info">
+          <div><dt>Versão</dt><dd id="launcher-version">8.60</dd></div>
+          <div><dt>Status</dt><dd id="launcher-state" role="status">Verificando dados</dd></div>
+          <div><dt>Créditos</dt><dd>JokerCore</dd></div>
+        </dl>
+        <div class="launcher-actions">
+          <button class="secondary" id="launcher-uninstall" disabled>Limpar dados do jogo</button>
+        </div>
+        <button class="play-button" id="launcher-play" disabled><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 1.5 14 8 3 14.5z"/></svg>JOGAR AGORA</button>
+        <div class="mobile-launch-options">
+          <a href="../astraclient.html?mode=desktop">Abrir modo PC</a>
+        </div>
+        <div class="launcher-progress-row" id="launcher-progress-row" hidden>
+          <progress class="launcher-progress" id="launcher-progress" max="100" value="0" aria-label="Progresso dos dados do jogo"></progress>
+          <strong id="launcher-percent" aria-live="off">0%</strong>
+        </div>
+        <p class="launch-message" id="launcher-message" role="status">Preparando sua aventura…</p>
+        <div class="launcher-confirm" id="launcher-confirm" hidden>
+          Limpar os dados do jogo salvos neste navegador? Seu login e suas configurações serão mantidos. Na próxima vez, os dados precisarão ser carregados novamente.
+          <div><button class="secondary" id="launcher-cancel-remove">Cancelar</button><button class="secondary" id="launcher-confirm-remove">Limpar dados</button></div>
+        </div>
+      </section>
+      <button class="secondary" id="launcher-reload" hidden>Recarregar / Reparar</button>
+      <div class="launcher-features"><span>Acesso direto pelo navegador</span><span>Sem instalar aplicativo</span></div>
+    </main>
+    <footer class="launcher-footer"><span>© JokerCore · Astra Web</span><span>UM MUNDO ESPERA POR VOCÊ.</span></footer>
+  </section>
+
+  <!-- Dedicated Circular Analog Touch Joystick (Multitouch Pointer Events, Zero Stuck Keys) -->
+  <div id="astra-mobile-stick" role="application" aria-label="Direcional analógico de movimento" hidden>
+    <svg class="stick-ring" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <radialGradient id="stickBaseGrad" cx="50%" cy="46%" r="54%">
+          <stop offset="0%" stop-color="#292522" stop-opacity="0.90"/>
+          <stop offset="62%" stop-color="#151311" stop-opacity="0.93"/>
+          <stop offset="86%" stop-color="#1e1b18" stop-opacity="0.96"/>
+          <stop offset="100%" stop-color="#0d0b0a" stop-opacity="0.98"/>
+        </radialGradient>
+        <linearGradient id="stickBevelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#d6bc8c"/>
+          <stop offset="45%" stop-color="#8b704b"/>
+          <stop offset="100%" stop-color="#4e3d28"/>
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="57" fill="url(#stickBaseGrad)" stroke="url(#stickBevelGrad)" stroke-width="3.2"/>
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#0c0a09" stroke-width="1.5"/>
+      <circle cx="60" cy="60" r="35" fill="none" stroke="#6f5b41" stroke-opacity="0.32" stroke-width="1"/>
+      <path id="astra-stick-arc" d="" fill="#f5cc74" fill-opacity="0.28"/>
+      <polygon class="dir-arrow" data-dir="N" points="60,10 66,20 54,20"/>
+      <polygon class="dir-arrow" data-dir="E" points="110,60 100,66 100,54"/>
+      <polygon class="dir-arrow" data-dir="S" points="60,110 54,100 66,100"/>
+      <polygon class="dir-arrow" data-dir="W" points="10,60 20,54 20,66"/>
+    </svg>
+    <span class="stick-knob" aria-hidden="true"></span>
+  </div>
+
+  <!-- Portrait Orientation Guard -->
+  <div id="astra-mobile-rotate" role="dialog" aria-modal="true" aria-label="Girar aparelho para paisagem">
+    <div class="rotate-card">
+      <div class="rotate-icon" aria-hidden="true">📱 ↻</div>
+      <h2>Gire o celular para jogar</h2>
+      <p>O Astra Web Mobile usa a tela inteira em modo paisagem para controles de toque precisos.</p>
+      <button id="astra-mobile-rotate-btn" type="button">Abrir em tela cheia (Paisagem)</button>
+    </div>
+  </div>
+
+  <div id="astra-mobile-display" aria-label="Visualização do jogo" hidden>
+    <p id="astra-mobile-hint" role="status" hidden>Ative a rotação automática e vire o celular.</p>
+    <button id="astra-mobile-orientation" type="button" aria-pressed="false" hidden>Tela cheia</button>
+  </div>
+
+  <section id="astra-mobile-login" aria-labelledby="astra-mobile-login-title" hidden>
+    <form class="mobile-sign-in" autocomplete="on" method="post">
+      <div class="mobile-login-brand">
+        <img class="mobile-login-crest" src="astra-client-emblem.png" alt="Astra Client">
+        <div class="mobile-login-brand-copy">
+          <span class="mobile-login-badge">ASTRA CLIENT · 8.60</span>
+          <h1 id="astra-mobile-login-title">Astra Web <span>Mobile</span></h1>
+          <p>Entre na sua conta para escolher seu personagem.</p>
+        </div>
+      </div>
+      <div class="mobile-login-form-col">
+        <div class="mobile-login-fields">
+          <label for="astra-mobile-account">Conta</label>
+          <input id="astra-mobile-account" type="text" placeholder="Sua conta" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="49" required enterkeyhint="next">
+          <label for="astra-mobile-password">Senha</label>
+          <div class="mobile-login-password">
+            <input id="astra-mobile-password" type="password" placeholder="Sua senha" autocomplete="current-password" maxlength="49" required enterkeyhint="go">
+            <button id="astra-mobile-show-password" type="button" aria-label="Mostrar senha" aria-pressed="false">Ver</button>
+          </div>
+        </div>
+        <div class="mobile-login-actions">
+          <label><input id="astra-mobile-remember" type="checkbox"> Lembrar conta</label>
+          <button id="astra-mobile-submit" type="submit">ENTRAR</button>
+          <p id="astra-mobile-login-state" role="status"></p>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <div id="astra-web-options">
+    <button id="astra-web-options-button" aria-expanded="false" aria-controls="astra-web-options-panel">⚙ Opções Web</button>
+    <div id="astra-web-options-panel" hidden>
+      <div class="web-options-header">
+        <strong>Opções Web</strong>
+        <button id="astra-web-options-close" type="button" aria-label="Fechar opções web">×</button>
+      </div>
+      <label><input type="checkbox" id="launcher-performance-toggle"> Diagnóstico de desempenho</label>
+      <p>Medições locais. Nenhum dado é enviado.</p>
+      <button class="secondary" id="launcher-update" disabled>Verificar dados do jogo</button>
+      <button class="secondary" id="astra-forget-login">Esquecer login salvo</button>
+      <p id="astra-credentials-status" role="status">Salvar a senha é opcional. Use apenas em um dispositivo confiável.</p>
+      <p id="astra-storage-status" role="status"></p>
+    </div>
+  </div>
+  <details id="astra-performance" hidden><summary>Diagnóstico local de desempenho</summary><button id="astra-performance-close" aria-label="Desativar diagnóstico de desempenho">×</button><pre id="astra-performance-values"></pre></details>
+
+  <script src="config.js"></script>
+  <script src="security.js"></script>
+  <script src="runtime.js"></script>
+  <script src="credentials.js"></script>
+  <script src="bootstrap.js"></script>
+  <script src="spr-pager.js"></script>
+  <script src="deferred-assets.js"></script>
+  <script src="progressive-bridge.js"></script>
+  <script src="asset-cache.js"></script>
+  <script src="launcher.js"></script>
+  <!-- Emscripten's script is inert until Play. Keep the SDK-generated URL. -->
+  <template id="astra-engine"><script src="astraclient.js" async></script></template>
+  <script src="joystick-v4.js"></script>
+</body>
+</html>

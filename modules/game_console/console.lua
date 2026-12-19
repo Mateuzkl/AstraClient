@@ -491,6 +491,36 @@ function unlockChat()
 end
 
 -------- Events
+local mobileChatOpen = false
+
+function isMobileChatOpen()
+  return mobileChatOpen == true
+end
+
+function setMobileChatOpen(open)
+  if not (g_app.isMobile() and g_platform.isBrowser()) then return end
+  mobileChatOpen = (open == true)
+  local bottomPanel = modules.game_interface and modules.game_interface.getBottomPanel and modules.game_interface.getBottomPanel()
+  if bottomPanel then
+    bottomPanel:setVisible(mobileChatOpen)
+    if mobileChatOpen then
+      bottomPanel:raise()
+    end
+  end
+  setChatState(mobileChatOpen)
+  if not mobileChatOpen and modules.game_interface and modules.game_interface.getRootPanel then
+    local root = modules.game_interface.getRootPanel()
+    if root then root:focus() end
+  end
+  if modules.client_mobile and modules.client_mobile.onChatVisibilityChanged then
+    modules.client_mobile.onChatVisibilityChanged(mobileChatOpen)
+  end
+end
+
+function toggleMobileChat()
+  setMobileChatOpen(not mobileChatOpen)
+end
+
 function onGameStart()
   local benchmark = g_clock.millis()
   removeEvent(gameChannelInitEvent)
@@ -498,7 +528,11 @@ function onGameStart()
   gameChannelInitEvent = nil
   temporaryChatEnableEvent = nil
   g_chat:online()
-  setChatState(Options.isChatOnEnabled)
+  if g_app.isMobile() and g_platform.isBrowser() then
+    setMobileChatOpen(false)
+  else
+    setChatState(Options.isChatOnEnabled)
+  end
 
   gameChannelInitEvent = scheduleEvent(function()
     gameChannelInitEvent = nil
@@ -531,11 +565,16 @@ function onGameEnd()
     end
   end
 
+  mobileChatOpen = false
   g_chat:offline()
 end
 
 function onTalk(name, level, mode, text, channelId, pos, statement, groupId)
   g_chat:onTalk(name, level, mode, text, channelId, pos, statement, groupId)
+  if g_app.isMobile() and g_platform.isBrowser() and modules.client_mobile and modules.client_mobile.onChatMessage then
+    local isPrivate = (mode == MessageModes.PrivateFrom or mode == MessageModes.GamemasterPrivateFrom)
+    modules.client_mobile.onChatMessage(name, text, isPrivate)
+  end
 end
 
 function onTextMessage(mode, text)

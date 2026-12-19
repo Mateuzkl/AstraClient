@@ -126,7 +126,18 @@ function onRun()
   end
 end
 
+local function isMobileWeb()
+  return g_app ~= nil and g_platform ~= nil and g_app.isMobile ~= nil and g_platform.isBrowser ~= nil
+    and g_app.isMobile() and g_platform.isBrowser()
+end
+
 function showPanel()
+  if isMobileWeb() then
+    if background and background.loadAfter then
+      background.loadAfter:setVisible(false)
+    end
+    return
+  end
   background.loadAfter:setVisible(true)
   applyBoostedInfo()
 end

@@ -243,6 +243,70 @@ UIWidget
       id: chat
       @onSetup: self.image:setImageSource("/images/game/mobile/chat")
 
+  GameSidePanel
+    id: mobileMinimapDock
+    anchors.top: parent.top
+    anchors.left: parent.left
+    margin-top: 4
+    margin-left: 4
+    size: 118 106
+    $mobile:
+      width: 118
+      height: 106
+      padding: 0
+    image-source: ""
+    border-width: 1
+    border-color: #3c424f
+    background-color: #0b0d12
+    visible: false
+    focusable: false
+    phantom: true
+
+  // Compact floating top-right Equipment dock (sits cleanly left of open containers, below 4-icon toolbar)
+  Panel
+    id: mobileEquipDock
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 36
+    margin-right: 4
+    size: 126 184
+    image-source: /images/game/mobile_v4/panel_dark
+    image-border: 4
+    padding: 0
+    visible: false
+    focusable: false
+    clipping: true
+
+    Label
+      id: equipDockTitle
+      height: 16
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      image-source: /images/game/mobile_v4/panel_header
+      image-border: 3
+      font: verdana-8px-hud
+      color: #e6ebf4
+      text: Equipamentos
+      text-align: center
+      phantom: true
+
+    GameSidePanel
+      id: mobileEquipContainer
+      anchors.top: equipDockTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      width: 126
+      $mobile:
+        width: 126
+        padding: 0
+      image-source: ""
+      border-width: 0
+      margin: 0
+      padding: 0
+      focusable: false
+
   Panel
     id: gameLeftPanels
     focusable: false
@@ -345,6 +409,15 @@ UIWidget
       type: horizontalBox
       fit-children: true
       spacing: -1
+
+  Button
+    id: mobileEquipmentButton
+    !text: tr('Equipment')
+    size: 1 1
+    visible: false
+    phantom: true
+    focusable: false
+    @onClick: modules.game_interface.toggleMobileEquipment()
 
   GameSidePanel
     id: horizontalRightPanel
@@ -477,9 +550,12 @@ UIWidget
       anchors.top: bottomSplitter.top
       margin-top: 6
     $mobile:
-      anchors.left: gameLeftPanels.right
-      anchors.right: gameRightPanels.left
-      anchors.bottom: gameBottomPanel.top
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-right: 6
+      margin-bottom: 48
+      width: 165
+      height: 81
     layout:
       type: verticalBox
       fit-children: true
@@ -540,9 +616,12 @@ UIWidget
       anchors.bottom: parent.bottom
 
     $mobile:
-      anchors.left: gameLeftPanels.right
-      anchors.right: gameRightPanels.left
+      anchors.left: parent.left
       anchors.bottom: parent.bottom
+      margin-left: 160
+      margin-bottom: 92
+      width: 420
+      height: 146
 
   UIWidget
     id: mouseGrabber

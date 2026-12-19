@@ -390,6 +390,8 @@ jobs:
             tr = string.format
             resolvepath = function(path) return path end
             g_logger = { info = function() end, error = function() end }
+            g_platform = { isBrowser = function() return false end }
+            g_app = { isMobile = function() return false end }
             g_settings = { getNode = function() return state.settings end }
             g_resources = {
               getGeneration = function() return state.generation end,

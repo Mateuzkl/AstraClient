@@ -11,6 +11,7 @@ local characterListEvent
 local settingsSaveEvent
 local startupEvent
 local autoLoginEvent
+local webLoginVisible = false
 
 local customServerSelectorPanel
 local serverSelectorPanel
@@ -19,6 +20,14 @@ local clientVersionSelector
 local serverHostTextEdit
 local rememberPasswordBox
 local rememberEmailBox
+
+local function setWebLogin(visible)
+  if not g_app.isMobile() or not g_platform.setMobileLogin then return false end
+  local account = visible and enterGame.accountNameTextEdit:getText() or ''
+  local remember = visible and rememberEmailBox:isChecked() or false
+  webLoginVisible = g_platform.setMobileLogin(visible, account, remember) and visible
+  return webLoginVisible
+end
 local autoLoginBox
 local protos = { "860", "1524" }
 
@@ -574,6 +583,7 @@ function EnterGame.onGameEnd(...)
 end
 
 function EnterGame.terminate()
+  setWebLogin(false)
   if ClientSecurity.isBrowser() and not g_game.isOnline() and not g_game.isLogging() then
     G.password, G.gtoken, G.authenticatorToken, G.sessionKey = '', '', '', ''
   end
@@ -664,6 +674,14 @@ function EnterGame.terminate()
   EnterGame = nil
 end
 
+function EnterGame.submitMobileWebLogin(account, password, remember)
+  if not webLoginVisible or not enterGame or g_game.isOnline() or loginEvent or loadBox then return end
+  enterGame.accountNameTextEdit:setText(account)
+  rememberEmailBox:setChecked(remember)
+  setWebLogin(false)
+  EnterGame.doLogin(account, password)
+end
+
 function EnterGame.show()
   G.characters = nil
   -- Uma nova tela de login encerra a tentativa anterior. Reconnect/character list
@@ -672,6 +690,10 @@ function EnterGame.show()
     G.password, G.gtoken, G.authenticatorToken, G.sessionKey = '', '', '', ''
   end
   if not enterGame then return end
+  if setWebLogin(true) then
+    enterGame:hide()
+    return
+  end
   enterGame:show()
   enterGame:raise()
   enterGame:focus()
@@ -684,6 +706,7 @@ function EnterGame.show()
 end
 
 function EnterGame.hide()
+  setWebLogin(false)
   if not enterGame then return end
   if not rememberPasswordBox:isChecked() then
     enterGame:getChildById('accountPasswordTextEdit'):clearText()

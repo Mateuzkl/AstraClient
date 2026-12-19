@@ -896,10 +896,63 @@ function refreshHelperProfile(changedPlayer)
   helperProfile:recursiveGetChildById('profileLevel'):setText(tr('Level: %s', tostring(currentPlayer:getLevel())))
 end
 
+local function isMobileWebHelper()
+  return g_app ~= nil and g_platform ~= nil and g_app.isMobile ~= nil and g_platform.isBrowser ~= nil
+    and g_app.isMobile() and g_platform.isBrowser()
+end
+
+local function applyMobileHelperCleanLayout()
+  if not helper or helper.mobileCompactApplied then return end
+  helper.mobileCompactApplied = true
+
+  -- Hide ONLY the overhanging -33px decorative leaf crest (never real content panels!)
+  for _, child in ipairs(helper:getChildren()) do
+    if child:getId() ~= 'contentPanel' and child:isPhantom() and child:getMarginTop() <= -25 and child:getChildCount() == 0 then
+      child:setVisible(false)
+    end
+  end
+
+  -- Hide desktop-only hotkey/shortcut controls on touch mobile
+  for _, hideId in ipairs({ 'shortcuts', 'shortcutsLabel', 'setKeyHelperButton' }) do
+    local w = helper:recursiveGetChildById(hideId)
+    if w then w:setVisible(false) end
+  end
+
+  local closeBtn = helper:recursiveGetChildById('close')
+  if closeBtn then
+    closeBtn:setSize({ width = 66, height = 22 })
+    closeBtn:setText('Fechar')
+  end
+end
+
 local function fitHelperWindow()
   if not helper then return end
   local root = helper:getParent()
   if root:getWidth() <= 0 or root:getHeight() <= 0 then return end
+  if isMobileWebHelper() then
+    applyMobileHelperCleanLayout()
+    -- Keep full native 960x580 desktop layout so ALL 8 tabs (including Shooter & Scripts) have ZERO overlap!
+    -- The proportional WebGL modal viewport scales it cleanly to fit any phone screen 100% centered.
+    local targetW, targetH = 960, 580
+    helper:setSize({ width = targetW, height = targetH })
+    local bar = helper:recursiveGetChildById('optionsTabBar')
+    if bar and #bar:getChildren() > 0 then
+      local barW = math.max(200, targetW - 24)
+      local width = math.floor((barW - 2) / #bar:getChildren()) - 1
+      for _, button in ipairs(bar:getChildren()) do
+        button:setWidth(width)
+      end
+    end
+    if modules.client_mobile and modules.client_mobile.syncModalViewport then
+      modules.client_mobile.syncModalViewport()
+    end
+    local rw, rh = root:getWidth(), root:getHeight()
+    local x = math.floor((rw - targetW) / 2)
+    local y = (targetH <= rh - 8) and math.floor((rh - targetH) / 2) or 4
+    if targetW > rw then x = math.min(4, math.max(rw - targetW, x)) end
+    helper:setPosition({ x = x, y = y })
+    return
+  end
   helper:setSize({ width = math.min(960, root:getWidth() - 16), height = math.min(580, root:getHeight() - 48) })
   helper:setPosition({ x = math.floor((root:getWidth() - helper:getWidth()) / 2),
     y = math.max(34, math.floor((root:getHeight() - helper:getHeight()) / 2)) })
@@ -1328,6 +1381,13 @@ function hide()
   end
   if _Helper.AlarmSettings and _Helper.AlarmSettings.close then
     _Helper.AlarmSettings.close()
+  end
+  if isMobileWebHelper() and modules.client_mobile and modules.client_mobile.syncModalViewport then
+    addEvent(function()
+      if modules.client_mobile and modules.client_mobile.syncModalViewport then
+        modules.client_mobile.syncModalViewport()
+      end
+    end)
   end
 end
 

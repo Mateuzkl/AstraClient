@@ -7,8 +7,12 @@ gameBottomPanel = nil
 horizontalRightPanel = nil
 horizontalLeftPanel = nil
 
+local function isMobileWeb()
+  return g_app ~= nil and g_platform ~= nil and g_app.isMobile() and g_platform.isBrowser()
+end
+
 local function isClassicViewActive()
-  return g_settings.getBoolean("classicView") and not g_gameConfig.isExtendedViewUI()
+  return not isMobileWeb() and g_settings.getBoolean("classicView") and not g_gameConfig.isExtendedViewUI()
 end
 
 local function getExtendedMaxZoomOut()
@@ -134,7 +138,7 @@ end
 local function updatePanelArrowVisibility()
   if not gameRootPanel then return end
 
-  local visible = not g_gameConfig.isExtendedViewUI()
+  local visible = not isMobileWeb() and not g_gameConfig.isExtendedViewUI()
   for _, id in ipairs(panelArrowIds) do
     local button = gameRootPanel:getChildById(id)
     if button then
@@ -435,6 +439,61 @@ function init()
 
   gameMapPanel:insertLuaCall("onGeometryChange")
   setupLeftActions()
+  if isMobileWeb() then
+    -- Hide legacy stretched desktop/mobile action column completely; v4 uses dedicated client_mobile HUD + mobileActionBar
+    gameLeftActions:hide()
+    gameLeftActions:setSize({ width = 0, height = 0 })
+    gameLeftActions:setPhantom(true)
+
+    local mmDock = gameRootPanel:getChildById('mobileMinimapDock')
+    if mmDock then mmDock:show() end
+
+    local eqBtn = gameRootPanel:getChildById('mobileEquipmentButton')
+    if eqBtn then eqBtn:hide() end
+
+    -- Hide left desktop sidebar column (zero wasted left black bar!)
+    gameLeftPanels:hide()
+
+    -- Transparent top-right container column (only visible when containers are actually open!)
+    gameRightPanels:breakAnchors()
+    gameRightPanels:addAnchor(AnchorRight, 'parent', AnchorRight)
+    gameRightPanels:addAnchor(AnchorTop, 'parent', AnchorTop)
+    gameRightPanels:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+    gameRightPanels:setMarginTop(4)
+    gameRightPanels:setMarginRight(4)
+    gameRightPanels:setMarginBottom(134)
+    gameRightPanels:setWidth(158)
+    gameRightPanels:setClipping(true)
+    gameRightPanels:hide()
+
+    -- Bottom-right real paginated 2x4 Action Bar grid (sits cleanly above the 5-button combat row)
+    gameBottomActionPanel:breakAnchors()
+    gameBottomActionPanel:addAnchor(AnchorRight, 'parent', AnchorRight)
+    gameBottomActionPanel:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+    gameBottomActionPanel:setSize({ width = 165, height = 81 })
+    gameBottomActionPanel:setMarginRight(6)
+    gameBottomActionPanel:setMarginBottom(48)
+
+    -- Collapsible floating left-side Chat drawer (hidden by default -> zero black space!)
+    gameBottomPanel:breakAnchors()
+    gameBottomPanel:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+    gameBottomPanel:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+    gameBottomPanel:setMarginLeft(8)
+    gameBottomPanel:setMarginBottom(92)
+    gameBottomPanel:setSize({ width = 320, height = 148 })
+    gameBottomPanel:hide()
+
+    for _, id in ipairs({
+      'lockPanel', 'lockRightPanel', 'lockLeftPanel',
+      'gameLeftActionPanel', 'gameRightActionPanel',
+      'gameBottomCooldownPanel', 'gameTopBar', 'gameLeftTopBar', 'gameRightTopBar',
+      'bottomSplitter', 'addRightPanelButton', 'removeRightPanelButton',
+      'addLeftPanelButton', 'removeLeftPanelButton'
+    }) do
+      local w = gameRootPanel:getChildById(id)
+      if w then w:hide() end
+    end
+  end
   refreshViewMode()
   applyMouseCursorOptions()
   updateBottomSplitterLeftMargin()
@@ -609,6 +668,74 @@ function onGameStart()
 
   interfaceSaved = false
   consoleln("Game Interface loaded in " .. (g_clock.millis() - benchmark) / 1000 .. " seconds.")
+end
+
+function getMobileMinimapDock()
+  return isMobileWeb() and gameRootPanel and gameRootPanel:getChildById('mobileMinimapDock') or nil
+end
+
+local mobileZoomOffset = 0
+
+function getMobileEquipDock()
+  return isMobileWeb() and gameRootPanel and gameRootPanel:getChildById('mobileEquipDock') or nil
+end
+
+function getMobileEquipContainer()
+  local dock = getMobileEquipDock()
+  return dock and dock:getChildById('mobileEquipContainer') or nil
+end
+
+function getMobileZoomOffset()
+  return mobileZoomOffset
+end
+
+function setMobileZoomOffset(offset)
+  mobileZoomOffset = math.max(-2, math.min(4, tonumber(offset) or 0))
+  g_settings.set('mobileV4ZoomOffset', mobileZoomOffset)
+  updateSize()
+end
+
+function setMobileActionBarSide(side)
+  if not isMobileWeb() or not gameBottomActionPanel then return end
+  gameBottomActionPanel:breakAnchors()
+  gameBottomActionPanel:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+  gameBottomActionPanel:setMarginBottom(48)
+  if side == 'left' then
+    gameBottomActionPanel:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+    gameBottomActionPanel:setMarginLeft(6)
+    gameBottomActionPanel:setMarginRight(0)
+  else
+    gameBottomActionPanel:addAnchor(AnchorRight, 'parent', AnchorRight)
+    gameBottomActionPanel:setMarginRight(6)
+    gameBottomActionPanel:setMarginLeft(0)
+  end
+end
+
+function syncMobileRightPanels(containersOpen, equipOpen, equipRightMargin)
+  if not isMobileWeb() then return end
+  if gameRightPanels then
+    gameRightPanels:setVisible(containersOpen == true)
+    if containersOpen then
+      for i = 1, gameRightPanels:getChildCount() do
+        local p = gameRightPanels:getChildByIndex(i)
+        if p then
+          p:setWidth(158)
+          p:setImageColor('alpha')
+        end
+      end
+    end
+  end
+  local eqDock = getMobileEquipDock()
+  if eqDock then
+    eqDock:setMarginRight(equipRightMargin or 4)
+    eqDock:setVisible(equipOpen == true and g_game.isOnline())
+  end
+end
+
+function toggleMobileEquipment()
+  if isMobileWeb() and modules.client_mobile and modules.client_mobile.toggleEquipment then
+    modules.client_mobile.toggleEquipment()
+  end
 end
 
 function onGameEnd()
@@ -906,7 +1033,87 @@ function recalculateWidgetOnPanel(widget, panel)
   return false
 end
 
+local MOBILE_SKIP_FLOAT_MINI = {
+  inventoryWindow = true,
+  minimapWindow = true,
+  mainButtons = true,
+  buttonsWindow = true,
+}
+
+function floatMobileMiniWindow(uiWidget)
+  if not isMobileWeb() or not uiWidget or uiWidget:isDestroyed() then
+    return false
+  end
+  local wid = uiWidget:getId() or ''
+  if MOBILE_SKIP_FLOAT_MINI[wid] or uiWidget.mobileFloatingContainer then
+    return false
+  end
+  local root = gameRootPanel or g_ui.getRootWidget()
+  if not root then return false end
+
+  uiWidget.mobileFloatingPanel = true
+  uiWidget.mobileHeaderHeight = 28
+  uiWidget.free = true
+  if uiWidget:getParent() ~= root then
+    uiWidget:setParent(root)
+  end
+  uiWidget:breakAnchors()
+
+  local rw, rh = root:getWidth(), root:getHeight()
+  if rw <= 0 then rw = 1055 end
+  if rh <= 0 then rh = 488 end
+  local isSpellList = (wid == 'spellListWidget')
+  local targetW = isSpellList and 224 or math.max(198, math.min(248, math.max(uiWidget:getWidth() or 210, 210)))
+  local origH = uiWidget:getHeight() or 240
+  if origH < 180 then origH = 240 end
+  local targetH = isSpellList
+    and math.max(252, math.min(312, math.max(252, rh - 72)))
+    or math.max(190, math.min(origH, math.max(200, rh - 96)))
+  uiWidget:setSize({ width = targetW, height = targetH })
+
+  -- Keep close/minimize buttons touch-friendly without colliding with search/filter icons
+  local btnSize = isSpellList and 15 or 17
+  local closeBtn = uiWidget:getChildById('closeButton')
+  if closeBtn then
+    closeBtn:setSize({ width = btnSize, height = btnSize })
+    closeBtn:raise()
+  end
+  local minBtn = uiWidget:getChildById('minimizeButton')
+  if minBtn then
+    minBtn:setSize({ width = btnSize, height = btnSize })
+    minBtn:raise()
+  end
+
+  if uiWidget.mobileSavedPos then
+    uiWidget:setPosition(uiWidget.mobileSavedPos)
+    uiWidget:bindRectToParent()
+  else
+    -- Cascade cleanly to the left of the Equipment dock, below mobileTopRightBar
+    local openCount = 0
+    for _, ch in ipairs(root:getChildren()) do
+      if ch ~= uiWidget and ch.mobileFloatingPanel and ch:isVisible() then
+        openCount = openCount + 1
+      end
+    end
+    local equipW = (modules.client_mobile and modules.client_mobile.isEquipOpen and modules.client_mobile.isEquipOpen()) and 138 or 10
+    local sx = math.max(132, rw - equipW - targetW - 8 - (openCount % 4) * 36)
+    local sy = math.min(math.max(38, rh - targetH - 74), 38 + (openCount % 4) * 24)
+    uiWidget:setPosition({ x = sx, y = sy })
+    uiWidget:bindRectToParent()
+  end
+
+  uiWidget:show()
+  uiWidget:raise()
+  return true
+end
+
 function addToPanels(uiWidget)
+  if isMobileWeb() and uiWidget and not uiWidget:isDestroyed() then
+    local wid = uiWidget:getId() or ''
+    if not MOBILE_SKIP_FLOAT_MINI[wid] and not uiWidget.mobileFloatingContainer then
+      return floatMobileMiniWindow(uiWidget)
+    end
+  end
   local right = getRightPanel()
   local left = getLeftPanel()
   uiWidget.onRemoveFromContainer = function(widget)
@@ -972,6 +1179,12 @@ end
 
 -- Enhanced version of addToPanels that can force space for priority widgets
 function addToPanelsWithPriority(uiWidget, forcePriority)
+  if isMobileWeb() and uiWidget and not uiWidget:isDestroyed() then
+    local wid = uiWidget:getId() or ''
+    if not MOBILE_SKIP_FLOAT_MINI[wid] and not uiWidget.mobileFloatingContainer then
+      return floatMobileMiniWindow(uiWidget)
+    end
+  end
   forcePriority = forcePriority or false
   
   -- Define priority widgets
@@ -2683,6 +2896,11 @@ local function scheduleHealthCircleResizeUpdates()
 end
 
 function updateTopBar(side)
+  if isMobileWeb() then
+    gameTopBar:hide()
+    updatePanelArrowVisibility()
+    return
+  end
   -- In extended view the map is the full-screen background. Top-bar settings
   -- are reloaded after login and must not restore the classic side/bottom
   -- anchors, otherwise uncovered sidebar and console areas turn black.
@@ -2740,8 +2958,10 @@ end
 function refreshViewMode()
   local classic = isClassicViewActive() -- and not g_app.isMobile()
   updatePanelArrowVisibility()
-  local rightPanels = g_settings.getNumber("rightPanels") - getPersistentSidePanelCount(gameRightPanels)
-  local leftPanels = g_settings.getNumber("leftPanels") - getPersistentSidePanelCount(gameLeftPanels)
+  local wantRight = isMobileWeb() and 1 or g_settings.getNumber("rightPanels")
+  local wantLeft = isMobileWeb() and 0 or g_settings.getNumber("leftPanels")
+  local rightPanels = wantRight - getPersistentSidePanelCount(gameRightPanels)
+  local leftPanels = wantLeft - getPersistentSidePanelCount(gameLeftPanels)
 
   while rightPanels ~= 0 do
     if rightPanels > 0 then
@@ -2768,14 +2988,18 @@ function refreshViewMode()
     return
   end
 
-  local minimumWidth = (g_settings.getNumber("rightPanels") + g_settings.getNumber("leftPanels") - 1) * 200 + 200
-  minimumWidth = math.max(minimumWidth, 800)
-  g_window.setMinimumSize({ width = minimumWidth, height = 600})
-  if g_window.getWidth() < minimumWidth then
-    local oldPos = g_window.getPosition()
-    local size = { width = minimumWidth, height = g_window.getHeight() }
-    g_window.resize(size)
-    g_window.move(oldPos)
+  if isMobileWeb() then
+    g_window.setMinimumSize({ width = 320, height = 240 })
+  else
+    local minimumWidth = (g_settings.getNumber("rightPanels") + g_settings.getNumber("leftPanels") - 1) * 200 + 200
+    minimumWidth = math.max(minimumWidth, 800)
+    g_window.setMinimumSize({ width = minimumWidth, height = 600})
+    if g_window.getWidth() < minimumWidth then
+      local oldPos = g_window.getPosition()
+      local size = { width = minimumWidth, height = g_window.getHeight() }
+      g_window.resize(size)
+      g_window.move(oldPos)
+    end
   end
 
   for i=1,gameRightPanels:getChildCount()+gameLeftPanels:getChildCount() do
@@ -2859,7 +3083,17 @@ function refreshViewMode()
     gameMapPanel:setZoom(15)
 
     modules.client_topmenu.getTopMenu():setImageColor('#ffffff66')
-    if g_app.isMobile() then
+    if isMobileWeb() then
+      mobileZoomOffset = g_settings.getNumber('mobileV4ZoomOffset', 0)
+      gameMapPanel:setImageSource('')
+      gameMapPanel:setMarginTop(0)
+      gameMapPanel:setMarginLeft(0)
+      gameMapPanel:setMarginRight(0)
+      gameMapPanel:setMarginBottom(0)
+      gameLeftBar:hide()
+      gameRightBar:hide()
+      gameBottomPanel:setImageColor('#14161ce8')
+    elseif g_app.isMobile() then
       gameMapPanel:setMarginTop(-32)
     end
     if modules.game_console then
@@ -2878,8 +3112,49 @@ function limitZoom()
   limitedZoom = true
 end
 
+local updatingMobileSize = false
+
 function updateSize()
-  if g_app.isMobile() then return end
+  if g_app.isMobile() then
+    if isMobileWeb() and gameMapPanel and gameRootPanel then
+      if updatingMobileSize then return end
+      updatingMobileSize = true
+      local rwidth = gameRootPanel:getWidth()
+      local rheight = gameRootPanel:getHeight()
+      if rwidth > 0 and rheight > 0 then
+        local aware = g_map.getAwareRange()
+        -- Use real server awareRange without inventing tiles or stretching sprites (square 1:1 tiles via calcFramebufferSource).
+        local usableW = math.max(15, (aware and ((aware.left or 8) + (aware.right or 9)) or 17) - 1)
+        local usableH = math.max(11, (aware and ((aware.top or 6) + (aware.bottom or 7)) or 13) - 1)
+        local aspect = math.max(1.0, rwidth / math.max(1, rheight))
+        -- Compute optimal vertical visible tiles so horizontal span stays inside server awareRange -> zero black pillars!
+        local autoZoom = math.floor(usableW / aspect)
+        local targetZoom = math.max(7, math.min(usableH, autoZoom + (mobileZoomOffset or 0)))
+        if targetZoom % 2 == 0 then
+          targetZoom = math.max(7, targetZoom - 1)
+        end
+        if gameMapPanel:getMarginLeft() ~= 0 then gameMapPanel:setMarginLeft(0) end
+        if gameMapPanel:getMarginRight() ~= 0 then gameMapPanel:setMarginRight(0) end
+        if gameMapPanel:getMarginTop() ~= 0 then gameMapPanel:setMarginTop(0) end
+        if gameMapPanel:getMarginBottom() ~= 0 then gameMapPanel:setMarginBottom(0) end
+        if gameMapPanel:isKeepAspectRatioEnabled() then
+          gameMapPanel:setKeepAspectRatio(false)
+        end
+        if gameMapPanel.isLimitVisibleRange and gameMapPanel:isLimitVisibleRange() then
+          gameMapPanel:setLimitVisibleRange(false)
+        end
+        if gameMapPanel:getMaxZoomOut() ~= usableH then
+          gameMapPanel:setMaxZoomOut(usableH)
+        end
+        if gameMapPanel:getZoom() ~= targetZoom then
+          gameMapPanel:setZoom(targetZoom)
+        end
+      end
+      updatingMobileSize = false
+      scheduleHealthCircleResizeUpdates()
+    end
+    return
+  end
 
   local classic = isClassicViewActive()
   local height = gameMapPanel:getHeight()

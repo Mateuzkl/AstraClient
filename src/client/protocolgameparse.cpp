@@ -5474,6 +5474,14 @@ void ProtocolGame::parseCharacterBazaar(const InputMessagePtr& msg)
     throw stdext::exception(stdext::format("[ProtocolGame::parseCharacterBazaar] Unknown action: %d", action));
 }
 
+// The server closes the bounty and weekly packets with the seconds left on each
+// Store boost. Leaving them unread makes the next packet start on the wrong byte.
+static void readTaskBoostTimer(const InputMessagePtr& msg, std::map<std::string, std::string>& header, const char* field)
+{
+    if (msg->getUnreadSize() >= static_cast<int>(sizeof(uint32_t)))
+        header[field] = stringifyTaskValue(msg->getU32());
+}
+
 void ProtocolGame::parseTaskBoardData(const InputMessagePtr& msg)
 {
     const uint8_t mode = msg->getU8();
@@ -5596,12 +5604,14 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
             readTaskCreatureDisplay(msg, entry);
             availableCreatures.emplace_back(std::move(entry));
         }
+        readTaskBoostTimer(msg, header, "killBoostRemaining");
 
         g_lua.callGlobalField("g_game", "onBountyTaskData", header, monsters, talisman, preferreds,
                               availableCreatures, preferredClearCost);
         return;
     }
 
+    readTaskBoostTimer(msg, header, "killBoostRemaining");
     g_lua.callGlobalField("g_game", "onBountyTaskData", header, monsters, talisman, preferreds);
 }
 
@@ -5674,6 +5684,8 @@ void ProtocolGame::parseTaskBoardWeeklyData(const InputMessagePtr& msg)
     header["soulsealsBalance"] = stringifyTaskValue(msg->getU32());
     header["needsReward"] = stringifyTaskValue(msg->getU8());
     header["hasExpansion"] = stringifyTaskValue(msg->getU8());
+    readTaskBoostTimer(msg, header, "killBoostRemaining");
+    readTaskBoostTimer(msg, header, "reducedItemsRemaining");
 
     // Compute derived header fields (keep backward compat with Lua UI)
     header["remainingDays"] = "7";

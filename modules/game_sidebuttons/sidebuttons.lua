@@ -164,7 +164,11 @@ end
 
 function online()
   local benchmark = g_clock.millis()
-  m_interface.addToPanels(buttonsWindow)
+  if g_app.isMobile() and g_platform.isBrowser() then
+    buttonsWindow:hide()
+  else
+    m_interface.addToPanels(buttonsWindow)
+  end
   clearHighlight()
   consoleln("Side Buttons loaded in " .. (g_clock.millis() - benchmark) / 1000 .. " seconds.")
 end
@@ -481,6 +485,10 @@ end
 
 function move(panel, index, minimized)
   buttonsWindow:setParent(panel)
+  if g_app.isMobile() and g_platform.isBrowser() then
+    buttonsWindow:hide()
+    return buttonsWindow
+  end
   buttonsWindow:open()
   if minimized then
     toggleMainButtons()

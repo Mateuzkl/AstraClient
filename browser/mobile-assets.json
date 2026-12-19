@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "notes": "Celular = tudo do pacote de PC + telas de toque. Um arquivo novo do PC entra aqui sozinho; nunca empacote o celular com a lista de PC. 'deferred' sai do download inicial e e buscado no primeiro uso.",
+  "extends": "production-assets.json",
+  "sprMode": "paged",
+  "deferred": {
+    "minBytes": 65536,
+    "prefixes": ["data/images/bars/", "data/images/game/", "data/images/shaders/", "data/images/store/", "data/images/wiki/", "mods/", "modules/"]
+  },
+  "files": []
+}

@@ -175,7 +175,8 @@ function init()
     onVocationChange = onVocationChange
   })
 
-  inventoryWindow = g_ui.loadUI('inventory', m_interface.getRightPanel())
+  local mobileEquipContainer = (g_app.isMobile() and g_platform.isBrowser() and m_interface.getMobileEquipContainer) and m_interface.getMobileEquipContainer() or nil
+  inventoryWindow = g_ui.loadUI('inventory', mobileEquipContainer or m_interface.getRightPanel())
   inventoryWindow:disableResize()
   inventoryPanel = inventoryWindow:getChildById('contentsPanel')
   inventoryWindow:setHeight(167)
@@ -276,6 +277,30 @@ function init()
 
   refresh()
   inventoryWindow:setup()
+  if g_app.isMobile() and g_platform.isBrowser() then
+    local eqContainer = m_interface.getMobileEquipContainer and m_interface.getMobileEquipContainer()
+    if eqContainer then
+      inventoryWindow:setParent(eqContainer)
+      inventoryWindow:setImageSource('')
+      inventoryWindow:setBorderWidth(0)
+      inventoryWindow:setWidth(126)
+      inventoryWindow:setHeight(168)
+      local desktopOnlyIds = {
+        'fightOffensiveBox', 'fightBalancedBox', 'fightDefensiveBox',
+        'chaseModeBoxStand', 'chaseModeBoxChase', 'openPvpButton',
+        'safeFightBox', 'nuBankButton', 'pvpModesPanel',
+        'autoLootButton', 'autoLootBright', 'stopButton', 'minButton'
+      }
+      for _, wid in ipairs(desktopOnlyIds) do
+        local w = inventoryWindow:recursiveGetChildById(wid)
+        if w then w:hide() end
+      end
+      if inventoryPanel then
+        inventoryPanel:setMarginLeft(2)
+        inventoryPanel:setMarginTop(-2)
+      end
+    end
+  end
   inventoryWindow:open()
 end
 
@@ -919,6 +944,16 @@ function openBlessedWindow()
 end
 
 function move(panel, index, minimized)
+  if g_app.isMobile() and g_platform.isBrowser() then
+    local eqContainer = m_interface.getMobileEquipContainer and m_interface.getMobileEquipContainer()
+    if eqContainer then
+      addEvent(function()
+        inventoryWindow:setParent(eqContainer)
+        inventoryWindow:open()
+      end)
+      return inventoryWindow
+    end
+  end
   addEvent(function()
     inventoryWindow:setParent(panel)
     inventoryWindow:open()

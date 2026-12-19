@@ -43,7 +43,11 @@ function init()
 
   overlay = g_ui.createWidget('HealthOverlay', m_interface.getMapPanel())
   overlay:insertLuaCall("onGeometryChange")
-  overlay:show()
+  if g_app.isMobile() and g_platform.isBrowser() then
+    overlay:hide()
+  else
+    overlay:show()
+  end
 
   topHealthBar = overlay:getChildById('topHealthBar')
   topManaBar = overlay:getChildById('topManaBar')
@@ -67,7 +71,11 @@ function init()
   end
 
   healthInfoWindow:setup()
-  healthInfoWindow:open()
+  if g_app.isMobile() and g_platform.isBrowser() then
+    healthInfoWindow:hide()
+  else
+    healthInfoWindow:open()
+  end
 
   hideLabels()
   hideExperience()
@@ -120,6 +128,11 @@ function onStartGame()
 end
 
 function online()
+  if g_app.isMobile() and g_platform.isBrowser() then
+    if healthInfoWindow then healthInfoWindow:hide() end
+    if overlay then overlay:hide() end
+    return
+  end
   local benchmark = g_clock.millis()
   scheduleEvent(onStartGame, 100)
   consoleln("HealthInfo loaded in " .. (g_clock.millis() - benchmark) / 1000 .. " seconds.")
@@ -332,6 +345,10 @@ function getHealthInfoWindow()
 end
 
 function move(panel, index)
+  if g_app.isMobile() and g_platform.isBrowser() then
+    if healthInfoWindow then healthInfoWindow:hide() end
+    return healthInfoWindow
+  end
   local statusBar =  m_settings.getOption('statusBars')
   if not statusBar then
     healthInfoWindow:hide()

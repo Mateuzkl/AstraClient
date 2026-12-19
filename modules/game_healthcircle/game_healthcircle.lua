@@ -34,7 +34,15 @@ if not skillTypes then
 end
 
 distanceFromCenter = g_settings.getNumber('healthcircle_distfromcenter') or 0
-opacityCircle = g_settings.getNumber('healthcircle_opacity') or 0.35
+opacityCircle = g_settings.getNumber('healthcircle_opacity') or ((g_app.isMobile() and g_platform.isBrowser()) and 0.55 or 0.35)
+local mobileArcsOverride = nil
+if g_app.isMobile() and g_platform.isBrowser() then
+    if g_settings.exists and g_settings.exists('mobileV4ArcsEnabled') then
+        mobileArcsOverride = g_settings.getBoolean('mobileV4ArcsEnabled')
+    else
+        mobileArcsOverride = true
+    end
+end
 
 local arcStyleConfigs = {
     [0] = { prefix = "small-" },
@@ -95,6 +103,9 @@ local function getShowHealthManaCircleSetting(showOverride)
     showOverride = normalizeShowOverride(showOverride)
     if showOverride ~= nil then
         return showOverride
+    end
+    if g_app.isMobile() and g_platform.isBrowser() and mobileArcsOverride ~= nil then
+        return mobileArcsOverride
     end
 
     if TempOptions and type(TempOptions.getOption) == 'function' then
@@ -1076,5 +1087,26 @@ function destroyOptionsModule()
     if optionPanel then
         optionPanel:destroy()
         optionPanel = nil
+    end
+end
+
+function isMobileArcsEnabled()
+    if g_app.isMobile() and g_platform.isBrowser() and mobileArcsOverride ~= nil then
+        return mobileArcsOverride == true
+    end
+    return (isHealthCircle == true) or (isManaCircle == true)
+end
+
+function setMobileArcsEnabled(enabled)
+    enabled = toboolean(enabled)
+    mobileArcsOverride = enabled
+    g_settings.set('mobileV4ArcsEnabled', enabled)
+    isHealthCircle = enabled
+    isManaCircle = enabled
+    if type(handleShowArc) == 'function' then
+        handleShowArc(enabled)
+    end
+    if type(scheduleMapResizeUpdates) == 'function' then
+        scheduleMapResizeUpdates()
     end
 end

@@ -5,6 +5,9 @@ local keybindShowPing = KeyBind:getKeyBind("UI", "Show/hide FPS / Lag indicator"
 
 function init()
   ui = g_ui.loadUI('stats', m_interface.getMapPanel())
+  if g_app.isMobile() and g_platform.isBrowser() then
+    ui:hide()
+  end
 
   keybindShowPing:active(gameRootPanel)
 
@@ -96,6 +99,10 @@ function update()
 end
 
 function show()
+  if g_app.isMobile() and g_platform.isBrowser() then
+    if ui then ui:setVisible(false) end
+    return
+  end
   if ui:isHidden() then
     ui:setVisible(true)
   else

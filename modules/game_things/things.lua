@@ -117,6 +117,13 @@ function load()
   local assetVersion = getVersionFromPath(datPath) or version
   local modernAssets = hasModernAssetFeatures(datPath)
   local indexedAssets = g_sprites.isIndexedSource and g_sprites.isIndexedSource(sprPath) or false
+  if g_platform.isBrowser() and g_app.isMobile() and not indexedAssets
+      and not g_resources.fileExists(sprPath .. '.spr')
+      and not g_resources.fileExists(sprPath .. '.spr.idx') then
+    -- The browser mounts the verified sprite catalog before it invokes login.
+    loading = false
+    return
+  end
 
   -- Only undo a flag that this module enabled for an indexed pack. Never
   -- disable a version-configured U32 flag or a modern pack's required mode.
