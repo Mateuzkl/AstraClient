@@ -26,6 +26,8 @@
 #include "declarations.h"
 #include <framework/graphics/paintershaderprogram.h>
 
+#include <atomic>
+
 //@bindsingleton g_shaders
 class ShaderManager
 {
@@ -41,6 +43,7 @@ public:
     void addTexture(const std::string& name, const std::string& file);
     PainterShaderProgramPtr getShader(const std::string& name);
     void reload();
+    uint32_t getGeneration() const { return m_generation; }
 
 private:
     struct ShaderSpec {
@@ -52,6 +55,7 @@ private:
 
     std::unordered_map<std::string, PainterShaderProgramPtr> m_shaders;
     std::unordered_map<std::string, ShaderSpec> m_shaderSpecs;
+    std::atomic<uint32_t> m_generation{0};
 };
 
 

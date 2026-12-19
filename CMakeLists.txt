@@ -227,20 +227,18 @@ if(WASM)
             "${CMAKE_SOURCE_DIR}" "${ASTRA_WEB_POLICY}" "${ASTRA_WEB_STAGE}" "${ASTRA_WASM_THINGS_DIR}"
         VERBATIM)
     add_dependencies(${PROJECT_NAME} astra_web_assets)
-    # Switching the profile in an existing build directory replaces the old defaults, not user values.
-    foreach(pair "PTHREAD_POOL_SIZE:THREADS" "INITIAL_MEMORY:INITIAL_MEMORY" "MAXIMUM_MEMORY:MAXIMUM_MEMORY")
-        string(REPLACE ":" ";" pair "${pair}")
-        list(GET pair 0 setting)
-        list(GET pair 1 default)
-        if(DEFINED CACHE{ASTRA_WASM_APPLIED_${default}} AND
-                "${ASTRA_WASM_${setting}}" STREQUAL "$CACHE{ASTRA_WASM_APPLIED_${default}}")
-            unset(ASTRA_WASM_${setting} CACHE)
+    # Empty means "use the default of the selected profile", so an explicit value always wins.
+    set(ASTRA_WASM_PTHREAD_POOL_SIZE "" CACHE STRING "Number of worker threads created before main() (empty: profile default)")
+    set(ASTRA_WASM_INITIAL_MEMORY "" CACHE STRING "Initial WebAssembly memory in bytes (empty: profile default)")
+    set(ASTRA_WASM_MAXIMUM_MEMORY "" CACHE STRING "Maximum WebAssembly memory in bytes (empty: profile default)")
+    if("${ASTRA_WASM_PTHREAD_POOL_SIZE}" STREQUAL "")
+        set(ASTRA_WASM_PTHREAD_POOL_SIZE "${ASTRA_WASM_DEFAULT_THREADS}")
+    endif()
+    foreach(setting INITIAL_MEMORY MAXIMUM_MEMORY)
+        if("${ASTRA_WASM_${setting}}" STREQUAL "")
+            set(ASTRA_WASM_${setting} "${ASTRA_WASM_DEFAULT_${setting}}")
         endif()
-        set(ASTRA_WASM_APPLIED_${default} "${ASTRA_WASM_DEFAULT_${default}}" CACHE INTERNAL "")
     endforeach()
-    set(ASTRA_WASM_PTHREAD_POOL_SIZE "${ASTRA_WASM_DEFAULT_THREADS}" CACHE STRING "Number of worker threads created before main()")
-    set(ASTRA_WASM_INITIAL_MEMORY "${ASTRA_WASM_DEFAULT_INITIAL_MEMORY}" CACHE STRING "Initial WebAssembly memory in bytes")
-    set(ASTRA_WASM_MAXIMUM_MEMORY "${ASTRA_WASM_DEFAULT_MAXIMUM_MEMORY}" CACHE STRING "Maximum WebAssembly memory in bytes")
 
     target_compile_options(${PROJECT_NAME} PRIVATE
         -pthread
@@ -307,6 +305,18 @@ if(WASM)
                 "${ASTRA_WASM_THINGS_DIR}" "${CMAKE_BINARY_DIR}/dist"
             COMMAND "${ASTRA_NODE_EXECUTABLE}" "${ASTRA_WEB_TOOL}" prepare-deferred
                 "${CMAKE_SOURCE_DIR}" "${ASTRA_WEB_POLICY}" "${CMAKE_BINARY_DIR}/dist"
+            # Newer than the link inputs, or the next build would generate them again.
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_BINARY_DIR}/dist/Tibia.spr"
+                "${CMAKE_BINARY_DIR}/dist/spr-manifest.json" "${CMAKE_BINARY_DIR}/dist/deferred-manifest.json"
+            BYPRODUCTS "${CMAKE_BINARY_DIR}/dist/Tibia.spr" "${CMAKE_BINARY_DIR}/dist/spr-manifest.json"
+                "${CMAKE_BINARY_DIR}/dist/deferred-manifest.json"
+            VERBATIM)
+    else()
+        # Left over when the same build directory was used for the mobile profile.
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_BINARY_DIR}/dist/Tibia.spr"
+                "${CMAKE_BINARY_DIR}/dist/spr-manifest.json" "${CMAKE_BINARY_DIR}/dist/deferred-manifest.json"
+                "${CMAKE_BINARY_DIR}/dist/assets"
             VERBATIM)
     endif()
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

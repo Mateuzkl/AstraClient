@@ -136,13 +136,13 @@ public:
     void cache()
     {
         if (m_buffer.size() < CACHE_MIN_VERTICES_COUNT) return;
-        if (m_hardwareBuffer) return;
+        if (m_hardwareBuffer && m_hardwareBuffer->isCurrent()) return;
         m_hardwareBuffer = std::make_unique<HardwareBuffer>(HardwareBuffer::VertexBuffer);
         m_hardwareBuffer->bind();
         m_hardwareBuffer->write((void*)m_buffer.data(), m_buffer.size() * sizeof(float), HardwareBuffer::StaticDraw);
     }
     bool isCached() { return m_hardwareBuffer != nullptr; }
-    HardwareBuffer* getHardwareCache() { return m_hardwareBuffer.get(); }
+    HardwareBuffer* getHardwareCache() { return m_hardwareBuffer && m_hardwareBuffer->isCurrent() ? m_hardwareBuffer.get() : nullptr; }
 
 private:
     DataBuffer<float> m_buffer;

@@ -215,7 +215,7 @@
     if (!store) throw new Error('Armazenamento indisponível. Use Jogar para carregar os dados nesta sessão.');
     running = 'install'; update();
     await api.install(store, manifest, (range) => fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} }),
-      (bytes, total) => { telemetry.downloadBytes = bytes; progress(bytes, total, 'Atualizando dados do jogo…'); });
+      (bytes, total, network = bytes) => { telemetry.downloadBytes = network; progress(bytes, total, 'Atualizando dados do jogo…'); });
     current = 'installed';
     message('Dados do jogo atualizados. Pronto para jogar.');
   }
@@ -249,16 +249,9 @@
     if (manifest.packageName !== previous) {
       closeStore(); store = await api.openStore(window.indexedDB, location.pathname, manifest.packageName);
     }
-    let complete = await api.state(store, manifest) === 'installed';
-    if (complete) {
-      for (let i = 0; i < manifest.chunks.length; i++) {
-        const chunk = await store.getChunk(i);
-        if (!(chunk instanceof ArrayBuffer) || chunk.byteLength !== manifest.chunks[i].size) {
-          complete = false; break;
-        }
-      }
-    }
-    if (complete) {
+    running = 'verify'; update();
+    if (await api.verify(store, manifest,
+      (bytes, total) => progress(bytes, total, 'Conferindo dados salvos neste navegador…'), true)) {
       current = 'installed';
       message('Os dados do jogo já estão atualizados.');
     } else await download();
@@ -268,7 +261,9 @@
   });
   el('launcher-cancel-remove').addEventListener('click', () => { el('launcher-confirm').hidden = true; });
   el('launcher-confirm-remove').addEventListener('click', () => task(async () => {
-    await store.remove(); current = 'missing'; message('Dados do jogo limpos. Login e configurações foram mantidos.');
+    await store.remove();
+    if (Module.astraClearProgressiveCache) await Module.astraClearProgressiveCache();
+    current = 'missing'; message('Dados do jogo limpos. Login e configurações foram mantidos.');
   }));
   el('launcher-play').addEventListener('click', () => {
     if (running || engineStarted) return;
@@ -278,6 +273,12 @@
     message('Preparando dados do jogo…');
     if (!self.crossOriginIsolated) throw new Error('This site needs COOP/COEP headers. Start it with browser/serve.py.');
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL 2 is unavailable in this browser.');
+    // The index inside the package and the sprite pages must come from one release.
+    if (manifest.sprUuid && Module.astraPrepareSpritesPromise) {
+      await Module.astraPrepareSpritesPromise;
+      if (Module.astraSpriteUuid !== manifest.sprUuid)
+        throw new Error('O jogo foi atualizado. Recarregue a página para continuar.');
+    }
     const readStarted = performance.now();
     let data = null;
     if (store) {
@@ -286,7 +287,8 @@
         telemetry.cacheReadBytes = bytes;
         if (telemetry.cacheIntegrityMode === 'full-verify') telemetry.cacheVerifiedBytes = bytes;
         progress(bytes, total, 'Conferindo dados salvos neste navegador…');
-      }, { fullVerify, diagnostics: performanceEnabled ? telemetry : null }); } catch (_) { closeStore(); }
+        // Without Web Locks another tab may be replacing chunks: check every byte.
+      }, { fullVerify: fullVerify || !navigator.locks, diagnostics: performanceEnabled ? telemetry : null }); } catch (_) { closeStore(); }
     }
     telemetry.cacheReadMs = Math.round(performance.now() - readStarted);
     telemetry.cacheHit = !!data;
@@ -296,8 +298,8 @@
       const downloadStarted = performance.now();
       data = await api.fetchPackage(store, manifest,
         (range) => fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} }),
-        (bytes, total) => {
-          telemetry.downloadBytes = bytes;
+        (bytes, total, network = bytes) => {
+          telemetry.downloadBytes = network;
           progress(bytes, total, 'Carregando dados do jogo no navegador…');
         },
         () => { telemetry.persistentCacheUnavailable = true; });

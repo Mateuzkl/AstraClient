@@ -91,14 +91,15 @@
     const meta = await store.getMeta();
     return !meta ? 'missing' : matches(meta, manifest) ? 'installed' : 'outdated';
   }
-  async function verify(store, manifest, progress = () => {}) {
+  async function verify(store, manifest, progress = () => {}, keepDamaged = false) {
     if (await state(store, manifest) !== 'installed') return false;
     let bytes = 0;
     for (let i = 0; i < manifest.chunks.length; i++) {
       const chunk = await store.getChunk(i);
       if (!(chunk instanceof ArrayBuffer) || chunk.byteLength !== manifest.chunks[i].size ||
           await hash(chunk) !== manifest.chunks[i].sha256) {
-        await store.remove();
+        // An incremental install reuses the healthy chunks.
+        if (!keepDamaged) await store.remove();
         return false;
       }
       bytes += chunk.byteLength;
@@ -142,11 +143,13 @@
       offset += chunk.byteLength;
       progress(offset, manifest.size);
     }
-    if (!trusted) await store.putMeta(verifiedMeta(manifest));
+    // The bytes are already verified: failing to record that must not discard them.
+    if (!trusted) try { await store.putMeta(verifiedMeta(manifest)); } catch (_) {}
     return data.buffer;
   }
-  async function fetchIncremental(store,manifest,fetchData,progress,storageFailure){
-    const output=new Uint8Array(manifest.size);
+  // An install only writes to storage, so it never allocates the whole package.
+  async function fetchIncremental(store,manifest,fetchData,progress,storageFailure,assemble=true){
+    let output=assemble?new Uint8Array(manifest.size):null;
     let cache=store,offset=0,networkBytes=0;
     const persist=async op=>{if(cache)try{await op(cache);}catch(error){cache=null;storageFailure(error);}};
     // Invalidate the trusted identity before touching any chunk. An interrupted
@@ -162,16 +165,18 @@
         const range={start:offset,end:offset+expected.size-1,uuid:manifest.uuid};
         const response=await fetchData(range);
         if(!response.ok)throw Error('Game data range download failed.');
+        // The server ignored Range: the response itself becomes the only full copy.
+        if(response.status===200)output=null;
         const buffer=await response.arrayBuffer();
         if(response.status===200&&buffer.byteLength===manifest.size){
           const whole=new Uint8Array(buffer);let begin=0;
           for(let j=0;j<manifest.chunks.length;j++){
             const part=whole.subarray(begin,begin+manifest.chunks[j].size);
             if(await hash(part)!==manifest.chunks[j].sha256)throw Error('Game data integrity check failed.');
-            output.set(part,begin);await persist(s=>s.putChunk(j,part.slice().buffer));begin+=part.length;
+            await persist(s=>s.putChunk(j,part.slice().buffer));begin+=part.length;
           }
-          networkBytes+=buffer.byteLength;progress(manifest.size,manifest.size);
-          await persist(s=>s.putMeta(verifiedMeta(manifest)));manifest.lastDownloadBytes=networkBytes;return output.buffer;
+          networkBytes+=buffer.byteLength;progress(manifest.size,manifest.size,networkBytes);
+          await persist(s=>s.putMeta(verifiedMeta(manifest)));manifest.lastDownloadBytes=networkBytes;return buffer;
         }
         const contentRange=response.headers.get('content-range');
         if(response.status!==206||contentRange!==`bytes ${range.start}-${range.end}/${manifest.size}`||buffer.byteLength!==expected.size||await hash(buffer)!==expected.sha256)
@@ -179,10 +184,11 @@
         chunk=new Uint8Array(buffer);networkBytes+=chunk.byteLength;
         await persist(s=>s.putChunk(i,chunk.slice().buffer));
       }
-      output.set(chunk,offset);offset+=chunk.byteLength;progress(offset,manifest.size);
+      if(output)output.set(chunk,offset);
+      offset+=chunk.byteLength;progress(offset,manifest.size,networkBytes);
     }
     await persist(s=>s.putMeta(verifiedMeta(manifest)));manifest.lastDownloadBytes=networkBytes;
-    return output.buffer;
+    return output?output.buffer:null;
   }
   async function fetchPackage(store, manifest, fetchData, progress = () => {}, storageFailure = () => {}) {
     if(manifest.chunkSize===4*1024*1024)return fetchIncremental(store,manifest,fetchData,progress,storageFailure);
@@ -225,7 +231,7 @@
   }
   async function install(store, manifest, fetchData, progress = () => {}) {
     if(manifest.chunkSize===4*1024*1024){
-      let failure;await fetchIncremental(store,manifest,fetchData,progress,error=>{failure=error;});
+      let failure;await fetchIncremental(store,manifest,fetchData,progress,error=>{failure=error;},false);
       if(failure)throw failure;return;
     }
     // SDK chunk format is kept unchanged. Only one 64 MiB assembly buffer is

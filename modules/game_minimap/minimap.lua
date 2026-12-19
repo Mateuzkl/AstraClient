@@ -14,6 +14,7 @@ fullmapView = false
 oldZoom = nil
 oldPos = nil
 
+local fullmapCloseButton
 local minimapFile = '/minimap.otmm'
 local minimapBackupFile = '/minimap.otmm.bak'
 
@@ -719,8 +720,22 @@ function toggleFullMap()
     minimapWidget:setParent(rootPanel)
     minimapWidget:fill('parent')
     minimapWidget:setAlternativeWidgetsVisible(true)
+    if g_app.isMobile() and g_platform.isBrowser() then
+      fullmapCloseButton = g_ui.createWidget('Button', rootPanel)
+      fullmapCloseButton:setText('X')
+      fullmapCloseButton:setSize({ width = 40, height = 40 })
+      fullmapCloseButton:addAnchor(AnchorTop, 'parent', AnchorTop)
+      fullmapCloseButton:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+      fullmapCloseButton:setMarginTop(8)
+      fullmapCloseButton:setMarginLeft(8)
+      fullmapCloseButton.onClick = toggleFullMap
+    end
   else
     fullmapView = false
+    if fullmapCloseButton then
+      fullmapCloseButton:destroy()
+      fullmapCloseButton = nil
+    end
     minimapWidget:setParent(minimapWindow)
     -- setParent appends the map after the toolbar. Keep it behind the controls
     -- so returning from Ctrl+Shift+M cannot cover their drawing/hit targets.
@@ -1008,10 +1023,12 @@ function init()
       local tapStartPos = nil
       minimapWidget.onMousePress = function(self, pos, btn)
         tapStartPos = { x = pos.x, y = pos.y }
+        if fullmapView then return UIMinimap.onMousePress(self, pos, btn) end
         return false
       end
       minimapWidget.onMouseRelease = function(self, pos, btn)
-        if not fullmapView and tapStartPos then
+        if fullmapView then return UIMinimap.onMouseRelease(self, pos, btn) end
+        if tapStartPos then
           local dx = math.abs(pos.x - tapStartPos.x)
           local dy = math.abs(pos.y - tapStartPos.y)
           tapStartPos = nil

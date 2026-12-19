@@ -602,6 +602,7 @@ void GraphicalApplication::browserMainLoop()
 void GraphicalApplication::onBrowserContextRestored()
 {
     g_logger.info("WebGL2 context restored; rebuilding GPU resources.");
+    HardwareBuffer::invalidateAll();
     glEnable(GL_BLEND);
 
     if (g_painter) {

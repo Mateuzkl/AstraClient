@@ -24,5 +24,15 @@ Publique a pasta gerada como `mobile/`, ao lado do `astraclient.html` do PC, e a
 Configure os endereços WebSocket em `mobile/config.js`, como no cliente web de PC. As respostas precisam
 de COOP `same-origin` e COEP `require-corp`.
 
+O servidor também precisa aceitar HTTP Range: sem isso os sprites não carregam. Antes de divulgar, confirme
+que o arquivo de sprites responde `206 Partial Content`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -r 0-9 https://<endereço>/mobile/sprites-<hash>.bin
+```
+
+Ao publicar uma versão nova, mantenha os arquivos `sprites-*.bin` e `assets/` da anterior enquanto houver
+jogadores conectados; abas abertas continuam pedindo os endereços antigos.
+
 Para mandar celulares da página de PC para a mobile, coloque no `<head>` dela
 `<script src="mobile/device-redirect.js"></script>`; `?mode=desktop` mantém a versão de PC.

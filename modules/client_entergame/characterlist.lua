@@ -37,10 +37,9 @@ local function fitMobileCharacterWindow()
   if not root then return end
   local rw, rh = root:getWidth(), root:getHeight()
   if rw <= 0 or rh <= 0 then return end
-  local w = math.max(540, math.min(680, rw - 16))
-  local h = math.max(300, math.min(346, rh - 14))
-  if w > rw - 8 then w = math.max(300, rw - 8) end
-  if h > rh - 8 then h = math.max(240, rh - 8) end
+  local w = math.min(math.max(540, math.min(680, rw - 16)), rw - 8)
+  local h = math.min(math.max(300, math.min(346, rh - 14)), rh - 8)
+  if w <= 0 or h <= 0 then return end
   charactersWindow:setSize({ width = w, height = h })
   local leftBox = charactersWindow:getChildById('leftListBox')
   if leftBox then
@@ -61,7 +60,7 @@ local function updateMobileStagePreview(widget)
   local stageName = charactersWindow:recursiveGetChildById('stageName')
   local stageDetails = charactersWindow:recursiveGetChildById('stageDetails')
   local stageWorld = charactersWindow:recursiveGetChildById('stageWorld')
-  if stageCreature and widget.characterOutfit then
+  if stageCreature and widget.characterOutfit and Options.getOption('characterSelectionShowOutfits') ~= false then
     stageCreature:setOutfit(widget.characterOutfit)
     stageCreature:show()
   elseif stageCreature then
@@ -1105,7 +1104,7 @@ function CharacterList.rebuildCharactersList(focusNameOverride, focusWorldOverri
         detailsLbl:setText(summary)
       end
       local outfitW = widget:getChildById('outfit')
-      if outfitW and characterInfo.outfit then
+      if outfitW and characterInfo.outfit and showOutfit then
         outfitW:setOutfit(characterInfo.outfit)
       end
     end

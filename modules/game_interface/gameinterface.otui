@@ -550,12 +550,9 @@ UIWidget
       anchors.top: bottomSplitter.top
       margin-top: 6
     $mobile:
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      margin-right: 6
-      margin-bottom: 48
-      width: 165
-      height: 81
+      anchors.left: gameLeftPanels.right
+      anchors.right: gameRightPanels.left
+      anchors.bottom: gameBottomPanel.top
     layout:
       type: verticalBox
       fit-children: true
@@ -616,12 +613,9 @@ UIWidget
       anchors.bottom: parent.bottom
 
     $mobile:
-      anchors.left: parent.left
+      anchors.left: gameLeftPanels.right
+      anchors.right: gameRightPanels.left
       anchors.bottom: parent.bottom
-      margin-left: 160
-      margin-bottom: 92
-      width: 420
-      height: 146
 
   UIWidget
     id: mouseGrabber

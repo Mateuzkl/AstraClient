@@ -121,6 +121,7 @@ function load()
       and not g_resources.fileExists(sprPath .. '.spr')
       and not g_resources.fileExists(sprPath .. '.spr.idx') then
     -- The browser mounts the verified sprite catalog before it invokes login.
+    invalidateAssetCache()
     loading = false
     return
   end

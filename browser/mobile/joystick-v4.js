@@ -105,9 +105,22 @@
     }
   }
 
+  // A physical numpad shares the key codes of the stick. While one source still
+  // holds a direction, the other one letting go must not stop the walk.
+  const physicalKeys = new Set();
+  window.addEventListener('keydown', (event) => {
+    if (event.isTrusted && event.code) physicalKeys.add(event.code);
+  }, true);
+  window.addEventListener('keyup', (event) => {
+    if (!event.isTrusted) return;
+    physicalKeys.delete(event.code);
+    if (activeDir && DIRECTIONS[activeDir].code === event.code) event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('blur', () => physicalKeys.clear());
+
   function setDirection(nextDir) {
     if (nextDir === activeDir) return;
-    if (activeDir) {
+    if (activeDir && !physicalKeys.has(DIRECTIONS[activeDir].code)) {
       sendingRelease = true;
       try { emitKey('keyup', activeDir); }
       finally { sendingRelease = false; }
@@ -250,8 +263,8 @@
 
   stick.addEventListener('pointerup', onEnd, { passive: false });
   stick.addEventListener('pointercancel', onEnd, { passive: false });
-  stick.addEventListener('lostpointercapture', () => {
-    if (activePointerId !== null) releaseAll();
+  stick.addEventListener('lostpointercapture', (event) => {
+    if (event.pointerId === activePointerId) releaseAll();
   });
   stick.addEventListener('contextmenu', (event) => event.preventDefault());
 

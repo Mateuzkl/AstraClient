@@ -3124,8 +3124,8 @@ function updateSize()
       if rwidth > 0 and rheight > 0 then
         local aware = g_map.getAwareRange()
         -- Use real server awareRange without inventing tiles or stretching sprites (square 1:1 tiles via calcFramebufferSource).
-        local usableW = math.max(15, (aware and ((aware.left or 8) + (aware.right or 9)) or 17) - 1)
-        local usableH = math.max(11, (aware and ((aware.top or 6) + (aware.bottom or 7)) or 13) - 1)
+        local usableW = math.max(15, (aware and aware.width or 18) - 2)
+        local usableH = math.max(11, (aware and aware.height or 14) - 2)
         local aspect = math.max(1.0, rwidth / math.max(1, rheight))
         -- Compute optimal vertical visible tiles so horizontal span stays inside server awareRange -> zero black pillars!
         local autoZoom = math.floor(usableW / aspect)

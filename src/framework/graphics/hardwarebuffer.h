@@ -26,6 +26,8 @@
 
 #include "declarations.h"
 
+#include <atomic>
+
 class HardwareBuffer
 {
 public:
@@ -47,7 +49,13 @@ public:
     static void unbind(Type type) { glBindBuffer(type, 0); }
     void write(void *data, int count, UsagePattern usage) { glBufferData(m_type, count, data, usage); }
 
+    // Buffers made before a lost GL context are invalid once it is restored.
+    static void invalidateAll() { s_generation.fetch_add(1, std::memory_order_relaxed); }
+    bool isCurrent() const { return m_generation == s_generation.load(std::memory_order_relaxed); }
+
 private:
+    static inline std::atomic<uint32_t> s_generation{0};
+    const uint32_t m_generation{s_generation.load(std::memory_order_relaxed)};
     Type m_type;
     uint m_id;
 };

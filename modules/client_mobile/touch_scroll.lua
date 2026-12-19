@@ -66,7 +66,7 @@ function onTouchScrollStart(startPos, pos)
   local scrollBar = findScrollBar(startPos)
   if not scrollBar then return end
   g_window.consumeTouchGesture()
-  active = { scrollBar = scrollBar, value = scrollBar:getValue(), lastY = pos.y, lastTime = g_clock.millis(), speed = 0 }
+  active = { scrollBar = scrollBar, value = scrollBar:getValue(), lastY = startPos.y, lastTime = g_clock.millis(), speed = 0, started = false }
 end
 
 function onTouchScrollPress(pos, button)
@@ -81,7 +81,9 @@ function onTouchScrollMove(pos, moved, button)
   local now = g_clock.millis()
   local delta = active.lastY - pos.y
   local elapsed = math.max(1, now - active.lastTime)
-  active.speed = active.speed * 0.6 + (delta / elapsed) * 0.4
+  -- The first move carries the distance that started the drag, not a finger speed.
+  if active.started then active.speed = active.speed * 0.6 + (delta / elapsed) * 0.4 end
+  active.started = true
   active.lastY = pos.y
   active.lastTime = now
   setValue(active, active.value + delta)

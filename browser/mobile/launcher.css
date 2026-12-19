@@ -63,11 +63,11 @@ h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
 .launcher-footer span:last-child { letter-spacing: .11em; font-size: 10px; }
 .launcher-confirm { color: #dfd1f6; text-align: center; border-top: 1px solid #c6b0ff22; margin-top: 16px; padding-top: 14px; font-size: 12px; line-height: 1.5; }
 .launcher-confirm button { margin: 5px; padding: 7px 18px; }
-#astra-performance { position: fixed; z-index: 8; top: 12px; right: 12px; width: min(360px, calc(100% - 24px)); padding: 12px; border: 1px solid #78849977; border-radius: 9px; background: #0b1021e8; font: 11px/1.5 ui-monospace, monospace; color: #ccd9ed; }
+#astra-performance { position: fixed; z-index: 16; top: 12px; right: 12px; width: min(360px, calc(100% - 24px)); padding: 12px; border: 1px solid #78849977; border-radius: 9px; background: #0b1021e8; font: 11px/1.5 ui-monospace, monospace; color: #ccd9ed; }
 #astra-performance pre { white-space: pre-wrap; margin-bottom: 0; }
 #astra-performance-close { position: absolute; top: 6px; right: 6px; border: 0; background: transparent; color: #bfc9df; font-size: 19px; padding: 2px 6px; }
 #astra-performance summary { padding-right: 22px; cursor: pointer; }
-#astra-web-options { position: fixed; z-index: 9; bottom: 12px; right: 12px; font-size: 12px; }
+#astra-web-options { position: fixed; z-index: 17; bottom: 12px; right: 12px; font-size: 12px; }
 #astra-web-options-button { border: 1px solid #b8a27c55; border-radius: 8px; color: #e0d4c0; background: #16130fed; padding: 8px 12px; }
 #astra-web-options-panel { position: absolute; bottom: 42px; right: 0; width: 250px; border: 1px solid #b8a27c55; border-radius: 10px; background: #16130ff5; padding: 17px; box-shadow: 0 8px 30px #0005; }
 #astra-web-options-panel label { display: flex; gap: 8px; align-items: center; cursor: pointer; }

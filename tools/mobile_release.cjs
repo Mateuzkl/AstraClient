@@ -5,7 +5,7 @@
 // mistura bytes com a anterior e voltar atras e so trocar a pasta.
 const fs = require('node:fs');
 const path = require('node:path');
-const { hash } = require('./browser_bundle.cjs');
+const { hash, checkSprPages } = require('./browser_bundle.cjs');
 
 const root = path.resolve(__dirname, '..');
 const pages = ['launcher.css', 'profile-v4.css', 'profile-v4.js', 'joystick-v4.js', 'launcher.js', 'bootstrap.js',
@@ -44,9 +44,14 @@ function release(dist, out, version) {
 
   const spriteHash = sprites.uuid.slice('sha256-'.length);
   const spriteFile = 'sprites-' + spriteHash.slice(0, 16) + '.bin';
+  checkSprPages(path.join(dist, sprites.file), sprites);
   fs.copyFileSync(path.join(dist, sprites.file), path.join(out, spriteFile));
   fs.writeFileSync(path.join(out, 'spr-manifest.json'), JSON.stringify({ ...sprites, file: spriteFile }));
-  for (const entry of artwork.files) fs.copyFileSync(path.join(dist, entry.file), path.join(out, entry.file));
+  for (const entry of artwork.files) {
+    const bytes = fs.readFileSync(path.join(dist, entry.file));
+    if (bytes.length !== entry.size || hash(bytes) !== entry.sha256) throw new Error('Arte divergente: ' + entry.path);
+    fs.writeFileSync(path.join(out, entry.file), bytes);
+  }
   fs.writeFileSync(path.join(out, 'deferred-manifest.json'), JSON.stringify(artwork));
 
   const chunkSize = 4 * 1024 * 1024;
@@ -55,7 +60,7 @@ function release(dist, out, version) {
     schema: 1, version: '8.60', release: version, packageName: build.packageName, uuid: build.uuid,
     file: dataFile, size: data.length, chunkSize, chunks: chunksOf(data, chunkSize),
     bootPackageBytes: data.length, deferredPackageBytes: deferredBytes,
-    sprMode: 'paged', sprManifest: 'spr-manifest.json',
+    sprMode: 'paged', sprManifest: 'spr-manifest.json', sprUuid: sprites.uuid,
     engineUuid: hash(Buffer.concat([engine, wasm])), wasmFile,
     artifacts: { [dataFile]: data.length, 'astraclient.js': engine.length, [wasmFile]: wasm.length },
   }, null, 2) + '\n');

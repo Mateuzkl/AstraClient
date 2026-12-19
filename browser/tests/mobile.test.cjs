@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 const { release } = require('../../tools/mobile_release.cjs');
+const { buildSprManifest } = require('../../tools/browser_bundle.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -28,13 +29,14 @@ test('mobile release names files by content and rejects a package that differs f
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'astra-mobile-'));
   t.after(() => fs.rmSync(work, { recursive: true, force: true }));
   const dist = path.join(work, 'dist'); fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
-  const data = crypto.randomBytes(5 * 1024 * 1024), sprites = Buffer.from('sprites'), art = Buffer.from('art');
+  const data = crypto.randomBytes(5 * 1024 * 1024), sprites = Buffer.alloc(16, 1), art = Buffer.from('art');
+  sprites.writeUInt32LE(1, 4); // signature, one sprite, its address and its bytes
   const write = (name, value) => fs.writeFileSync(path.join(dist, name), value);
   write('astraclient.data', data); write('astraclient.js', 'engine'); write('astraclient.wasm', 'wasm');
   write('Tibia.spr', sprites); write('assets/' + sha(art) + '.png', art);
   write('asset-manifest.json', JSON.stringify({ file: 'astraclient.data', packageName: 'astraclient.data', uuid: 'sha256-' + sha(data) }));
-  write('spr-manifest.json', JSON.stringify({ file: 'Tibia.spr', uuid: 'sha256-' + sha(sprites) }));
-  write('deferred-manifest.json', JSON.stringify({ files: [{ file: 'assets/' + sha(art) + '.png', size: art.length }] }));
+  write('spr-manifest.json', JSON.stringify(buildSprManifest(path.join(dist, 'Tibia.spr'))));
+  write('deferred-manifest.json', JSON.stringify({ files: [{ file: 'assets/' + sha(art) + '.png', size: art.length, sha256: 'sha256-' + sha(art) }] }));
 
   const out = path.join(work, 'out'); release(dist, out, '1.2.3');
   const manifest = JSON.parse(fs.readFileSync(path.join(out, 'asset-manifest.json'), 'utf8'));
@@ -47,6 +49,11 @@ test('mobile release names files by content and rejects a package that differs f
   assert.match(fs.readFileSync(path.join(out, 'mobile.html'), 'utf8'),
     new RegExp('bootstrap\\.js\\?v=' + sha(bootstrap).slice(0, 20)));
   assert.throws(() => release(dist, out, '1.2.4'), /vazia/);
+  write('Tibia.spr', Buffer.concat([sprites.subarray(0, 15), Buffer.from('x')]));
+  assert.throws(() => release(dist, path.join(work, 'sprites'), '1.2.4'), /divergente/);
+  write('Tibia.spr', sprites); write('assets/' + sha(art) + '.png', 'new');
+  assert.throws(() => release(dist, path.join(work, 'art'), '1.2.4'), /divergente/);
+  write('assets/' + sha(art) + '.png', art);
   write('astraclient.data', Buffer.concat([data, Buffer.from('x')]));
   assert.throws(() => release(dist, path.join(work, 'other'), '1.2.4'), /divergente/);
 });

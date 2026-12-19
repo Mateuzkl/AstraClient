@@ -51,14 +51,15 @@ void ShaderManager::createShader(const std::string& name, std::string vertex, st
     }
 
     g_graphicsDispatcher.addEventEx("createShader", [&, name, vertex, fragment, colorMatrix] {
+        auto program = PainterShaderProgram::create(name, vertex, fragment, colorMatrix);
+        if (!program)
+            return;
         ShaderSpec spec;
         spec.vertex = vertex;
         spec.fragment = fragment;
         spec.colorMatrix = colorMatrix;
         m_shaderSpecs[name] = std::move(spec);
-        auto program = PainterShaderProgram::create(name, vertex, fragment, colorMatrix);
-        if (program)
-            m_shaders[name] = program;
+        m_shaders[name] = program;
     });
 }
 
@@ -88,6 +89,7 @@ void ShaderManager::reload()
             program->addMultiTexture(texFile);
         m_shaders[name] = program;
     }
+    ++m_generation;
 }
 
 PainterShaderProgramPtr ShaderManager::getShader(const std::string& name)

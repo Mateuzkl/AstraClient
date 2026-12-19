@@ -19,9 +19,19 @@
     if(!response.ok)throw Error('Não foi possível carregar '+file);
     return response.json();
   }
+  // Only the entries of this deployment; others on the same origin keep theirs.
+  Module.astraClearProgressiveCache=async()=>{
+    for(const name of ['astra-sprite-pages-v1','astra-artwork-v1']){
+      const store=await cache(name);
+      if(!store)continue;
+      for(const request of await store.keys())
+        if(request.url.startsWith(base+'cached-sprite-page/')||request.url.startsWith(base+'assets/'))await store.delete(request);
+    }
+  };
   const ready=Promise.all([json('spr-manifest.json'),json('deferred-manifest.json'),cache('astra-sprite-pages-v1'),cache('astra-artwork-v1')])
     .then(([spr,art,pageCache,artCache])=>{
       AstraSprPager.validateSprManifest(spr);
+      Module.astraSpriteUuid=spr.uuid;
       // Hash-addressed pages survive sprite revisions when their bytes did not change.
       const key=i=>new URL('cached-sprite-page/'+spr.hashes[i],base).href;
       const pageStore=pageCache?{

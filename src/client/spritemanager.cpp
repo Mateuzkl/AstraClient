@@ -112,10 +112,12 @@ bool SpriteManager::loadSpr(std::string file)
     }
 
     // 3. Demand-paged SPR index (Web Mobile Lite on-demand 256 KiB HTTP Range paging)
+#ifdef __EMSCRIPTEN__
     const std::string idxFile = sprFile + ".idx";
     if (g_resources.fileExists(idxFile)) {
         return loadPagedSpr(idxFile);
     }
+#endif
 
     return false;
 }

@@ -178,6 +178,27 @@ local function computeLogicalStickEdge(rh)
   return math.floor(cssStickRight * (rh / cssH) + 0.5)
 end
 
+local SETTINGS_CHIP_ROWS = {
+  { width = 74, 'cfgZoomIn', 'cfgZoomAuto', 'cfgZoomOut' },
+  { width = 112, 'cfgArcsOn', 'cfgArcsOff' },
+  { width = 112, 'cfgJoyLeft', 'cfgJoyRight' },
+  { width = 74, 'cfgScaleAuto', 'cfgScaleCompact', 'cfgScaleLarge' },
+  { width = 74, 'cfgFps30', 'cfgFps45', 'cfgFps60' },
+  { width = 112, 'cfgLights', 'cfgShowFps' },
+  { width = 74, 'cfgWebFullscreen', 'cfgWebOptions', 'cfgWebDesktop' }
+}
+
+-- A row keeps 136 units for its label, the padding and the scroll bar.
+local function fitSettingsChips(drawerWidth)
+  for _, row in ipairs(SETTINGS_CHIP_ROWS) do
+    local width = math.min(row.width, math.floor((drawerWidth - 136 - 5 * (#row - 1)) / #row))
+    for _, id in ipairs(row) do
+      local chip = settingsDrawer:recursiveGetChildById(id)
+      if chip and chip:getWidth() ~= width then chip:setWidth(width) end
+    end
+  end
+end
+
 local function clampDrawersToViewport()
   local root = g_ui.getRootWidget()
   if not root then return end
@@ -189,6 +210,7 @@ local function clampDrawersToViewport()
     local maxW = math.min(368, math.max(300, rw - 20))
     local maxH = math.min(296, math.max(210, rh - 20))
     settingsDrawer:setSize({ width = maxW, height = maxH })
+    fitSettingsChips(maxW)
   end
 
   if mobileMenuPanel and not mobileMenuPanel:isDestroyed() then
@@ -443,6 +465,7 @@ local function getLiveScale()
 end
 
 local function applyLiveScale(targetScale)
+  targetScale = math.max(1.0, targetScale) -- the engine never scales below this
   local live = getLiveScale()
   if math.abs(targetScale - live) <= 0.02 then
     lastAppliedScale = targetScale
@@ -1053,7 +1076,7 @@ local function updateAnalyserPanel()
   if body then body:show() end
   mobileAnalyserPanel:setHeight(118)
 
-  local ha = HuntingAnalyser
+  local ha = modules.game_analyser and modules.game_analyser.HuntingAnalyser
   local sessionSec = 0
   local xpGain = 0
   local xpHour = 0
@@ -1363,12 +1386,10 @@ end
 local function toggleFollowOrChase()
   if not g_game.isOnline() then return end
   local target = g_game.getAttackingCreature()
-  if target then
-    if g_game.getFollowingCreature and g_game.getFollowingCreature() == target then
-      g_game.cancelFollow()
-    else
-      g_game.follow(target)
-    end
+  if g_game.getFollowingCreature and g_game.getFollowingCreature() then
+    g_game.cancelFollow()
+  elseif target then
+    g_game.follow(target)
   elseif g_game.getChaseMode and g_game.setChaseMode then
     local mode = g_game.getChaseMode()
     g_game.setChaseMode(mode == ChaseOpponent and DontChase or ChaseOpponent)
@@ -1443,8 +1464,9 @@ local function bindMenuAndSettings()
         local menu = g_ui.createWidget('PopupMenu')
         menu:setGameMenu(true)
         menu:addOption('Resetar Sessao', function()
-          if HuntingAnalyser and HuntingAnalyser.reset then
-            HuntingAnalyser:reset()
+          local ha = modules.game_analyser and modules.game_analyser.HuntingAnalyser
+          if ha and ha.reset then
+            ha:reset()
             updateAnalyserPanel()
           end
         end)
@@ -1917,10 +1939,21 @@ function onContainersChanged()
   scheduleEvent(updateTopRightDocking, 30)
 end
 
+-- The small HUD font has no glyphs for the bytes 224-255, where the lower case accents are.
+local HUD_LOWER_ACCENTS = 'aaaaaaaceeeeiiiidnooooo/ouuuuypy'
+
+local function toHudText(text)
+  text = text:gsub('\195([\128-\191])', function(c) return string.char(c:byte() + 64) end)
+  return (text:gsub('[\224-\255]', function(c)
+    local index = c:byte() - 223
+    return HUD_LOWER_ACCENTS:sub(index, index)
+  end))
+end
+
 function onChatMessage(name, text, isPrivate)
   if not isMobileWeb() or not g_game.isOnline() then return end
   if not text or text == '' then return end
-  local line = (name and name ~= '') and (name .. ': ' .. text) or text
+  local line = toHudText((name and name ~= '') and (name .. ': ' .. text) or text)
   if #line > 54 then
     line = line:sub(1, 51) .. '...'
   end
@@ -2135,7 +2168,7 @@ function init()
   })
   connect(g_game, {
     onGameStart = activateMobileHud,
-    onGameEnd = deactivateMobileHud,
+    onGameEnd = offline,
     onAttackingCreatureChange = updateTargetBar,
     onFollowingCreatureChange = updateTargetBar,
     onPingBack = onPingBack
@@ -2178,7 +2211,7 @@ function terminate()
   })
   disconnect(g_game, {
     onGameStart = activateMobileHud,
-    onGameEnd = deactivateMobileHud,
+    onGameEnd = offline,
     onAttackingCreatureChange = updateTargetBar,
     onFollowingCreatureChange = updateTargetBar,
     onPingBack = onPingBack
@@ -2237,6 +2270,7 @@ function onMousePress(widget, pos, button)
       end
     end
     if handlePendingMapAction(pos) then
+      if g_window.consumeTouchGesture then g_window.consumeTouchGesture() end
       return true
     end
   end

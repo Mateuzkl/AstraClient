@@ -570,8 +570,8 @@ function onGameEnd()
 end
 
 function onTalk(name, level, mode, text, channelId, pos, statement, groupId)
-  g_chat:onTalk(name, level, mode, text, channelId, pos, statement, groupId)
-  if g_app.isMobile() and g_platform.isBrowser() and modules.client_mobile and modules.client_mobile.onChatMessage then
+  local accepted = g_chat:onTalk(name, level, mode, text, channelId, pos, statement, groupId) ~= false
+  if accepted and g_app.isMobile() and g_platform.isBrowser() and modules.client_mobile and modules.client_mobile.onChatMessage then
     local isPrivate = (mode == MessageModes.PrivateFrom or mode == MessageModes.GamemasterPrivateFrom)
     modules.client_mobile.onChatMessage(name, text, isPrivate)
   end

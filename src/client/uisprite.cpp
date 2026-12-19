@@ -45,6 +45,10 @@ void UISprite::drawSelf(Fw::DrawPane drawPane)
 
     drawImage(m_rect);
 
+    // A paged sprite is missing until its page arrives; ask again only after a page did.
+    if(m_spriteVisible && !m_sprite && m_spriteId != 0 && m_spriteRevision != g_sprites.getPageRevision())
+        setSpriteId(m_spriteId);
+
     if(m_spriteVisible && m_sprite) {
         g_drawQueue->addTexturedRect(getPaddingRect(), m_sprite, Rect(Point(0, 0), m_sprite->getSize()), m_spriteColor);
     }
@@ -60,6 +64,7 @@ void UISprite::setSpriteId(uint32 id)
         return;
 
     m_spriteId = id;
+    m_spriteRevision = g_sprites.getPageRevision();
     if(id == 0)
         m_sprite = nullptr;
     else {

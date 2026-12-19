@@ -99,8 +99,16 @@ var Module = {
   }
 };
 
+const notifyContext = lost => {
+  if (Module._astra_browser_context_lost) Module._astra_browser_context_lost(lost ? 1 : 0);
+};
 Module.canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
-  setAstraStatus('A conexão com a GPU foi perdida. Recarregue a página para continuar.');
+  notifyContext(true);
+  setAstraStatus('A conexão com a GPU foi perdida. Se a imagem não voltar, recarregue a página.');
+});
+Module.canvas.addEventListener('webglcontextrestored', () => {
+  notifyContext(false);
+  setAstraStatus('');
 });
 Module.canvas.addEventListener('contextmenu', event => event.preventDefault());

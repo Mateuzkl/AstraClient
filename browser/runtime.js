@@ -201,6 +201,8 @@
           tabFocusTimer = window.setTimeout(() => {
             tabFocusTimer = null;
             awaitingTabFocus = false;
+            // No confirmation arrived: let the engine use its focused field instead of naming the old one.
+            if (currentMeta) currentMeta = { ...currentMeta, id: '' };
           }, 350);
         }
       };

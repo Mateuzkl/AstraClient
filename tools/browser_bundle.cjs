@@ -391,6 +391,13 @@ function stage(root, policy, target, things) {
       .map(n => '  "' + n.replaceAll('\\', '/') + '"').join('\n') + '\n)\n');
   return virtual;
 }
+// O manifesto so vale se cada pagina do SPR publicado ainda tiver o hash declarado.
+function checkSprPages(file, manifest) {
+  const actual = buildSprManifest(file);
+  if (actual.uuid !== manifest.uuid || actual.size !== manifest.size ||
+      JSON.stringify(actual.hashes) !== JSON.stringify(manifest.hashes))
+    throw new Error('Tibia.spr divergente do spr-manifest.json');
+}
 function audit(dist, policy, sourceRoot, thingsRoot) {
   const pagedSpr = policy.sprMode === 'paged';
   const publicFiles = new Set(['astraclient.html', 'astraclient.js', 'astraclient.wasm', 'astraclient.data',
@@ -409,6 +416,8 @@ function audit(dist, policy, sourceRoot, thingsRoot) {
     const published = new Set(fs.readdirSync(path.join(dist, 'assets')));
     for (const entry of manifest.files) {
       if (hash(fs.readFileSync(path.join(dist, entry.file))) !== entry.sha256) throw new Error('Arte divergente: ' + entry.path);
+      if (sourceRoot && hash(fs.readFileSync(path.join(sourceRoot, entry.path.slice(1)))) !== entry.sha256)
+        throw new Error('Arte desatualizada: ' + entry.path);
       published.delete(path.basename(entry.file));
     }
     if (published.size) throw new Error('Arte publica inesperada: ' + [...published][0]);
@@ -458,7 +467,7 @@ function audit(dist, policy, sourceRoot, thingsRoot) {
   }
   if (offset !== bytes.length) throw new Error('Bytes nao descritos pelo indice');
   const requiredSpr = pagedSpr ? 'data/things/860/Tibia.spr.idx' : 'data/things/860/Tibia.spr';
-  for (const name of [...policy.files, 'data/things/860/Tibia.dat', requiredSpr])
+  for (const name of [...policy.files, 'data/things/860/Tibia.dat', requiredSpr, ...(policy.deferred ? [DEFERRED_LIST] : [])])
     if (!seen.has(name)) throw new Error('Arquivo permitido obrigatorio ausente: ' + name);
   if (pagedSpr) {
     const sprManifestFile = path.join(dist, 'spr-manifest.json');
@@ -471,6 +480,9 @@ function audit(dist, policy, sourceRoot, thingsRoot) {
         !Array.isArray(sprManifest.hashes) ||
         sprManifest.hashes.length !== Math.ceil(sprManifest.size / sprManifest.pageSize))
       throw new Error('spr-manifest.json invalido');
+    checkSprPages(sprFile, sprManifest);
+    const packedIndex = report.find(entry => entry.file === requiredSpr);
+    if (hash(extractSprIndex(sprFile)) !== packedIndex.sha256) throw new Error('Tibia.spr divergente do indice empacotado');
   }
   return { schema: 1, sprMode: pagedSpr ? 'paged' : 'bundled', packageBytes: bytes.length, packageSha256: hash(bytes), fileCount: report.length, files: report };
 }
@@ -485,7 +497,7 @@ function scan(root) {
   }
   return findings;
 }
-module.exports = { compactSpr, loadPolicy, pngInfo, pngStandIn, writeDeferred, hash, metadata, stage, audit, validName, secretFindings, scan, stagingDirectory, extractSprIndex, buildSprManifest, preparePagedSpr };
+module.exports = { compactSpr, loadPolicy, pngInfo, pngStandIn, writeDeferred, hash, metadata, stage, audit, validName, secretFindings, scan, stagingDirectory, extractSprIndex, buildSprManifest, checkSprPages, preparePagedSpr };
 if (require.main === module) {
   try {
     const [mode, root, policyFile, target, things] = process.argv.slice(2);

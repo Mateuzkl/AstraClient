@@ -1322,8 +1322,19 @@ function updateButton(button)
 		-- filled slot takes, which this branch never reaches. Assigned even when
 		-- nothing is mirrored, so a slot that just lost its action stops
 		-- responding to clicks.
-		button.item.onClick = mirrored and function() onExecuteAction(button) end or nil
-		button.item.text.onClick = mirrored and function() onExecuteAction(button) end or nil
+		local onSlotClick = mirrored and function() onExecuteAction(button) end or nil
+		if not mirrored and isMobileWeb() then
+			-- A tap is the only way to open the menu of an empty slot by touch.
+			onSlotClick = function()
+				if button._mobileSkipClick then
+					button._mobileSkipClick = false
+				elseif button.onMouseRelease then
+					button.onMouseRelease(button, g_window.getMousePosition(), MouseRightButton)
+				end
+			end
+		end
+		button.item.onClick = onSlotClick
+		button.item.text.onClick = onSlotClick
 		setupButtonTooltip(button, true)
 		button.item:setDraggable(false)
 		configureButtonMouseRelease(button)

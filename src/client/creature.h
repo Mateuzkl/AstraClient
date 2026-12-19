@@ -265,7 +265,9 @@ protected:
     stdext::boolean<false> m_showStaticSquare;
     stdext::boolean<true> m_removed;
     CachedText m_nameCache;
+    void updateNameShader();
     PainterShaderProgramPtr m_nameShader;
+    uint32_t m_nameShaderGeneration = 0;
     EchoRaidVisualState m_echoRaidVisualState = EchoRaidVisualState::None;
     Color m_informationColor;
     bool m_useCustomInformationColor = false;

@@ -56,6 +56,10 @@ class AstraHandler(http.server.SimpleHTTPRequestHandler):
         path = self.translate_path(self.path)
         if os.path.isdir(path) or not os.path.isfile(path):
             return super().send_head()
+        # The file changed since the first part was downloaded: send all of it.
+        validator = self.headers.get("If-Range")
+        if validator and validator.strip() != self.date_time_string(os.stat(path).st_mtime):
+            return super().send_head()
 
         try:
             stream = open(path, "rb")

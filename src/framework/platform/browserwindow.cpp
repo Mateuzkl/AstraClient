@@ -942,7 +942,7 @@ void BrowserWindow::handleFocusTextEdit(std::string widgetId)
         if (!edit || !edit->isEditable())
             return;
         if (!edit->isFocused()) {
-            edit->focus();
+            edit->recursiveFocus(Fw::ActiveFocusReason);
         }
         g_app.repaint();
     });
@@ -962,8 +962,7 @@ void BrowserWindow::handleNextTextEdit(std::string fromId)
         if (edits.size() > 1) {
             int idx = -1;
             for (size_t i = 0; i < edits.size(); ++i) {
-                if ((currentEdit && edits[i] == currentEdit) ||
-                    (!fromId.empty() && edits[i]->getId() == fromId)) {
+                if (currentEdit ? edits[i] == currentEdit : (!fromId.empty() && edits[i]->getId() == fromId)) {
                     idx = static_cast<int>(i);
                     break;
                 }
@@ -974,7 +973,7 @@ void BrowserWindow::handleNextTextEdit(std::string fromId)
         }
 
         if (nextEdit && nextEdit != currentEdit) {
-            nextEdit->focus();
+            nextEdit->recursiveFocus(Fw::ActiveFocusReason);
             g_app.repaint();
             const double cssScaleX = (m_size.width() > 0 && m_cssWidth > 0.0)
                 ? (m_cssWidth * static_cast<double>(m_scaling) / static_cast<double>(m_size.width()))
@@ -1000,7 +999,7 @@ void BrowserWindow::handleVirtualTextReplace(std::string expectedId, std::string
             auto target = findVisibleTextEditById(expectedId);
             if (!target || !target->isEditable())
                 return;
-            target->focus();
+            target->recursiveFocus(Fw::ActiveFocusReason);
             edit = target;
         }
         if (!edit || !edit->isEditable())
