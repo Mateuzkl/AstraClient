@@ -36,7 +36,7 @@ test('mobile release names files by content and rejects a package that differs f
   write('Tibia.spr', sprites); write('assets/' + sha(art) + '.png', art);
   write('asset-manifest.json', JSON.stringify({ file: 'astraclient.data', packageName: 'astraclient.data', uuid: 'sha256-' + sha(data) }));
   write('spr-manifest.json', JSON.stringify(buildSprManifest(path.join(dist, 'Tibia.spr'))));
-  write('deferred-manifest.json', JSON.stringify({ files: [{ file: 'assets/' + sha(art) + '.png', size: art.length, sha256: 'sha256-' + sha(art) }] }));
+  write('deferred-manifest.json', JSON.stringify({ files: [{ file: 'assets/' + sha(art) + '.png', size: art.length, sha256: sha(art) }] }));
 
   const out = path.join(work, 'out'); release(dist, out, '1.2.3');
   const manifest = JSON.parse(fs.readFileSync(path.join(out, 'asset-manifest.json'), 'utf8'));
