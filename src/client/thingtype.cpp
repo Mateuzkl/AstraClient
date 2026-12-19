@@ -846,9 +846,12 @@ const TexturePtr& ThingType::getTexture(int animationPhase)
     TexturePtr& animationPhaseTexture = m_textures[animationPhase];
     if(!animationPhaseTexture) {
         // Sprites still downloading: compose again only after a page arrives, or to retry a failed one.
-        if (m_pendingPhase == animationPhase && m_pendingRevision == g_sprites.getPageRevision() &&
-            g_clock.millis() - m_pendingSince < 500)
-            return emptyTexture;
+        if (static_cast<size_t>(animationPhase) < m_pendingTextures.size()) {
+            const PendingTexture& pending = m_pendingTextures[animationPhase];
+            if (pending.since >= 0 && pending.revision == g_sprites.getPageRevision() &&
+                g_clock.millis() - pending.since < 500)
+                return emptyTexture;
+        }
 
         bool useCustomImage = false; 
         if(animationPhase == 0 && !m_customImage.empty())
@@ -924,9 +927,8 @@ const TexturePtr& ThingType::getTexture(int animationPhase)
             }
         }
         if (pendingSprites) {
-            m_pendingPhase = animationPhase;
-            m_pendingRevision = g_sprites.getPageRevision();
-            m_pendingSince = g_clock.millis();
+            m_pendingTextures.resize(m_animationPhases);
+            m_pendingTextures[animationPhase] = { g_sprites.getPageRevision(), g_clock.millis() };
             return emptyTexture;
         }
         animationPhaseTexture = std::make_shared<Texture>(fullImage, true, false, false);

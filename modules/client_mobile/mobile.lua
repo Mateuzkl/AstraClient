@@ -159,7 +159,8 @@ local function computeResponsiveScale()
   end
 
   local desired = dpr * mult
-  -- Guarantee logical viewport >= 620 wide and >= 350 tall so zero HUD clusters ever collide or clip
+  -- Aim for a logical viewport of at least 620x350 so HUD clusters do not collide. The 0.85 floor keeps
+  -- text readable on narrower screens (portrait), where the rotate hint covers the game.
   local maxByW = size.width / 620.0
   local maxByH = size.height / 350.0
   desired = math.min(desired, maxByW, maxByH)
@@ -520,6 +521,7 @@ end
 function onHelperPinchPress(pos,button)
   if not isMobileWeb() or not g_game.isOnline() then return end
   if button~=MouseTouch and button~=MouseTouch2 then return end
+  if helperPinchReleaseEvent then finishHelperPinch() end -- The previous pinch must not close this one.
   local w=visiblePinchHelper()
   if not w then return end
   local r=w:getRect()
