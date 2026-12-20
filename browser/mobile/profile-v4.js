@@ -98,6 +98,12 @@
     const downloadCatalog = () => Module.astraPrepareSpritesPromise;
 
     Module.astraMobileLogin = (visible, savedAccount, shouldRemember) => {
+      // The client opens the form early and confirms it later: keep what the
+      // player already typed when it is shown again.
+      if (visible && !login.hidden) {
+        if (!account.value) account.value = savedAccount;
+        return;
+      }
       login.hidden = !visible;
       password.value = '';
       password.type = 'password';

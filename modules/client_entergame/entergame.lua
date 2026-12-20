@@ -536,6 +536,14 @@ function EnterGame.init()
     return EnterGame.hide()
   end
 
+  -- The phone login form is a page element: it can open now, while the engine
+  -- still works through the startup tasks queued behind this module (shader
+  -- textures and programs take many seconds on a slow phone). The player types
+  -- meanwhile; EnterGame.show() below then finds the form already open.
+  if ClientSecurity.isBrowser() and setWebLogin(true) then
+    enterGame:hide()
+  end
+
   startupEvent = scheduleEvent(function()
     startupEvent = nil
     if not EnterGame then return end
