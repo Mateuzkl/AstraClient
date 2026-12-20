@@ -545,3 +545,66 @@ html[data-astra-profile="mobile"] .launcher-actions .secondary { min-height: 40p
 @media (orientation: portrait) {
   html[data-astra-profile="mobile"] .nav-brand { visibility: hidden; }
 }
+
+/* Web options are a development tool (see profile-v4.js); the public page never shows them. */
+#astra-web-options[hidden] {
+  display: none !important;
+}
+
+/* ---- Phones and tablets play in landscape only ---- */
+@media (orientation: portrait) {
+  /* While the device is upright, keep the game at its landscape size so the
+     engine never lays out or rebuilds its framebuffers for a vertical screen. */
+  html[data-astra-profile="mobile"][data-astra-handheld] #astra-root {
+    display: block;
+    width: 100dvh;
+    height: 100vw;
+  }
+
+  html[data-astra-profile="mobile"][data-astra-handheld] #canvas {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  html[data-astra-handheld] #astra-mobile-display {
+    display: none !important;
+  }
+
+  /* Covers the launcher, the login and the game alike. */
+  html[data-astra-handheld] #astra-mobile-rotate {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(11, 9, 14, 0.94);
+    color: #f6deb9;
+    font-family: system-ui, -apple-system, sans-serif;
+    text-align: center;
+  }
+
+  html[data-astra-handheld] .rotate-card {
+    max-width: 260px;
+    padding: 16px 16px 14px;
+  }
+
+  html[data-astra-handheld] .rotate-card p {
+    margin-bottom: 12px;
+  }
+
+  html[data-astra-handheld] #astra-mobile-rotate-btn[hidden] {
+    display: none;
+  }
+}
+
+/* Development builds keep a way back to the web options during the game. */
+html[data-astra-dev-tools][data-astra-in-game] #astra-web-options-button {
+  display: inline-flex !important;
+  position: fixed;
+  top: var(--pad-top);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  opacity: 0.75;
+}

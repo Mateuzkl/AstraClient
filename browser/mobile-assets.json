@@ -4,8 +4,9 @@
   "extends": "production-assets.json",
   "sprMode": "paged",
   "deferred": {
-    "minBytes": 65536,
-    "prefixes": ["data/images/bars/", "data/images/game/", "data/images/shaders/", "data/images/store/", "data/images/wiki/", "mods/", "modules/"]
+    "minBytes": 8192,
+    "keep": ["data/images/game/spells/cooldowns.png"],
+    "prefixes": ["data/images/astra-client-emblem.png", "data/images/bars/", "data/images/clienticon.png", "data/images/game/", "data/images/shaders/", "data/images/store/", "data/images/wiki/", "mods/", "modules/"]
   },
   "files": []
 }

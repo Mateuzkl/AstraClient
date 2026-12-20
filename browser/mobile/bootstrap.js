@@ -5,9 +5,12 @@ const setAstraStatus = (message) => {
 };
 const credentialNotice = (message, error = false) => {
   document.getElementById('astra-credentials-status').textContent = message;
-  if (error) {
+  // The panel that shows this notice exists for development only.
+  if (error && window.AstraDevTools?.enabled()) {
     document.getElementById('astra-web-options-panel').hidden = false;
     document.getElementById('astra-web-options-button').setAttribute('aria-expanded', 'true');
+  } else if (error) {
+    console.warn('Astra Web:', message);
   }
 };
 let credentialStorage;
@@ -19,6 +22,8 @@ document.getElementById('astra-forget-login').addEventListener('click', () => cr
 // Keep the Emscripten JavaScript and WebAssembly from the same published build.
 // tools/mobile_release.cjs writes the hash of the engine here.
 window.ASTRA_ENGINE_VERSION = 'development';
+// Read once: launcher.js later replaces ASTRA_ENGINE_VERSION with the package hash.
+window.ASTRA_DEVELOPMENT_BUILD = window.ASTRA_ENGINE_VERSION === 'development';
 
 const STARTUP_STAGES = {
   'Loading libraries...': 'Carregando bibliotecas…',

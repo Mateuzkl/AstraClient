@@ -24,7 +24,8 @@
     for (let i = 0; i < m.chunks.length; ++i) {
       const c = m.chunks[i];
       if (!c || !/^[a-f0-9]{64}$/.test(c.sha256) ||
-          c.size !== Math.min(chunkSize, m.size - i * chunkSize))
+          c.size !== Math.min(chunkSize, m.size - i * chunkSize) ||
+          (c.packed !== undefined && (c.packed !== `data/${c.sha256}.gz` || !Number.isSafeInteger(c.packedSize) || c.packedSize <= 0)))
         throw new Error('Invalid game data chunk manifest.');
       total += c.size;
     }
@@ -148,47 +149,87 @@
     return data.buffer;
   }
   // An install only writes to storage, so it never allocates the whole package.
+  // Most of the package is text: the packed copy is a separate file, because a
+  // server cannot compress an HTTP Range. Any problem falls back to the Range.
+  async function fetchPacked(expected,range,fetchData,received){
+    if(!expected.packed||typeof DecompressionStream!=='function')return null;
+    let counted=0;
+    try{
+      const response=await fetchData({...range,packed:expected.packed});
+      if(!response.ok||!response.body)throw Error('Packed game data unavailable.');
+      const counter=new TransformStream({transform(part,controller){counted+=part.byteLength;received(part.byteLength);controller.enqueue(part);}});
+      const reader=response.body.pipeThrough(counter).pipeThrough(new DecompressionStream('gzip')).getReader();
+      const bytes=new Uint8Array(expected.size);let at=0;
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done)break;
+        if(at+value.byteLength>expected.size){await reader.cancel();throw Error('Packed game data is too long.');}
+        bytes.set(value,at);at+=value.byteLength;
+      }
+      if(at!==expected.size||await hash(bytes)!==expected.sha256)throw Error('Packed game data integrity check failed.');
+      return bytes;
+    }catch(_){received(0,-counted);return null;} // The bytes did arrive; only the progress goes back.
+  }
+  const PARALLEL_CHUNKS=4;
   async function fetchIncremental(store,manifest,fetchData,progress,storageFailure,assemble=true){
     let output=assemble?new Uint8Array(manifest.size):null;
-    let cache=store,offset=0,networkBytes=0;
+    let cache=store,networkBytes=0,done=0,whole=null,next=0,failed=false;
+    const total=manifest.chunks.reduce((sum,c)=>sum+(c.packedSize||c.size),0);
+    // net: bytes that crossed the network; useful: progress, counted in packed sizes like the total.
+    const received=(net,useful=net)=>{networkBytes+=net;done+=useful;progress(Math.max(0,Math.min(total,done)),total,networkBytes);};
     const persist=async op=>{if(cache)try{await op(cache);}catch(error){cache=null;storageFailure(error);}};
     // Invalidate the trusted identity before touching any chunk. An interrupted
     // update can reuse verified chunks later, but can never load mixed versions.
     await persist(s=>s.putMeta({uuid:'installing:'+manifest.uuid}));
-    for(let i=0;i<manifest.chunks.length;i++){
-      const expected=manifest.chunks[i];let chunk;
+    const offsets=[];manifest.chunks.reduce((at,c)=>{offsets.push(at);return at+c.size;},0);
+    const load=async i=>{
+      const expected=manifest.chunks[i],offset=offsets[i];let chunk;
       if(cache)try{
         const candidate=await cache.getChunk(i);
         if(candidate instanceof ArrayBuffer&&candidate.byteLength===expected.size&&await hash(candidate)===expected.sha256)chunk=new Uint8Array(candidate);
       }catch(error){cache=null;storageFailure(error);}
-      if(!chunk){
-        const range={start:offset,end:offset+expected.size-1,uuid:manifest.uuid};
-        const response=await fetchData(range);
-        if(!response.ok)throw Error('Game data range download failed.');
-        // The server ignored Range: the response itself becomes the only full copy.
-        if(response.status===200)output=null;
-        const buffer=await response.arrayBuffer();
-        if(response.status===200&&buffer.byteLength===manifest.size){
-          const whole=new Uint8Array(buffer);let begin=0;
-          for(let j=0;j<manifest.chunks.length;j++){
-            const part=whole.subarray(begin,begin+manifest.chunks[j].size);
-            if(await hash(part)!==manifest.chunks[j].sha256)throw Error('Game data integrity check failed.');
-            await persist(s=>s.putChunk(j,part.slice().buffer));begin+=part.length;
-          }
-          networkBytes+=buffer.byteLength;progress(manifest.size,manifest.size,networkBytes);
-          await persist(s=>s.putMeta(verifiedMeta(manifest)));manifest.lastDownloadBytes=networkBytes;return buffer;
-        }
-        const contentRange=response.headers.get('content-range');
-        if(response.status!==206||contentRange!==`bytes ${range.start}-${range.end}/${manifest.size}`||buffer.byteLength!==expected.size||await hash(buffer)!==expected.sha256)
-          throw Error('Game data range integrity check failed.');
-        chunk=new Uint8Array(buffer);networkBytes+=chunk.byteLength;
+      if(chunk)received(0,expected.packedSize||expected.size);
+      const range={start:offset,end:offset+expected.size-1,uuid:manifest.uuid};
+      if(!chunk&&(chunk=await fetchPacked(expected,range,fetchData,received)))
         await persist(s=>s.putChunk(i,chunk.slice().buffer));
+      if(!chunk)chunk=await (rangeTurn=rangeTurn.catch(()=>{}).then(()=>loadRange(i,expected,range)));
+      if(chunk&&output)output.set(chunk,offset);
+    };
+    // One at a time: a server without Range answers every request with the whole package.
+    let rangeTurn=Promise.resolve();
+    const loadRange=async(i,expected,range)=>{
+      if(whole||failed)return null;
+      const response=await fetchData(range);
+      if(!response.ok)throw Error('Game data range download failed.');
+      // The server ignored Range: the response itself becomes the only full copy.
+      if(response.status===200)output=null;
+      const buffer=await response.arrayBuffer();
+      if(response.status===200&&buffer.byteLength===manifest.size){
+        whole=buffer;
+        const all=new Uint8Array(buffer);let begin=0;
+        for(let j=0;j<manifest.chunks.length;j++){
+          const part=all.subarray(begin,begin+manifest.chunks[j].size);
+          if(await hash(part)!==manifest.chunks[j].sha256)throw Error('Game data integrity check failed.');
+          await persist(s=>s.putChunk(j,part.slice().buffer));begin+=part.length;
+        }
+        received(buffer.byteLength,0);return null;
       }
-      if(output)output.set(chunk,offset);
-      offset+=chunk.byteLength;progress(offset,manifest.size,networkBytes);
-    }
+      const contentRange=response.headers.get('content-range');
+      if(response.status!==206||contentRange!==`bytes ${range.start}-${range.end}/${manifest.size}`||buffer.byteLength!==expected.size||await hash(buffer)!==expected.sha256)
+        throw Error('Game data range integrity check failed.');
+      received(expected.size,expected.packedSize||expected.size);
+      await persist(s=>s.putChunk(i,buffer.slice(0)));
+      return new Uint8Array(buffer);
+    };
+    const worker=async()=>{while(next<manifest.chunks.length&&!whole&&!failed)await load(next++);};
+    // Every worker settles before this returns: nothing may write to storage after a failure is reported.
+    const results=await Promise.allSettled(Array.from({length:Math.min(PARALLEL_CHUNKS,manifest.chunks.length)},
+      ()=>worker().catch(error=>{failed=true;throw error;})));
+    const rejected=results.find(result=>result.status==='rejected');
+    if(rejected)throw rejected.reason;
+    progress(total,total,networkBytes);
     await persist(s=>s.putMeta(verifiedMeta(manifest)));manifest.lastDownloadBytes=networkBytes;
-    return output?output.buffer:null;
+    return whole||(output?output.buffer:null);
   }
   async function fetchPackage(store, manifest, fetchData, progress = () => {}, storageFailure = () => {}) {
     if(manifest.chunkSize===4*1024*1024)return fetchIncremental(store,manifest,fetchData,progress,storageFailure);

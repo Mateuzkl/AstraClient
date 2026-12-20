@@ -50,9 +50,12 @@
     };
     tipTimer = setTimeout(rotate, 8000);
   }
+  // Diagnostics are a development tool: a public page follows only the
+  // deployment's trusted config.js and ignores the saved toggle.
+  const devTools = window.AstraDevTools?.enabled() === true;
   let performanceEnabled = window.ASTRA_CONFIG.performance === true;
   const preferenceKey = `astra-performance:${location.pathname}`;
-  try {
+  if (devTools) try {
     const saved = localStorage.getItem(preferenceKey);
     if (saved === 'on' || saved === 'off') performanceEnabled = saved === 'on';
   } catch (_) {} // Private mode can deny localStorage, too.
@@ -92,7 +95,7 @@
         'Saia do modo anônimo, permita o armazenamento deste site, feche outras abas do Astra Web e tente Recarregar / Reparar.'],
       [/manifest|engine\/package mismatch|unexpected length|integrity|incomplete|corrupt|invalid game data|data\.zip|working directory/i,
         'Os arquivos do jogo estão ausentes, incompletos ou incompatíveis.',
-        'Use Recarregar / Reparar. Se persistir após limpar os dados do jogo nas Opções Web, o administrador deve republicar o pacote completo.'],
+        'Use Recarregar / Reparar. Se persistir após usar Limpar dados do jogo, o administrador deve republicar o pacote completo.'],
       [/engine script is missing|unable to load the browser engine|failed to fetch.*(?:\.js|\.wasm)|webassembly.*(?:fetch|compile|instantiate)/i,
         'O mecanismo do Astra Web não carregou corretamente.',
         'Recarregue a página. Se continuar, o administrador deve conferir se os arquivos JS e WASM da mesma compilação foram publicados.'],
@@ -207,10 +210,46 @@
     window.ASTRA_DATA_FILE = manifest.file;
     el('launcher-version').textContent = manifest.version;
   }
+  const fetchData = range => range && range.packed
+    ? fetch(range.packed, { credentials: 'same-origin' }) // Named by its hash.
+    : fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} });
+  function engineUrl() {
+    const source = el('astra-engine').content.querySelector('script[src]');
+    if (!source) throw new Error('Browser engine script is missing. Rebuild the bundle.');
+    const url = new URL(source.src, location.href);
+    url.searchParams.set('v', window.ASTRA_ENGINE_VERSION || 'development');
+    return url.href;
+  }
+  // The engine used to start downloading only after the game data. Fetch and
+  // compile it while the player is still on this page; a failure here changes
+  // nothing, the engine loads by itself later and reports its own error.
+  function prepareEngine() {
+    if (!self.crossOriginIsolated || Module.instantiateWasm || typeof WebAssembly.compileStreaming !== 'function') return;
+    const hint = document.createElement('link');
+    hint.rel = 'preload'; hint.as = 'script'; hint.href = engineUrl();
+    document.head.appendChild(hint);
+    const wasmUrl = () => new URL(manifest.wasmFile, location.href).href;
+    // A server that sends another MIME type makes compileStreaming fail: compile the bytes instead.
+    const compile = address => WebAssembly.compileStreaming(fetch(address, { credentials: 'same-origin' }))
+      .catch(() => fetch(address, { credentials: 'same-origin' }).then(response => {
+        if (!response.ok) throw new Error('WebAssembly download failed: ' + response.status);
+        return response.arrayBuffer();
+      }).then(bytes => WebAssembly.compile(bytes)));
+    const compileStarted = performance.now(), address = wasmUrl(), compiled = compile(address);
+    compiled.then(() => { telemetry.engineCompiledMs = Math.round(performance.now() - compileStarted); report(); }, () => {});
+    Module.instantiateWasm = (imports, done) => {
+      // The manifest can be reloaded (data check); never start an engine from an older build.
+      const current = wasmUrl();
+      (current === address ? compiled.catch(() => compile(address)) : compile(current))
+        .then(module => WebAssembly.instantiate(module, imports).then(instance => done(instance, module)))
+        .catch(error => window.AstraLauncher.failed('WebAssembly instantiate failed: ' + (error.message || error)));
+      return {};
+    };
+  }
   async function download() {
     if (!store) throw new Error('Armazenamento indisponível. Use Jogar para carregar os dados nesta sessão.');
     running = 'install'; update();
-    await api.install(store, manifest, (range) => fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} }),
+    await api.install(store, manifest, fetchData,
       (bytes, total, network = bytes) => { telemetry.downloadBytes = network; progress(bytes, total, 'Atualizando dados do jogo…'); });
     current = 'installed';
     message('Dados do jogo atualizados. Pronto para jogar.');
@@ -293,7 +332,7 @@
       telemetry.cacheIntegrityMode = 'download';
       const downloadStarted = performance.now();
       data = await api.fetchPackage(store, manifest,
-        (range) => fetch(manifest.file + '?v=' + manifest.uuid, { cache: 'no-cache', credentials: 'same-origin', headers: range ? {Range: 'bytes=' + range.start + '-' + range.end} : {} }),
+        fetchData,
         (bytes, total, network = bytes) => {
           telemetry.downloadBytes = network;
           progress(bytes, total, 'Carregando dados do jogo no navegador…');
@@ -325,16 +364,14 @@
     message(persistent ? 'Dados prontos. Abrindo Astra Web…' : 'Abrindo sem armazenamento permanente; os dados serão carregados novamente no próximo acesso.');
     if (!persistent) {
       el('astra-storage-status').textContent = 'Os dados do jogo não puderam ser salvos neste navegador. Permita o armazenamento do site e evite o modo anônimo.';
-      el('astra-web-options-panel').hidden = false;
-      el('astra-web-options-button').setAttribute('aria-expanded', 'true');
+      if (devTools) {
+        el('astra-web-options-panel').hidden = false;
+        el('astra-web-options-button').setAttribute('aria-expanded', 'true');
+      }
     }
-    const source = el('astra-engine').content.querySelector('script[src]');
-    if (!source) throw new Error('Browser engine script is missing. Rebuild the bundle.');
-    const script = document.createElement('script');
+    const source = engineUrl(), script = document.createElement('script');
     engineScript = script;
-    const engineUrl = new URL(source.src, location.href);
-    engineUrl.searchParams.set('v', window.ASTRA_ENGINE_VERSION || 'development');
-    script.src = engineUrl.href;
+    script.src = source;
     script.onload = () => {
       clearEngineCallbacks();
       if (!startupFailed) setSplashStage(2);
@@ -416,6 +453,7 @@
   (async () => {
     try {
       await loadManifest();
+      prepareEngine();
       try {
         store = await api.openStore(window.indexedDB, location.pathname, manifest.packageName);
         current = await api.state(store, manifest);
