@@ -127,6 +127,14 @@
     const inFlight = new Set();
     const activeControllers = new Set();
     const queue = [];
+    // Background pages: fetched only into the persistent store, never delivered, and only
+    // while no page the game is drawing waits. A page asked for meanwhile is delivered
+    // when its background fetch ends.
+    const prefetchQueue = [];
+    const prefetchInFlight = new Map(); // page -> delivery wanted
+    // Verified pages whose store write is still in progress. A read of such a page is served
+    // from these bytes: the store may not see the write yet, and the draw never waits for it.
+    const pendingWrites = new Map(); // page -> ArrayBuffer
     let activeFetches = 0;
     let disposed = false;
     let storeReadyPromise = null;
@@ -138,7 +146,8 @@
       networkFetches: 0,
       bytesTransferred: 0,
       errors: 0,
-      inFlight: 0
+      inFlight: 0,
+      prefetched: 0
     };
 
     async function ensureStoreVersion() {
@@ -166,6 +175,11 @@
       const activeStore = await ensureStoreVersion();
 
       if (activeStore) {
+        const written = pendingWrites.get(pageIndex);
+        if (written) {
+          stats.idbHits++;
+          return new Uint8Array(written.slice(0));
+        }
         try {
           const cached = await activeStore.getPage(pageIndex);
           if (cached instanceof ArrayBuffer && cached.byteLength === range.size) {
@@ -257,12 +271,43 @@
 
         if (activeStore && !disposed) {
           // Persist asynchronously; quota failures never fail gameplay.
-          activeStore.putPage(pageIndex, buffer.slice(0)).catch(() => {});
+          const kept = buffer.slice(0);
+          pendingWrites.set(pageIndex, kept);
+          Promise.resolve()
+            .then(() => activeStore.putPage(pageIndex, buffer.slice(0)))
+            .catch(() => {})
+            .finally(() => { if (pendingWrites.get(pageIndex) === kept) pendingWrites.delete(pageIndex); });
         }
         return new Uint8Array(buffer);
       } finally {
         if (timeoutId !== null) clearTimeout(timeoutId);
         if (controller) activeControllers.delete(controller);
+      }
+    }
+
+    function pumpPrefetch() {
+      // One slot always stays free for the pages the game draws (none run with a single slot).
+      const prefetchSlots = maxConcurrent > 1 ? maxConcurrent - 1 : 0;
+      while (!disposed && queue.length === 0 && prefetchQueue.length > 0 && activeFetches < prefetchSlots) {
+        const pageIndex = prefetchQueue.shift();
+        if (!prefetchInFlight.has(pageIndex)) continue;
+        activeFetches++;
+        stats.inFlight = activeFetches;
+        fetchAndVerifyPage(pageIndex)
+          .then(bytes => {
+            stats.prefetched++;
+            if (!disposed && prefetchInFlight.get(pageIndex)) onDeliver(pageIndex, bytes, true);
+          })
+          .catch(() => {
+            stats.errors++;
+            if (!disposed && prefetchInFlight.get(pageIndex)) onDeliver(pageIndex, null, false);
+          })
+          .finally(() => {
+            prefetchInFlight.delete(pageIndex);
+            activeFetches--;
+            stats.inFlight = activeFetches;
+            pump();
+          });
       }
     }
 
@@ -286,25 +331,49 @@
             pump();
           });
       }
+      pumpPrefetch();
     }
 
     function requestPage(pageIndex) {
       if (disposed) return false;
       if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= valid.hashes.length) return false;
       if (inFlight.has(pageIndex)) return false;
+      if (prefetchInFlight.has(pageIndex)) {
+        // Queued or running in the background: hand it to the game when it arrives, and
+        // move a page still queued to the front.
+        prefetchInFlight.set(pageIndex, true);
+        const at = prefetchQueue.indexOf(pageIndex);
+        if (at < 0) return true;
+        prefetchQueue.splice(at, 1);
+        prefetchInFlight.delete(pageIndex);
+      }
       inFlight.add(pageIndex);
       queue.push(pageIndex);
       pump();
       return true;
     }
 
+    function prefetchPage(pageIndex) {
+      if (disposed || !store) return false;
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= valid.hashes.length) return false;
+      if (inFlight.has(pageIndex) || prefetchInFlight.has(pageIndex)) return false;
+      prefetchInFlight.set(pageIndex, false);
+      prefetchQueue.push(pageIndex);
+      pump();
+      return true;
+    }
+
     return {
       requestPage,
-      getStats: () => ({ ...stats, queued: queue.length }),
+      prefetchPage,
+      getStats: () => ({ ...stats, queued: queue.length, prefetchQueued: prefetchQueue.length }),
       dispose() {
         disposed = true;
         queue.length = 0;
         inFlight.clear();
+        prefetchQueue.length = 0;
+        prefetchInFlight.clear();
+        pendingWrites.clear();
         for (const controller of activeControllers) {
           try { controller.abort(); } catch (_) {}
         }

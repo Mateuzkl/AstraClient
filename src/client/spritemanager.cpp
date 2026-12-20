@@ -21,6 +21,7 @@
  */
 
 #include "spritemanager.h"
+#include "thingtype.h"
 #include "spritedecoder.h"
 #include "indexedspr.h"
 #include "spritepack.h"
@@ -374,6 +375,8 @@ void SpriteManager::unload()
     m_cachedData.clear();
     m_pagedCache.clear();
     m_pagedCacheLru.clear();
+    m_prefetchedTypes.clear();
+    m_prefetchedPages.clear();
     m_pagedCacheBytes = 0;
     m_pendingPages.clear();
     m_failedPages.clear();
@@ -647,6 +650,41 @@ void SpriteManager::requestPagedSprPage(uint32 pageIndex)
     }, pageIndex);
     // clang-format on
 #endif
+}
+
+void SpriteManager::prefetchThingType(const ThingType* type)
+{
+    if (!m_isPaged || !type || !m_prefetchedTypes.insert(type).second)
+        return;
+    for (const int id : type->getSpriteIndices())
+        prefetchSprite(id);
+}
+
+void SpriteManager::prefetchSprite(int id)
+{
+    if (id <= 0 || static_cast<size_t>(id) > m_spriteAddresses.size())
+        return;
+    const uint32 address = m_spriteAddresses[id - 1];
+    if (address == 0 || address >= m_pagedFileSize)
+        return;
+    // An encoded record is its header plus runs of 4 bytes (transparent and colored
+    // counts) and their pixels: at worst one run per pixel of a 32x32 sprite, each with one
+    // RGBA pixel. It ends in the page of its address or in the next one. A larger record
+    // (only possible with empty runs) is still read on demand.
+    constexpr uint32 MaxRecordBytes = 5 + 32 * 32 * (4 + 4);
+    const uint32 end = static_cast<uint32>(std::min<uint64>(static_cast<uint64>(address) + MaxRecordBytes, m_pagedFileSize) - 1);
+    for (uint32 page = address / PagedSprPageSize; page <= end / PagedSprPageSize; ++page) {
+        if (m_pagedCache.count(page) != 0 || m_pendingPages.count(page) != 0 || !m_prefetchedPages.insert(page).second)
+            continue;
+#ifdef __EMSCRIPTEN__
+        // clang-format off
+        MAIN_THREAD_ASYNC_EM_ASM({
+            if (Module && typeof Module.astraPrefetchSprPage === 'function')
+                Module.astraPrefetchSprPage($0 >>> 0);
+        }, page);
+        // clang-format on
+#endif
+    }
 }
 
 bool SpriteManager::readPagedBytes(uint32 offset, size_t length, uint8_t* out)

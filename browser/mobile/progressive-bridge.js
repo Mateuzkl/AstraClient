@@ -40,7 +40,7 @@
         getPage:async i=>{const hit=await pageCache.match(key(i));return hit?hit.arrayBuffer():null;},
         putPage:async(i,bytes)=>pageCache.put(key(i),new Response(bytes)),close(){}
       }:null;
-      const pager=AstraSprPager.createPager({manifest:spr,baseUrl:base,store:pageStore,maxConcurrent:3,
+      const pager=AstraSprPager.createPager({manifest:spr,baseUrl:base,store:pageStore,maxConcurrent:4,
         onDeliver(index,bytes,ok){
           if(!Module._astra_spr_page_loaded)return;
           if(!ok||!bytes){Module._astra_spr_page_loaded(index,0,0,0);return;}
@@ -50,6 +50,8 @@
           finally{Module._free(pointer);}
         }});
       Module.astraRequestSprPage=index=>pager.requestPage(index);
+      // Pages of what the server just sent, fetched before it is drawn (see Map::prefetchSprites).
+      Module.astraPrefetchSprPage=index=>pager.prefetchPage(index);
       Module.astraSpriteStats=()=>pager.getStats();
       const artwork=AstraDeferredAssets.createLoader({manifest:art,baseUrl:base,cache:artCache,
         deliver:deliverImage,writeFile:(path,bytes)=>FS.writeFile(path,bytes)});

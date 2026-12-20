@@ -29,6 +29,8 @@
 #include <list>
 #include <unordered_set>
 
+class ThingType;
+
 //@bindsingleton g_sprites
 class SpriteManager
 {
@@ -71,6 +73,10 @@ public:
     uint32 getPageRevision() const { return m_pageRevision; }
     void onPagedSprPageLoaded(uint32 pageIndex, std::vector<uint8_t>&& bytes, bool ok);
     size_t getPagedCachePages() const { return m_pagedCache.size(); }
+    // Paged sprites only: fetches in the background the pages of a thing the server has
+    // just sent (the map arrives one tile ring beyond the screen), so they are in the
+    // browser cache before the thing is drawn. Each type and page is asked for once.
+    void prefetchThingType(const ThingType* type);
     size_t getPagedCacheBytes() const { return m_pagedCacheBytes; }
     bool isIndexedSource(const std::string& path) const;
     std::string resolveIndexedFolder(const std::string& path) const;
@@ -110,6 +116,7 @@ private:
     ImagePtr getSpriteImagePaged(int id);
     bool readPagedBytes(uint32 offset, size_t length, uint8_t* out);
     void requestPagedSprPage(uint32 pageIndex);
+    void prefetchSprite(int id);
     ImagePtr getSpriteImageIndexed(int id);
     ImagePtr getSpriteImageHd(int id);
     void clearImageCache();
@@ -144,6 +151,8 @@ private:
     size_t m_pagedCacheBytes = 0;
     std::unordered_set<uint32> m_pendingPages;
     std::unordered_map<uint32, ticks_t> m_failedPages;
+    std::unordered_set<const ThingType*> m_prefetchedTypes;
+    std::unordered_set<uint32> m_prefetchedPages;
 };
 
 extern SpriteManager g_sprites;

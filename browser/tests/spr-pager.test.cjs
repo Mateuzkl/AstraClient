@@ -240,3 +240,107 @@ test('spr-pager invalidates old cached pages automatically when manifest UUID ch
   assert.equal(fetched, 1, 'stale UUID cache must be cleared before serving pages');
   assert.equal(memStore.meta.uuid, manifest.uuid);
 });
+
+test("spr-pager prefetches pages into the store only, behind the pages the game draws", async () => {
+  const { full, manifest, memStore } = await buildFixture(PAGE_SIZE * 4);
+  const order = [];
+  const gates = new Map();
+  const fetcher = async (url, init) => {
+    const start = Number(/^bytes=(\d+)-/.exec(init.headers.Range)[1]);
+    const page = start / PAGE_SIZE;
+    order.push(page);
+    await new Promise(resolve => gates.set(page, resolve));
+    return new Response(full.slice(start, start + PAGE_SIZE), { status: 206 });
+  };
+  const delivered = [];
+  const pager = api.createPager({ manifest, baseUrl: "http://localhost/mobile/", store: memStore, fetcher,
+    maxConcurrent: 2, onDeliver: (i, bytes, ok) => delivered.push([i, ok]) });
+  const tick = () => new Promise(r => setTimeout(r, 20));
+
+  // A demand page fills a slot; one slot stays free for demand, so no prefetch starts yet.
+  assert.equal(pager.requestPage(0), true);
+  assert.equal(pager.prefetchPage(1), true);
+  assert.equal(pager.prefetchPage(2), true);
+  assert.equal(pager.prefetchPage(1), false, "a page is queued once");
+  await tick();
+  assert.deepEqual(order, [0]);
+  gates.get(0)();
+  await tick();
+  assert.deepEqual(delivered, [[0, true]]);
+  // With no demand waiting, one background fetch runs (maxConcurrent - 1).
+  assert.deepEqual(order, [0, 1]);
+  // Page 2 is still queued: asking for it moves it to the demand queue at once.
+  assert.equal(pager.requestPage(2), true);
+  await tick();
+  assert.deepEqual(order, [0, 1, 2]);
+  gates.get(2)();
+  await tick();
+  assert.deepEqual(delivered, [[0, true], [2, true]]);
+  // Page 1 runs in the background: asked for meanwhile, it is delivered when it ends.
+  assert.equal(pager.requestPage(1), true);
+  gates.get(1)();
+  await tick();
+  assert.deepEqual(delivered, [[0, true], [2, true], [1, true]]);
+  assert.ok(memStore.pages.has(1) && memStore.pages.has(2));
+
+  // A background page nobody asks for goes to the store and is not delivered.
+  assert.equal(pager.prefetchPage(3), true);
+  await tick();
+  gates.get(3)();
+  await tick();
+  assert.equal(delivered.length, 3);
+  assert.ok(memStore.pages.has(3));
+  assert.equal(pager.getStats().prefetched, 2);
+  pager.dispose();
+});
+
+test("spr-pager does not prefetch without a persistent store", async () => {
+  const { manifest } = await buildFixture(PAGE_SIZE);
+  const pager = api.createPager({ manifest, baseUrl: "http://localhost/mobile/", store: null,
+    fetcher: async () => { throw new Error("no fetch expected"); } });
+  assert.equal(pager.prefetchPage(0), false);
+  pager.dispose();
+});
+
+test("spr-pager serves a prefetched page whose write is pending without waiting or downloading it again", async () => {
+  const { full, manifest, memStore } = await buildFixture(PAGE_SIZE);
+  let fetches = 0;
+  const fetcher = async (url, init) => {
+    fetches++;
+    const start = Number(/^bytes=(\d+)-/.exec(init.headers.Range)[1]);
+    return new Response(full.slice(start, start + PAGE_SIZE), { status: 206 });
+  };
+  let releaseWrite;
+  const put = memStore.putPage.bind(memStore);
+  memStore.putPage = (i, buf) => new Promise(resolve => { releaseWrite = () => { put(i, buf).then(resolve); }; });
+  const delivered = [];
+  const pager = api.createPager({ manifest, baseUrl: "http://localhost/mobile/", store: memStore, fetcher,
+    maxConcurrent: 2, onDeliver: (i, bytes, ok) => delivered.push([i, ok]) });
+  const tick = () => new Promise(r => setTimeout(r, 20));
+  assert.equal(pager.prefetchPage(0), true);
+  await tick();
+  assert.equal(fetches, 1);
+  assert.ok(releaseWrite, "the write is still in progress");
+  // Asked for while its write is pending (here: a write that never ends): it is delivered
+  // at once from the bytes already verified.
+  assert.equal(pager.requestPage(0), true);
+  await tick();
+  assert.deepEqual(delivered, [[0, true]]);
+  assert.equal(fetches, 1, "no second download");
+  assert.equal(pager.getStats().idbHits, 1);
+  pager.dispose();
+});
+
+test("spr-pager does not prefetch with a single slot", async () => {
+  const { full, manifest, memStore } = await buildFixture(PAGE_SIZE);
+  let fetches = 0;
+  const fetcher = async (url, init) => {
+    fetches++;
+    return new Response(full.slice(0, PAGE_SIZE), { status: 206 });
+  };
+  const pager = api.createPager({ manifest, baseUrl: "http://localhost/mobile/", store: memStore, fetcher, maxConcurrent: 1 });
+  assert.equal(pager.prefetchPage(0), true);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(fetches, 0, "the only slot stays free for drawn pages");
+  pager.dispose();
+});
