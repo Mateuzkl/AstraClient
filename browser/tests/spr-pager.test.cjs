@@ -301,3 +301,48 @@ test("spr-pager does not prefetch without a persistent store", async () => {
   assert.equal(pager.prefetchPage(0), false);
   pager.dispose();
 });
+
+test("spr-pager waits for the write of a prefetched page instead of downloading it again", async () => {
+  const { full, manifest, memStore } = await buildFixture(PAGE_SIZE);
+  let fetches = 0;
+  const fetcher = async (url, init) => {
+    fetches++;
+    const start = Number(/^bytes=(\d+)-/.exec(init.headers.Range)[1]);
+    return new Response(full.slice(start, start + PAGE_SIZE), { status: 206 });
+  };
+  let releaseWrite;
+  const put = memStore.putPage.bind(memStore);
+  memStore.putPage = (i, buf) => new Promise(resolve => { releaseWrite = () => { put(i, buf).then(resolve); }; });
+  const delivered = [];
+  const pager = api.createPager({ manifest, baseUrl: "http://localhost/mobile/", store: memStore, fetcher,
+    maxConcurrent: 2, onDeliver: (i, bytes, ok) => delivered.push([i, ok]) });
+  const tick = () => new Promise(r => setTimeout(r, 20));
+  assert.equal(pager.prefetchPage(0), true);
+  await tick();
+  assert.equal(fetches, 1);
+  assert.ok(releaseWrite, "the write is still in progress");
+  // Asked for while its write is pending: it waits for the write, then reads the store.
+  assert.equal(pager.requestPage(0), true);
+  await tick();
+  assert.deepEqual(delivered, []);
+  releaseWrite();
+  await tick();
+  assert.deepEqual(delivered, [[0, true]]);
+  assert.equal(fetches, 1, "no second download");
+  assert.equal(pager.getStats().idbHits, 1);
+  pager.dispose();
+});
+
+test("spr-pager does not prefetch with a single slot", async () => {
+  const { full, manifest, memStore } = await buildFixture(PAGE_SIZE);
+  let fetches = 0;
+  const fetcher = async (url, init) => {
+    fetches++;
+    return new Response(full.slice(0, PAGE_SIZE), { status: 206 });
+  };
+  const pager = api.createPager({ manifest, baseUrl: "http://localhost/mobile/", store: memStore, fetcher, maxConcurrent: 1 });
+  assert.equal(pager.prefetchPage(0), true);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(fetches, 0, "the only slot stays free for drawn pages");
+  pager.dispose();
+});

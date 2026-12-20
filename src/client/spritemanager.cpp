@@ -667,9 +667,11 @@ void SpriteManager::prefetchSprite(int id)
     const uint32 address = m_spriteAddresses[id - 1];
     if (address == 0 || address >= m_pagedFileSize)
         return;
-    // A sprite record is a few bytes of header plus at most 32x32 RGBA pixels: it ends in
-    // the page of its address or in the next one.
-    constexpr uint32 MaxRecordBytes = 5 + 32 * 32 * 4;
+    // An encoded record is its header plus runs of 4 bytes (transparent and colored
+    // counts) and their pixels: at worst one run per pixel of a 32x32 sprite, each with one
+    // RGBA pixel. It ends in the page of its address or in the next one. A larger record
+    // (only possible with empty runs) is still read on demand.
+    constexpr uint32 MaxRecordBytes = 5 + 32 * 32 * (4 + 4);
     const uint32 end = static_cast<uint32>(std::min<uint64>(static_cast<uint64>(address) + MaxRecordBytes, m_pagedFileSize) - 1);
     for (uint32 page = address / PagedSprPageSize; page <= end / PagedSprPageSize; ++page) {
         if (m_pagedCache.count(page) != 0 || m_pendingPages.count(page) != 0 || !m_prefetchedPages.insert(page).second)

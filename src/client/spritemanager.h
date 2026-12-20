@@ -29,9 +29,9 @@
 #include <list>
 #include <unordered_set>
 
-//@bindsingleton g_sprites
 class ThingType;
 
+//@bindsingleton g_sprites
 class SpriteManager
 {
 public:

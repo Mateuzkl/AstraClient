@@ -151,8 +151,10 @@ void Map::prefetchSprites(const ThingPtr& thing)
         return;
     if(thing->isCreature()) {
         const Outfit outfit = thing->static_self_cast<Creature>()->getOutfit();
-        if(outfit.getId() > 0)
-            g_sprites.prefetchThingType(g_things.rawGetThingType(outfit.getId(), outfit.getCategory()));
+        // As Outfit::draw: an item or effect outfit is drawn from its auxId.
+        const int id = outfit.getCategory() == ThingCategoryCreature ? outfit.getId() : outfit.getAuxId();
+        if(id > 0)
+            g_sprites.prefetchThingType(g_things.rawGetThingType(id, outfit.getCategory()));
         if(outfit.getMount() > 0)
             g_sprites.prefetchThingType(g_things.rawGetThingType(outfit.getMount(), ThingCategoryCreature));
         return;

@@ -132,6 +132,9 @@
     // when its background fetch ends.
     const prefetchQueue = [];
     const prefetchInFlight = new Map(); // page -> delivery wanted
+    // Writes to the store still in progress: a read of the same page waits for its write,
+    // or it could miss it and download the page again.
+    const pendingWrites = new Map(); // page -> promise
     let activeFetches = 0;
     let disposed = false;
     let storeReadyPromise = null;
@@ -172,6 +175,8 @@
       const activeStore = await ensureStoreVersion();
 
       if (activeStore) {
+        const writing = pendingWrites.get(pageIndex);
+        if (writing) await writing;
         try {
           const cached = await activeStore.getPage(pageIndex);
           if (cached instanceof ArrayBuffer && cached.byteLength === range.size) {
@@ -263,7 +268,11 @@
 
         if (activeStore && !disposed) {
           // Persist asynchronously; quota failures never fail gameplay.
-          activeStore.putPage(pageIndex, buffer.slice(0)).catch(() => {});
+          const write = Promise.resolve()
+            .then(() => activeStore.putPage(pageIndex, buffer.slice(0)))
+            .catch(() => {})
+            .finally(() => { if (pendingWrites.get(pageIndex) === write) pendingWrites.delete(pageIndex); });
+          pendingWrites.set(pageIndex, write);
         }
         return new Uint8Array(buffer);
       } finally {
@@ -273,8 +282,9 @@
     }
 
     function pumpPrefetch() {
-      // One slot stays free for the pages the game draws.
-      while (!disposed && queue.length === 0 && prefetchQueue.length > 0 && activeFetches < Math.max(1, maxConcurrent - 1)) {
+      // One slot always stays free for the pages the game draws (none run with a single slot).
+      const prefetchSlots = maxConcurrent > 1 ? maxConcurrent - 1 : 0;
+      while (!disposed && queue.length === 0 && prefetchQueue.length > 0 && activeFetches < prefetchSlots) {
         const pageIndex = prefetchQueue.shift();
         if (!prefetchInFlight.has(pageIndex)) continue;
         activeFetches++;
