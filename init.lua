@@ -23,9 +23,21 @@ Services = {
 }
 
 -- Direct connection to the TFS login server (no HTTP service required).
+-- Multi-world: every world logs in through world 1's login port (7171). Add one
+-- entry per world with `world` set to its name in the `worlds` table; the
+-- character list then shows only that world's characters. The list order here is
+-- the order of the server selector.
 Servers = {
-  LocalTestServ = {
-    name = "LocalTestServ",
+  {
+    name = "Astra Server",
+    world = "Astra Server",
+    host = "127.0.0.1",
+    port = 7171,
+    version = 860
+  },
+  {
+    name = "NexaServer 2",
+    world = "NexaServer 2",
     host = "127.0.0.1",
     port = 7171,
     version = 860

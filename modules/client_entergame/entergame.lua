@@ -217,7 +217,27 @@ local function finishCharacterList(characters, account, otui)
   end, 1)
 end
 
+-- A multi-world server has one login service for every world. An entry of Servers
+-- with `world = "<world name>"` shows only that world's characters (and the
+-- Account Manager); entries without `world` show every character.
+local function filterCharactersByWorld(characters)
+  local chosenServer = G.server and getServerInfoByName(G.server) or nil
+  local wanted = chosenServer and chosenServer.world
+  if type(wanted) ~= 'string' or wanted == '' or type(characters) ~= 'table' then
+    return characters
+  end
+  wanted = wanted:lower()
+  local filtered = {}
+  for _, character in ipairs(characters) do
+    if character.name == 'Account Manager' or tostring(character.worldName or ''):lower() == wanted then
+      table.insert(filtered, character)
+    end
+  end
+  return filtered
+end
+
 local function onCharacterList(protocol, characters, account, otui)
+  characters = filterCharactersByWorld(characters)
   if characterListEvent then
     removeEvent(characterListEvent)
   end
