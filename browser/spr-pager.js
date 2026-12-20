@@ -132,9 +132,9 @@
     // when its background fetch ends.
     const prefetchQueue = [];
     const prefetchInFlight = new Map(); // page -> delivery wanted
-    // Writes to the store still in progress: a read of the same page waits for its write,
-    // or it could miss it and download the page again.
-    const pendingWrites = new Map(); // page -> promise
+    // Verified pages whose store write is still in progress. A read of such a page is served
+    // from these bytes: the store may not see the write yet, and the draw never waits for it.
+    const pendingWrites = new Map(); // page -> ArrayBuffer
     let activeFetches = 0;
     let disposed = false;
     let storeReadyPromise = null;
@@ -175,8 +175,11 @@
       const activeStore = await ensureStoreVersion();
 
       if (activeStore) {
-        const writing = pendingWrites.get(pageIndex);
-        if (writing) await writing;
+        const written = pendingWrites.get(pageIndex);
+        if (written) {
+          stats.idbHits++;
+          return new Uint8Array(written.slice(0));
+        }
         try {
           const cached = await activeStore.getPage(pageIndex);
           if (cached instanceof ArrayBuffer && cached.byteLength === range.size) {
@@ -268,11 +271,12 @@
 
         if (activeStore && !disposed) {
           // Persist asynchronously; quota failures never fail gameplay.
-          const write = Promise.resolve()
+          const kept = buffer.slice(0);
+          pendingWrites.set(pageIndex, kept);
+          Promise.resolve()
             .then(() => activeStore.putPage(pageIndex, buffer.slice(0)))
             .catch(() => {})
-            .finally(() => { if (pendingWrites.get(pageIndex) === write) pendingWrites.delete(pageIndex); });
-          pendingWrites.set(pageIndex, write);
+            .finally(() => { if (pendingWrites.get(pageIndex) === kept) pendingWrites.delete(pageIndex); });
         }
         return new Uint8Array(buffer);
       } finally {
@@ -369,6 +373,7 @@
         inFlight.clear();
         prefetchQueue.length = 0;
         prefetchInFlight.clear();
+        pendingWrites.clear();
         for (const controller of activeControllers) {
           try { controller.abort(); } catch (_) {}
         }

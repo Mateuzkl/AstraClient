@@ -302,7 +302,7 @@ test("spr-pager does not prefetch without a persistent store", async () => {
   pager.dispose();
 });
 
-test("spr-pager waits for the write of a prefetched page instead of downloading it again", async () => {
+test("spr-pager serves a prefetched page whose write is pending without waiting or downloading it again", async () => {
   const { full, manifest, memStore } = await buildFixture(PAGE_SIZE);
   let fetches = 0;
   const fetcher = async (url, init) => {
@@ -321,11 +321,9 @@ test("spr-pager waits for the write of a prefetched page instead of downloading 
   await tick();
   assert.equal(fetches, 1);
   assert.ok(releaseWrite, "the write is still in progress");
-  // Asked for while its write is pending: it waits for the write, then reads the store.
+  // Asked for while its write is pending (here: a write that never ends): it is delivered
+  // at once from the bytes already verified.
   assert.equal(pager.requestPage(0), true);
-  await tick();
-  assert.deepEqual(delivered, []);
-  releaseWrite();
   await tick();
   assert.deepEqual(delivered, [[0, true]]);
   assert.equal(fetches, 1, "no second download");
