@@ -21,6 +21,9 @@
  */
 
 #include "map.h"
+#include "creature.h"
+#include "thingtypemanager.h"
+#include "spritemanager.h"
 #include "game.h"
 #include "gameconfig.h"
 #include "localplayer.h"
@@ -140,6 +143,23 @@ void Map::cleanTexts()
     m_staticTexts.clear();
 }
 
+// Paged sprites (Web Mobile): the server sends the map one tile ring beyond the screen,
+// so the sprites of what it sends are fetched in the background before they are drawn.
+void Map::prefetchSprites(const ThingPtr& thing)
+{
+    if(!g_sprites.isPaged())
+        return;
+    if(thing->isCreature()) {
+        const Outfit outfit = thing->static_self_cast<Creature>()->getOutfit();
+        if(outfit.getId() > 0)
+            g_sprites.prefetchThingType(g_things.rawGetThingType(outfit.getId(), outfit.getCategory()));
+        if(outfit.getMount() > 0)
+            g_sprites.prefetchThingType(g_things.rawGetThingType(outfit.getMount(), ThingCategoryCreature));
+        return;
+    }
+    g_sprites.prefetchThingType(thing->rawGetThingType());
+}
+
 void Map::addThing(const ThingPtr& thing, const Position& pos, int stackPos)
 {
     if(!thing || !pos.isMapPosition())
@@ -149,6 +169,7 @@ void Map::addThing(const ThingPtr& thing, const Position& pos, int stackPos)
         const TilePtr& tile = getOrCreateTile(pos);
         if(tile)
             tile->addThing(thing, stackPos);
+        prefetchSprites(thing);
     } else {
         if(thing->isMissile()) {
             m_floorMissiles[pos.z].push_back(thing->static_self_cast<Missile>());

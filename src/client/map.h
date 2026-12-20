@@ -197,6 +197,7 @@ public:
 
     // thing related
     void addThing(const ThingPtr& thing, const Position& pos, int stackPos = -1);
+    void prefetchSprites(const ThingPtr& thing);
     void setTileSpeed(const Position & pos, uint16_t speed, uint8_t blocking);
     ThingPtr getThing(const Position& pos, int stackPos);
     bool removeThing(const ThingPtr& thing);

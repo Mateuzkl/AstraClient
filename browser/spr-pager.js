@@ -127,6 +127,11 @@
     const inFlight = new Set();
     const activeControllers = new Set();
     const queue = [];
+    // Background pages: fetched only into the persistent store, never delivered, and only
+    // while no page the game is drawing waits. A page asked for meanwhile is delivered
+    // when its background fetch ends.
+    const prefetchQueue = [];
+    const prefetchInFlight = new Map(); // page -> delivery wanted
     let activeFetches = 0;
     let disposed = false;
     let storeReadyPromise = null;
@@ -138,7 +143,8 @@
       networkFetches: 0,
       bytesTransferred: 0,
       errors: 0,
-      inFlight: 0
+      inFlight: 0,
+      prefetched: 0
     };
 
     async function ensureStoreVersion() {
@@ -266,6 +272,31 @@
       }
     }
 
+    function pumpPrefetch() {
+      // One slot stays free for the pages the game draws.
+      while (!disposed && queue.length === 0 && prefetchQueue.length > 0 && activeFetches < Math.max(1, maxConcurrent - 1)) {
+        const pageIndex = prefetchQueue.shift();
+        if (!prefetchInFlight.has(pageIndex)) continue;
+        activeFetches++;
+        stats.inFlight = activeFetches;
+        fetchAndVerifyPage(pageIndex)
+          .then(bytes => {
+            stats.prefetched++;
+            if (!disposed && prefetchInFlight.get(pageIndex)) onDeliver(pageIndex, bytes, true);
+          })
+          .catch(() => {
+            stats.errors++;
+            if (!disposed && prefetchInFlight.get(pageIndex)) onDeliver(pageIndex, null, false);
+          })
+          .finally(() => {
+            prefetchInFlight.delete(pageIndex);
+            activeFetches--;
+            stats.inFlight = activeFetches;
+            pump();
+          });
+      }
+    }
+
     function pump() {
       while (!disposed && activeFetches < maxConcurrent && queue.length > 0) {
         const pageIndex = queue.shift();
@@ -286,25 +317,48 @@
             pump();
           });
       }
+      pumpPrefetch();
     }
 
     function requestPage(pageIndex) {
       if (disposed) return false;
       if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= valid.hashes.length) return false;
       if (inFlight.has(pageIndex)) return false;
+      if (prefetchInFlight.has(pageIndex)) {
+        // Queued or running in the background: hand it to the game when it arrives, and
+        // move a page still queued to the front.
+        prefetchInFlight.set(pageIndex, true);
+        const at = prefetchQueue.indexOf(pageIndex);
+        if (at < 0) return true;
+        prefetchQueue.splice(at, 1);
+        prefetchInFlight.delete(pageIndex);
+      }
       inFlight.add(pageIndex);
       queue.push(pageIndex);
       pump();
       return true;
     }
 
+    function prefetchPage(pageIndex) {
+      if (disposed || !store) return false;
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= valid.hashes.length) return false;
+      if (inFlight.has(pageIndex) || prefetchInFlight.has(pageIndex)) return false;
+      prefetchInFlight.set(pageIndex, false);
+      prefetchQueue.push(pageIndex);
+      pump();
+      return true;
+    }
+
     return {
       requestPage,
-      getStats: () => ({ ...stats, queued: queue.length }),
+      prefetchPage,
+      getStats: () => ({ ...stats, queued: queue.length, prefetchQueued: prefetchQueue.length }),
       dispose() {
         disposed = true;
         queue.length = 0;
         inFlight.clear();
+        prefetchQueue.length = 0;
+        prefetchInFlight.clear();
         for (const controller of activeControllers) {
           try { controller.abort(); } catch (_) {}
         }
