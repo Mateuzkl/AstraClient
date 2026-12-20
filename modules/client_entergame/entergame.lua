@@ -226,12 +226,26 @@ local function filterCharactersByWorld(characters)
   if type(wanted) ~= 'string' or wanted == '' or type(characters) ~= 'table' then
     return characters
   end
-  wanted = wanted:lower()
-  local filtered = {}
-  for _, character in ipairs(characters) do
-    if tostring(character.worldName or ''):lower() == wanted then
+  local wantedLower = wanted:lower()
+  local filtered, worldsSeen, total = {}, {}, 0
+  -- pairs, like finishCharacterList: the list is not always a 1..n sequence.
+  for _, character in pairs(characters) do
+    total = total + 1
+    local worldName = tostring(character.worldName or '')
+    worldsSeen[worldName] = true
+    if worldName:lower() == wantedLower then
       table.insert(filtered, character)
     end
+  end
+  if total > 0 and #filtered == 0 then
+    -- Usually a typo: `world` must match the world's name on the server exactly.
+    local names = {}
+    for name in pairs(worldsSeen) do
+      table.insert(names, "'" .. name .. "'")
+    end
+    table.sort(names)
+    g_logger.warning(string.format("Servers entry '%s': no character of world '%s'. Worlds in the character list: %s",
+      tostring(G.server), wanted, table.concat(names, ', ')))
   end
   return filtered
 end
