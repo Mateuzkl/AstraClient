@@ -217,7 +217,41 @@ local function finishCharacterList(characters, account, otui)
   end, 1)
 end
 
+-- A multi-world server has one login service for every world. An entry of Servers
+-- with `world = "<world name>"` shows only that world's characters, including
+-- that world's own Account Manager; entries without `world` show every character.
+local function filterCharactersByWorld(characters)
+  local chosenServer = G.server and getServerInfoByName(G.server) or nil
+  local wanted = chosenServer and chosenServer.world
+  if type(wanted) ~= 'string' or wanted == '' or type(characters) ~= 'table' then
+    return characters
+  end
+  local wantedLower = wanted:lower()
+  local filtered, worldsSeen, total = {}, {}, 0
+  -- pairs, like finishCharacterList: the list is not always a 1..n sequence.
+  for _, character in pairs(characters) do
+    total = total + 1
+    local worldName = tostring(character.worldName or '')
+    worldsSeen[worldName] = true
+    if worldName:lower() == wantedLower then
+      table.insert(filtered, character)
+    end
+  end
+  if total > 0 and #filtered == 0 then
+    -- Usually a typo: `world` must match the world's name on the server exactly.
+    local names = {}
+    for name in pairs(worldsSeen) do
+      table.insert(names, "'" .. name .. "'")
+    end
+    table.sort(names)
+    g_logger.warning(string.format("Servers entry '%s': no character of world '%s'. Worlds in the character list: %s",
+      tostring(G.server), wanted, table.concat(names, ', ')))
+  end
+  return filtered
+end
+
 local function onCharacterList(protocol, characters, account, otui)
+  characters = filterCharactersByWorld(characters)
   if characterListEvent then
     removeEvent(characterListEvent)
   end

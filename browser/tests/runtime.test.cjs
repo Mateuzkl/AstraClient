@@ -33,6 +33,33 @@ test('login and game ports can use different deployment-owned bridges', () => {
   assert.equal(api.resolveWebSocketUrl('other.example', 7172), 'wss://other.example:7172/');
 });
 
+test('each world of a multi-world server uses its own bridge', () => {
+  const warnings = [];
+  const api = runtime({ websocketOverrides: {
+    '203.0.113.10:7171': '/login', '203.0.113.10:7172': '/game', '203.0.113.10:7272': '/game2'
+  } }, 'https://play.example/client/astraclient.html', { console: { warn: message => warnings.push(message), error() {} } });
+  // The character list sends the IP and game port of each character's world.
+  assert.equal(api.resolveWebSocketUrl('203.0.113.10', 7171), 'wss://play.example/login');
+  assert.equal(api.resolveWebSocketUrl('203.0.113.10', 7172), 'wss://play.example/game');
+  assert.equal(api.resolveWebSocketUrl('203.0.113.10', 7272), 'wss://play.example/game2');
+  assert.deepEqual(warnings, []);
+
+  // A world without an entry still resolves as before, but the operator is told once.
+  assert.equal(api.resolveWebSocketUrl('203.0.113.10', 7372), 'wss://203.0.113.10:7372/');
+  assert.equal(api.resolveWebSocketUrl('203.0.113.10', 7372), 'wss://203.0.113.10:7372/');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /'203\.0\.113\.10:7372'/);
+});
+
+test('a single trusted game endpoint does not warn about missing overrides', () => {
+  const warnings = [];
+  const api = runtime({ websocketOverrides: { '127.0.0.1:7171': '/login' },
+    game: { host: 'bridge.example', port: 443, path: 'game', scheme: 'wss' } },
+  'https://play.example/client.html', { console: { warn: message => warnings.push(message), error() {} } });
+  assert.equal(api.resolveWebSocketUrl('127.0.0.1', 7172), 'wss://bridge.example/game');
+  assert.deepEqual(warnings, []);
+});
+
 test('explicit WebSocket URLs preserve their port, path and query', () => {
   const api = runtime();
   assert.equal(api.resolveWebSocketUrl('ws://localhost:7173/game?route=test', 7172), 'ws://localhost:7173/game?route=test');

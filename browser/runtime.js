@@ -40,6 +40,7 @@
       throw new Error('Mixed content blocked: HTTPS pages require HTTPS/WSS endpoints.');
     return url;
   };
+  const warnedEndpoints = new Set();
   const setPort = (url, value) => {
     if (value == null || value === '') return;
     const port = Number(value);
@@ -618,6 +619,14 @@
         return validate(config.websocketOverrides[key], true).href;
 
       const game = config.game;
+      // A multi-world server lists each character with the address of its own world.
+      // A deployment that routes through overrides needs one entry per world; without
+      // it the client would try the game server's TCP port directly and fail silently.
+      if (!game.host && Object.keys(config.websocketOverrides).length && !warnedEndpoints.has(key)) {
+        warnedEndpoints.add(key);
+        console.warn(`AstraClient: no websocketOverrides entry for '${key}'. ` +
+          'Add one in config.js for every world (multi-world servers use one game port per world).');
+      }
       const scheme = game.scheme === 'auto'
         ? (location.protocol === 'https:' ? 'wss' : 'ws') : String(game.scheme).replace(/:$/, '');
       if (scheme !== 'ws' && scheme !== 'wss')
