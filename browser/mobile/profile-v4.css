@@ -597,3 +597,14 @@ html[data-astra-profile="mobile"] .launcher-actions .secondary { min-height: 40p
     display: none;
   }
 }
+
+/* Development builds keep a way back to the web options during the game. */
+html[data-astra-dev-tools][data-astra-in-game] #astra-web-options-button {
+  display: inline-flex !important;
+  position: fixed;
+  top: var(--pad-top);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  opacity: 0.75;
+}

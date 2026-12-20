@@ -168,14 +168,15 @@
       }
       if(at!==expected.size||await hash(bytes)!==expected.sha256)throw Error('Packed game data integrity check failed.');
       return bytes;
-    }catch(_){received(-counted);return null;}
+    }catch(_){received(0,-counted);return null;} // The bytes did arrive; only the progress goes back.
   }
   const PARALLEL_CHUNKS=4;
   async function fetchIncremental(store,manifest,fetchData,progress,storageFailure,assemble=true){
     let output=assemble?new Uint8Array(manifest.size):null;
-    let cache=store,networkBytes=0,ready=0,whole=null,next=0,failed=false;
+    let cache=store,networkBytes=0,done=0,whole=null,next=0,failed=false;
     const total=manifest.chunks.reduce((sum,c)=>sum+(c.packedSize||c.size),0);
-    const received=bytes=>{networkBytes+=bytes;progress(Math.min(total,ready+networkBytes),total,networkBytes);};
+    // net: bytes that crossed the network; useful: progress, counted in packed sizes like the total.
+    const received=(net,useful=net)=>{networkBytes+=net;done+=useful;progress(Math.max(0,Math.min(total,done)),total,networkBytes);};
     const persist=async op=>{if(cache)try{await op(cache);}catch(error){cache=null;storageFailure(error);}};
     // Invalidate the trusted identity before touching any chunk. An interrupted
     // update can reuse verified chunks later, but can never load mixed versions.
@@ -187,7 +188,7 @@
         const candidate=await cache.getChunk(i);
         if(candidate instanceof ArrayBuffer&&candidate.byteLength===expected.size&&await hash(candidate)===expected.sha256)chunk=new Uint8Array(candidate);
       }catch(error){cache=null;storageFailure(error);}
-      if(chunk){ready+=expected.packedSize||expected.size;received(0);}
+      if(chunk)received(0,expected.packedSize||expected.size);
       const range={start:offset,end:offset+expected.size-1,uuid:manifest.uuid};
       if(!chunk&&(chunk=await fetchPacked(expected,range,fetchData,received)))
         await persist(s=>s.putChunk(i,chunk.slice().buffer));
@@ -211,12 +212,12 @@
           if(await hash(part)!==manifest.chunks[j].sha256)throw Error('Game data integrity check failed.');
           await persist(s=>s.putChunk(j,part.slice().buffer));begin+=part.length;
         }
-        received(buffer.byteLength);return null;
+        received(buffer.byteLength,0);return null;
       }
       const contentRange=response.headers.get('content-range');
       if(response.status!==206||contentRange!==`bytes ${range.start}-${range.end}/${manifest.size}`||buffer.byteLength!==expected.size||await hash(buffer)!==expected.sha256)
         throw Error('Game data range integrity check failed.');
-      received(expected.packedSize||expected.size);
+      received(expected.size,expected.packedSize||expected.size);
       await persist(s=>s.putChunk(i,buffer.slice(0)));
       return new Uint8Array(buffer);
     };

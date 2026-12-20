@@ -88,6 +88,7 @@
     const viewport = window.visualViewport;
     const devTools = window.AstraDevTools.enabled();
     document.getElementById('astra-web-options').hidden = !devTools;
+    if (devTools) root.dataset.astraDevTools = '';
 
     const layoutLogin = () => {
       if (viewport) login.style.setProperty('--login-viewport-height', `${Math.round(viewport.height)}px`);
@@ -153,7 +154,10 @@
     const syncDisplay = () => {
       const fullscreen = Boolean(document.fullscreenElement);
       orientationButton.hidden = !fullscreen && !canFullscreen();
-      orientationButton.textContent = fullscreen ? 'Sair da tela cheia' : 'Tela cheia';
+      // Upright handhelds keep fullscreen (the game stays in landscape), so the button
+      // only offers what it does there.
+      const canLeave = fullscreen && !(handheld && portrait.matches);
+      orientationButton.textContent = canLeave ? 'Sair da tela cheia' : 'Tela cheia';
       orientationButton.setAttribute('aria-pressed', String(fullscreen));
       orientationHint.hidden = !portrait.matches && !fullscreenFailed;
       orientationHint.textContent = portrait.matches

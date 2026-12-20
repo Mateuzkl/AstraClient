@@ -228,12 +228,19 @@
     const hint = document.createElement('link');
     hint.rel = 'preload'; hint.as = 'script'; hint.href = engineUrl();
     document.head.appendChild(hint);
-    const compileStarted = performance.now(), address = new URL(manifest.wasmFile, location.href).href;
-    const compile = () => WebAssembly.compileStreaming(fetch(address, { credentials: 'same-origin' }));
-    const compiled = compile();
+    const wasmUrl = () => new URL(manifest.wasmFile, location.href).href;
+    // A server that sends another MIME type makes compileStreaming fail: compile the bytes instead.
+    const compile = address => WebAssembly.compileStreaming(fetch(address, { credentials: 'same-origin' }))
+      .catch(() => fetch(address, { credentials: 'same-origin' }).then(response => {
+        if (!response.ok) throw new Error('WebAssembly download failed: ' + response.status);
+        return response.arrayBuffer();
+      }).then(bytes => WebAssembly.compile(bytes)));
+    const compileStarted = performance.now(), address = wasmUrl(), compiled = compile(address);
     compiled.then(() => { telemetry.engineCompiledMs = Math.round(performance.now() - compileStarted); report(); }, () => {});
     Module.instantiateWasm = (imports, done) => {
-      compiled.catch(compile)
+      // The manifest can be reloaded (data check); never start an engine from an older build.
+      const current = wasmUrl();
+      (current === address ? compiled.catch(() => compile(address)) : compile(current))
         .then(module => WebAssembly.instantiate(module, imports).then(instance => done(instance, module)))
         .catch(error => window.AstraLauncher.failed('WebAssembly instantiate failed: ' + (error.message || error)));
       return {};
