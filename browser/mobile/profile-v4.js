@@ -16,11 +16,11 @@
   if (handheld) root.dataset.astraHandheld = '';
 
   // Web options (performance diagnostics, data check, forget login) are a
-  // development tool. Unreleased builds keep the 'development' engine stamp
-  // (tools/mobile_release.cjs replaces it); a deployment can also opt in with
-  // devTools: true in its trusted config.js.
+  // development tool. bootstrap.js records whether the build still carries the
+  // 'development' engine stamp (tools/mobile_release.cjs replaces it); a
+  // deployment can also opt in with devTools: true in its trusted config.js.
   window.AstraDevTools = {
-    enabled: () => window.ASTRA_ENGINE_VERSION === 'development' || window.ASTRA_CONFIG?.devTools === true
+    enabled: () => window.ASTRA_DEVELOPMENT_BUILD === true || window.ASTRA_CONFIG?.devTools === true
   };
 
   // Restore preferred joystick side before first paint

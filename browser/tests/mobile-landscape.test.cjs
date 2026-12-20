@@ -32,10 +32,18 @@ test('phones and tablets get the landscape-only layout, a desktop window does no
 
 test('web options are a development tool only', () => {
   const { window } = profile('Mozilla/5.0 (Linux; Android 14)');
+  // bootstrap.js, unreleased: the flag is read before launcher.js replaces the stamp.
+  const bootstrap = read('browser/mobile/bootstrap.js');
+  const flag = bootstrap.match(/^window\.ASTRA_DEVELOPMENT_BUILD = .*$/m)[0];
   window.ASTRA_ENGINE_VERSION = 'development';
+  vm.runInNewContext(flag, window);
+  window.ASTRA_ENGINE_VERSION = 'sha256-package-hash'; // what launcher.js sets after the manifest
   assert.equal(window.AstraDevTools.enabled(), true);
-  window.ASTRA_ENGINE_VERSION = '0123456789abcdef0123'; // stamped by tools/mobile_release.cjs
+  // A release stamps the engine hash in place of 'development'.
+  window.ASTRA_ENGINE_VERSION = '0123456789abcdef0123';
+  vm.runInNewContext(flag, window);
   assert.equal(window.AstraDevTools.enabled(), false);
+  assert.ok(bootstrap.indexOf("ASTRA_ENGINE_VERSION = 'development'") < bootstrap.indexOf(flag));
   window.ASTRA_CONFIG = { devTools: true };
   assert.equal(window.AstraDevTools.enabled(), true);
 
