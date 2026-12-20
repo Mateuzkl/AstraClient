@@ -70,6 +70,21 @@ origem. Nao foi adicionado XOR/Base64 como protecao de senha no Web.
 10. Validar Chrome/Firefox, Install/Play/Repair/Update, refresh, logout/reconnect,
     mouse/hotkeys, login real e origem proibida na VPS antes de publicar a versao.
 
+## Servidor com varios mundos (multi-world)
+
+Com `multiWorld = true` no TFS, a lista de personagens envia o IP e a porta de
+jogo do mundo de cada personagem (ex.: Astra Server em 7172, NexaServer 2 em
+7272). O client desktop conecta direto nessa porta. No Web:
+
+1. Uma bridge por porta de jogo, cada uma em loopback (ex.: 7173 → TCP 7172,
+   7175 → TCP 7272), e um `upstream` + `location` no nginx para cada uma
+   (`/game`, `/game2`), copiando o bloco `location = /game` do exemplo.
+2. Uma entrada por mundo em `websocketOverrides`, com o IP e a porta que o TFS
+   anuncia (`'IP:7272': '/game2'`). Ver o exemplo em `browser/config.js`.
+3. Um mundo sem entrada gera um aviso no console do navegador com a chave que
+   falta. Nao usar `game.host` com varios mundos: ele envia todos os mundos para
+   a mesma bridge, e o mundo errado recusa o personagem.
+
 ## Testes reproduziveis
 
 ```sh
