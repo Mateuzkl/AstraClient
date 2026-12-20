@@ -36,8 +36,8 @@ Servers = {
     version = 860
   },
   {
-    name = "NexaServer 2",
-    world = "NexaServer 2",
+    name = "Nexa Server",
+    world = "Nexa Server",
     host = "127.0.0.1",
     port = 7171,
     version = 860
