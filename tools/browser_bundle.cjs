@@ -135,13 +135,18 @@ const DEFERRED_LIST = 'browser-deferred.txt';
 // one refused entry rejects the whole artwork manifest and the client cannot start.
 const deferrableName = name => /^(data|modules|mods)\/[\w./-]+\.png$/.test(name) && !name.includes('..');
 const MAX_DEFERRED_BYTES = 32 * 1024 * 1024;
-const deferrableImage = ({ width, height }) => width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16777216;
+const deferrableImage = bytes => {
+  let size;
+  try { size = pngInfo(bytes); } catch (_) { return false; } // Not a readable PNG: keep it in the package.
+  const { width, height } = size;
+  return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16777216;
+};
 function deferredNames(root, policy) {
   if (!policy.deferred) return [];
   const { minBytes, prefixes, keep = [] } = policy.deferred;
   return policy.files.filter(name => name.endsWith('.png') && !keep.includes(name) && deferrableName(name) &&
     prefixes.some(prefix => name.startsWith(prefix)) && fs.statSync(path.join(root, name)).size >= minBytes &&
-    fs.statSync(path.join(root, name)).size <= MAX_DEFERRED_BYTES && deferrableImage(pngInfo(fs.readFileSync(path.join(root, name))))).sort();
+    fs.statSync(path.join(root, name)).size <= MAX_DEFERRED_BYTES && deferrableImage(fs.readFileSync(path.join(root, name)))).sort();
 }
 const deferredList = names => names.map(name => '/' + name + '\n').join('');
 function writeDeferred(root, policy, dist) {
