@@ -130,11 +130,17 @@ function pngStandIn(info) {
 }
 
 const DEFERRED_LIST = 'browser-deferred.txt';
+// The same limits browser/mobile/deferred-assets.js enforces. A file the browser
+// would refuse (a space in its name, a huge image) stays in the boot package:
+// one refused entry rejects the whole artwork manifest and the client cannot start.
+const deferrableName = name => /^(data|modules|mods)\/[\w./-]+\.png$/.test(name) && !name.includes('..');
+const deferrableImage = ({ width, height }) => width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16777216;
 function deferredNames(root, policy) {
   if (!policy.deferred) return [];
   const { minBytes, prefixes, keep = [] } = policy.deferred;
-  return policy.files.filter(name => name.endsWith('.png') && !keep.includes(name) &&
-    prefixes.some(prefix => name.startsWith(prefix)) && fs.statSync(path.join(root, name)).size >= minBytes).sort();
+  return policy.files.filter(name => name.endsWith('.png') && !keep.includes(name) && deferrableName(name) &&
+    prefixes.some(prefix => name.startsWith(prefix)) && fs.statSync(path.join(root, name)).size >= minBytes &&
+    deferrableImage(pngInfo(fs.readFileSync(path.join(root, name))))).sort();
 }
 const deferredList = names => names.map(name => '/' + name + '\n').join('');
 function writeDeferred(root, policy, dist) {

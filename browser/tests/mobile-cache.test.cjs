@@ -99,3 +99,20 @@ test('the manifest cannot point a packed chunk at another file', () => {
   chunks[0].packed = '../other.gz';
   assert.throws(() => api.validateManifest({ ...manifest, chunks }), /chunk manifest/);
 });
+
+test('every artwork the mobile policy defers passes the browser validator', t => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { loadPolicy, writeDeferred } = require('../../tools/browser_bundle.cjs');
+  const { validate } = require('../mobile/deferred-assets.js');
+  const root = path.resolve(__dirname, '../..');
+  const policy = loadPolicy(path.join(root, 'browser/mobile-assets.json'));
+  policy.files = policy.files.filter(name => fs.existsSync(path.join(root, name)));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'astra-deferred-'));
+  t.after(() => fs.rmSync(work, { recursive: true, force: true }));
+  const files = writeDeferred(root, policy, work);
+  assert.ok(files.length > 0);
+  assert.doesNotThrow(() => validate({ schema: 1, files }));
+  // A name the browser refuses stays in the boot package instead.
+  const refused = policy.files.filter(name => name.endsWith('.png') && /\s/.test(name));
+  for (const name of refused) assert.ok(!files.some(file => file.path === '/' + name), name);
+});
