@@ -93,7 +93,12 @@ void applyConfiguredRenderer(std::vector<std::string>& args)
         case 2: break; // automatic fallback starts with DirectX 11.
         case 3: args.emplace_back("-warp"); break;
         case 4: args.emplace_back("-dx9"); break;
-        case 5: args.emplace_back("-opengl"); break;
+        case 5:
+            // ANGLE over OpenGL measured 11 FPS against 1100 for the OpenGL client on an
+            // Intel UHD: the saved choice means "use AstraClient.exe", so this one keeps
+            // DirectX 11. The -opengl argument still selects it for tests.
+            g_logger.warning("OpenGL is drawn by AstraClient.exe; this DirectX client keeps DirectX 11.");
+            break;
         default:
             g_logger.warning(stdext::format("Unknown graphics engine id %i; using automatic graphics backend.", engine));
             break;

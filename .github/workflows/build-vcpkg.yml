@@ -214,6 +214,13 @@ jobs:
           ./tests/rmlui/run-smoke.ps1 -Binary build-angle/AstraClient.exe -TempRoot build/diagnostics -GraphicsBackend '-warp'
           ./tests/rmlui/run-smoke.ps1 -Binary build-angle/AstraClient.exe -TempRoot build/diagnostics -GraphicsBackend '-warp' -Scenario skilltree
 
+      - name: Package DirectX ANGLE client
+        shell: pwsh
+        run: |
+          # Only this build honours Options > Graphics > Graphics Engine (DirectX 11/9,
+          # WARP, Vulkan when ANGLE has it); AstraClient.exe always draws with OpenGL.
+          Copy-Item -LiteralPath build-angle/AstraClient.exe -Destination build/AstraClient-DirectX.exe
+
       - name: test-standalone-utilities-and-native-networking
         shell: pwsh
         run: |
@@ -262,6 +269,8 @@ jobs:
         run: |
           $commands = @'
           powershell -NoProfile -ExecutionPolicy Bypass -File cmake\ci\ValidateWindowsBinary.ps1 -Executable build\AstraClient.exe
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File cmake\ci\ValidateWindowsBinary.ps1 -Executable build\AstraClient-DirectX.exe
           if errorlevel 1 exit /b 1
           '@
           & ./cmake/ci/InvokeBuildStage.ps1 -Name 'Validate-runtime-package' -CmdScript $commands
@@ -312,6 +321,7 @@ jobs:
           name: astraclient-windows-${{ github.sha }}
           path: |
             ${{ github.workspace }}/build/AstraClient.exe
+            ${{ github.workspace }}/build/AstraClient-DirectX.exe
             ${{ github.workspace }}/build/*.dll
             ${{ github.workspace }}/build/data/images/splash.png
           if-no-files-found: error
