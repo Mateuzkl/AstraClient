@@ -654,10 +654,20 @@ function updateGraphicsEngineInfo()
   info:setText(tr("In use: %s", engineNames[active] or g_graphics.getRenderer()))
   info:setTooltip(g_graphics.getRenderer())
   -- DirectX11 (2) is also the automatic choice: main.cpp tries it first.
-  if startupEngine and active ~= 0 and startupEngine ~= active and engineNames[startupEngine] then
+  if startupEngine == 5 and active ~= 5 then
+    -- main.cpp does not open ANGLE's OpenGL backend from the menu (about 1% of the speed).
+    info:setColor("#e0a040")
+    info:setTooltip(tr("OpenGL is drawn by AstraClient.exe; this DirectX client keeps %s.\n%s",
+      engineNames[active] or "DirectX11", g_graphics.getRenderer()))
+  elseif startupEngine and active ~= 0 and startupEngine ~= active and engineNames[startupEngine] then
     info:setColor("#e0a040")
     info:setTooltip(tr("%s is not available on this computer, so the client fell back to %s.\n%s",
       engineNames[startupEngine], engineNames[active], g_graphics.getRenderer()))
+  elseif active == 4 then
+    -- DirectX 9 has no OpenGL ES 3: the client falls back to ES 2 and RmlUi windows are off.
+    info:setColor("#e0a040")
+    info:setTooltip(tr("DirectX9 has no OpenGL ES 3: the newer windows (RmlUi) are turned off.\n%s",
+      g_graphics.getRenderer()))
   else
     info:setColor("$var-text-cip-color")
   end
