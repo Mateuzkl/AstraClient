@@ -23,21 +23,14 @@ Services = {
 }
 
 -- Direct connection to the TFS login server (no HTTP service required).
--- Multi-world: every world logs in through world 1's login port (7171). Add one
--- entry per world with `world` set to its name in the `worlds` table; the
--- character list then shows only that world's characters. The list order here is
--- the order of the server selector.
+-- Multi-world: every world logs in through world 1's login port (7171). One entry
+-- without `world` lists every character as "Name (World)", like the global client,
+-- plus the shared Account Manager, which asks the world of each new character.
+-- To split the selector per world instead, add one entry per world with
+-- `world = "<name in the worlds table>"`; the list order here is the selector order.
 Servers = {
   {
     name = "Astra Server",
-    world = "Astra Server",
-    host = "127.0.0.1",
-    port = 7171,
-    version = 860
-  },
-  {
-    name = "Nexa Server",
-    world = "Nexa Server",
     host = "127.0.0.1",
     port = 7171,
     version = 860
