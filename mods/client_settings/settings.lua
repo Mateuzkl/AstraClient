@@ -609,10 +609,68 @@ function openOptions(self, redirectId)
   onClickOptionButton(loadedButton["controls"], redirectId)
 end
 
+-- Graphics Engine indexes (graphics.otui order, saved as "engine", read by main.cpp).
+local engineNames = {"Vulkan", "DirectX11", "DirectX11 (WARP)", "DirectX9", "OpenGL"}
+-- The engine saved when this client started: the one it tried to open.
+local startupEngine
+
+-- The renderer this client really draws with. Only the DirectX build (ANGLE) can switch:
+-- its GL_RENDERER reads "ANGLE (vendor, device <backend> ..., <backend>)". The OpenGL build
+-- returns nil: it always draws with the driver's OpenGL, whatever is saved.
+local function activeGraphicsEngine()
+  local renderer = g_graphics.getRenderer() or ""
+  if renderer:sub(1, 6) ~= "ANGLE " then
+    return nil
+  end
+  if renderer:find("Vulkan", 1, true) then return 1 end
+  if renderer:find("Basic Render Driver", 1, true) then return 3 end
+  if renderer:find("Direct3D9", 1, true) then return 4 end
+  if renderer:find("Direct3D11", 1, true) or renderer:find("D3D11", 1, true) then return 2 end
+  if renderer:find("OpenGL", 1, true) then return 5 end
+  return 0
+end
+
+function updateGraphicsEngineInfo()
+  local graphics = loadedWindows["graphics"]
+  local combo = graphics and graphics:recursiveGetChildById("engine")
+  local info = graphics and graphics:recursiveGetChildById("engineInUse")
+  if not combo or not info then
+    return
+  end
+
+  local active = activeGraphicsEngine()
+  if not active then
+    combo:setCurrentOption("OpenGL", true)
+    combo:setEnabled(false)
+    combo:setTooltip(tr("This client draws with OpenGL only.\nDirectX and Vulkan need AstraClient-DirectX.exe."))
+    info:setText(tr("In use: OpenGL"))
+    info:setColor("$var-text-cip-color")
+    info:setTooltip(g_graphics.getRenderer())
+    return
+  end
+
+  combo:setEnabled(true)
+  combo:removeTooltip()
+  info:setText(tr("In use: %s", engineNames[active] or g_graphics.getRenderer()))
+  info:setTooltip(g_graphics.getRenderer())
+  -- DirectX11 (2) is also the automatic choice: main.cpp tries it first.
+  if startupEngine and active ~= 0 and startupEngine ~= active and engineNames[startupEngine] then
+    info:setColor("#e0a040")
+    info:setTooltip(tr("%s is not available on this computer, so the client fell back to %s.\n%s",
+      engineNames[startupEngine], engineNames[active], g_graphics.getRenderer()))
+  else
+    info:setColor("$var-text-cip-color")
+  end
+end
+
 function setup()
   -- load options
   GameOptions:loadSettings()
   TempOptions:resetAllOptions()
+  if not startupEngine then
+    startupEngine = GameOptions:getOption("engine")
+  end
+  updateGraphicsEngineInfo()
 
   if g_game.isOnline() then
     online()

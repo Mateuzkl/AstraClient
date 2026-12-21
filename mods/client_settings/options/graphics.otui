@@ -31,10 +31,22 @@ GraphicsWindow < Panel
 
     @onOptionChange: modules.client_settings.setTempOption(self:getId(), self.currentIndex)
 
+  // The renderer this window really draws with (set by client_settings).
+  Label
+    id: engineInUse
+    height: 15
+    anchors.left: engine.right
+    anchors.right: parent.right
+    anchors.verticalCenter: engine.verticalCenter
+    margin-left: 8
+    margin-right: 6
+    text-auto-resize: false
+    color: $var-text-cip-color
+
   Label
     size: 120 15
     !text: tr('Antialiasing Mode:')
-    anchors.top: prev.bottom
+    anchors.top: engine.bottom
     anchors.left: parent.left
     margin-top: 10
     margin-left: 6
