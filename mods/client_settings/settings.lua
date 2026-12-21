@@ -611,15 +611,31 @@ end
 
 -- Graphics Engine indexes (graphics.otui order, saved as "engine", read by main.cpp).
 local engineNames = {"Vulkan", "DirectX11", "DirectX11 (WARP)", "DirectX9", "OpenGL"}
+-- Shorter names for the label beside the menu (about 150 px wide).
+local engineLabels = {"Vulkan", "DirectX11", "WARP", "DirectX9", "OpenGL"}
 -- The engine saved when this client started: the one it tried to open.
 local startupEngine
 
--- The renderer this client really draws with. Only the DirectX build (ANGLE) can switch:
--- its GL_RENDERER reads "ANGLE (vendor, device <backend> ..., <backend>)". The OpenGL build
--- returns nil: it always draws with the driver's OpenGL, whatever is saved.
+-- Renderer arguments that make main.cpp ignore the saved engine.
+local rendererArguments = {"-vulkan", "-dx11", "-warp", "-dx9", "-opengl"}
+
+local function hasRendererArgument()
+  local options = " " .. (g_app.getStartupOptions() or "") .. " "
+  for _, argument in ipairs(rendererArguments) do
+    if options:find(" " .. argument .. " ", 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
+-- The renderer this client really draws with. Only the Windows DirectX build (ANGLE) can
+-- switch: its GL_RENDERER reads "ANGLE (vendor, device <backend> ..., <backend>)". Other
+-- builds return nil: the Windows OpenGL client, Linux, Android and the browser (whose
+-- WebGL may itself run on ANGLE) always draw with one API, whatever is saved.
 local function activeGraphicsEngine()
   local renderer = g_graphics.getRenderer() or ""
-  if renderer:sub(1, 6) ~= "ANGLE " then
+  if g_app.getOs() ~= "windows" or renderer:sub(1, 6) ~= "ANGLE " then
     return nil
   end
   if renderer:find("Vulkan", 1, true) then return 1 end
@@ -640,10 +656,16 @@ function updateGraphicsEngineInfo()
 
   local active = activeGraphicsEngine()
   if not active then
+    local os = g_app.getOs()
+    local api = os == "browser" and "WebGL" or os == "android" and "OpenGL ES" or "OpenGL"
     combo:setCurrentOption("OpenGL", true)
     combo:setEnabled(false)
-    combo:setTooltip(tr("This client draws with OpenGL only.\nDirectX and Vulkan need AstraClient-DirectX.exe."))
-    info:setText(tr("In use: OpenGL"))
+    if os == "windows" then
+      combo:setTooltip(tr("This client draws with OpenGL only.\nDirectX and Vulkan need AstraClient-DirectX.exe."))
+    else
+      combo:setTooltip(tr("This version always draws with %s.", api))
+    end
+    info:setText(tr("In use: %s", api))
     info:setColor("$var-text-cip-color")
     info:setTooltip(g_graphics.getRenderer())
     return
@@ -651,7 +673,7 @@ function updateGraphicsEngineInfo()
 
   combo:setEnabled(true)
   combo:removeTooltip()
-  info:setText(tr("In use: %s", engineNames[active] or g_graphics.getRenderer()))
+  info:setText(tr("In use: %s", engineLabels[active] or "ANGLE"))
   info:setTooltip(g_graphics.getRenderer())
   -- DirectX11 (2) is also the automatic choice: main.cpp tries it first.
   if startupEngine == 5 and active ~= 5 then
@@ -677,8 +699,9 @@ function setup()
   -- load options
   GameOptions:loadSettings()
   TempOptions:resetAllOptions()
-  if not startupEngine then
-    startupEngine = GameOptions:getOption("engine")
+  if startupEngine == nil then
+    -- A renderer argument wins over the saved engine (main.cpp): nothing to compare then.
+    startupEngine = not hasRendererArgument() and GameOptions:getOption("engine")
   end
   updateGraphicsEngineInfo()
 
