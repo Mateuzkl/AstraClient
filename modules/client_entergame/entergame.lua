@@ -219,7 +219,9 @@ end
 
 -- A multi-world server has one login service for every world. An entry of Servers
 -- with `world = "<world name>"` shows only that world's characters, including
--- that world's own Account Manager; entries without `world` show every character.
+-- that world's own Account Manager; entries without `world` show every character,
+-- each as "Name (World)". A shared Account Manager (TFS accountManagerWorld > 0) is
+-- listed with "Account Manager" as its world and is kept by every entry.
 local function filterCharactersByWorld(characters)
   local chosenServer = G.server and getServerInfoByName(G.server) or nil
   local wanted = chosenServer and chosenServer.world
@@ -227,17 +229,22 @@ local function filterCharactersByWorld(characters)
     return characters
   end
   local wantedLower = wanted:lower()
-  local filtered, worldsSeen, total = {}, {}, 0
+  local filtered, worldsSeen, total, matched = {}, {}, 0, 0
   -- pairs, like finishCharacterList: the list is not always a 1..n sequence.
   for _, character in pairs(characters) do
-    total = total + 1
     local worldName = tostring(character.worldName or '')
-    worldsSeen[worldName] = true
-    if worldName:lower() == wantedLower then
+    if character.name == 'Account Manager' and worldName == 'Account Manager' then
       table.insert(filtered, character)
+    else
+      total = total + 1
+      worldsSeen[worldName] = true
+      if worldName:lower() == wantedLower then
+        matched = matched + 1
+        table.insert(filtered, character)
+      end
     end
   end
-  if total > 0 and #filtered == 0 then
+  if total > 0 and matched == 0 then
     -- Usually a typo: `world` must match the world's name on the server exactly.
     local names = {}
     for name in pairs(worldsSeen) do

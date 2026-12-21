@@ -20,4 +20,14 @@ local sparse = { [0] = list[1], [5] = list[2], [9] = list[4] }
 assert(names(filter(sparse)) == "Account Manager@Nexa Server,Nexa Knight@Nexa Server", "sparse")
 G.server = "Typo"; assert(#filter(list) == 0 and #warnings == 1 and warnings[1]:find("'Nexa Server'"), "typo warning")
 G.server = "All"; assert(filter(list) == list, "no world: unchanged")
+-- A shared Account Manager (world "Account Manager") is kept by every world entry, and
+-- does not hide a typo.
+local shared = { { name = "Account Manager", worldName = "Account Manager" },
+  { name = "Astra Knight", worldName = "Astra Server" }, { name = "Nexa Knight", worldName = "Nexa Server" } }
+G.server = "Nexa Server"
+assert(names(filter(shared)) == "Account Manager@Account Manager,Nexa Knight@Nexa Server", names(filter(shared)))
+G.server = "Typo"; warnings = {}
+local typo = filter(shared)
+assert(names(typo) == "Account Manager@Account Manager" and #warnings == 1, "typo with shared manager")
+assert(not warnings[1]:find("'Account Manager'"), "the shared manager is not a world")
 print("filter tests OK")
