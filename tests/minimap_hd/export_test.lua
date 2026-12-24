@@ -12,6 +12,7 @@ scheduleEvent(function()
        thing:getWidth() == 1 and thing:getHeight() == 1 then common = thing end
     if not top and thing:isOnTop() and thing:getWidth() == 1 and thing:getHeight() == 1 then top = thing end
   end
+  assert(g_minimap.exportSatelliteBase, 'Run this with a tools build, see docs/map-tools-build.md')
   assert(ground and common and top, 'Assets need ground, elevated common and top items')
   local function le(value, size)
     local bytes = {}

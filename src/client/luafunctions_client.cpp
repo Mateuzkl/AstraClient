@@ -187,9 +187,7 @@ void Client::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_map", "getSpectatorsByPattern", &Map::getSpectatorsByPattern, &g_map);
     g_lua.bindSingletonFunction("g_map", "findPath", &Map::findPath, &g_map);
     g_lua.bindSingletonFunction("g_map", "loadOtbm", &Map::loadOtbm, &g_map);
-    g_lua.bindSingletonFunction("g_map", "saveOtbm", &Map::saveOtbm, &g_map);
     g_lua.bindSingletonFunction("g_map", "loadOtcm", &Map::loadOtcm, &g_map);
-    g_lua.bindSingletonFunction("g_map", "saveOtcm", &Map::saveOtcm, &g_map);
     g_lua.bindSingletonFunction("g_map", "getHouseFile", &Map::getHouseFile, &g_map);
     g_lua.bindSingletonFunction("g_map", "setHouseFile", &Map::setHouseFile, &g_map);
     g_lua.bindSingletonFunction("g_map", "getSpawnFile", &Map::getSpawnFile, &g_map);
@@ -221,7 +219,6 @@ void Client::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_map", "isWalkable", &Map::isWalkable, &g_map);
     g_lua.bindSingletonFunction("g_map", "checkSightLine", &Map::checkSightLine, &g_map);
     g_lua.bindSingletonFunction("g_map", "isSightClear", &Map::isSightClear, &g_map);
-    g_lua.bindSingletonFunction("g_map", "saveImage", &Map::saveImage, &g_map);
     g_lua.bindSingletonFunction("g_map", "getLowerFloorsShadowPercent", &Map::getLowerFloorsShadowPercent, &g_map);
     g_lua.bindSingletonFunction("g_map", "setLowerFloorsShadowPercent", &Map::setLowerFloorsShadowPercent, &g_map);
 
@@ -248,9 +245,7 @@ void Client::registerLuaFunctions()
         g_lua.bindSingletonFunction("g_minimap", "setSatelliteTestDecodeDelay", &Minimap::setSatelliteTestDecodeDelay, &g_minimap);
     }
     g_lua.bindSingletonFunction("g_minimap", "getSatelliteViewLevel", &Minimap::getSatelliteViewLevel, &g_minimap);
-    g_lua.bindSingletonFunction("g_minimap", "exportSatelliteBase", &Minimap::exportSatelliteBase, &g_minimap);
     g_lua.bindSingletonFunction("g_minimap", "loadImage", &Minimap::loadImage, &g_minimap);
-    g_lua.bindSingletonFunction("g_minimap", "saveImage", &Minimap::saveImage, &g_minimap);
     g_lua.bindSingletonFunction("g_minimap", "loadOtmm", &Minimap::loadOtmm, &g_minimap);
     g_lua.bindSingletonFunction("g_minimap", "mergeOtmm", &Minimap::mergeOtmm, &g_minimap);
     g_lua.bindSingletonFunction("g_minimap", "saveOtmm", &Minimap::saveOtmm, &g_minimap);
@@ -266,13 +261,22 @@ void Client::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_creatures", "loadNpcs", &CreatureManager::loadNpcs, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "loadSingleCreature", &CreatureManager::loadSingleCreature, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "loadSpawns", &CreatureManager::loadSpawns, &g_creatures);
-    g_lua.bindSingletonFunction("g_creatures", "saveSpawns", &CreatureManager::saveSpawns, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "isLoaded", &CreatureManager::isLoaded, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "isSpawnLoaded", &CreatureManager::isSpawnLoaded, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "getMonsterList", &CreatureManager::getMonsterList, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "clear", &CreatureManager::clear, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "clearSpawns", &CreatureManager::clearSpawns, &g_creatures);
     g_lua.bindSingletonFunction("g_creatures", "getSpawns", &CreatureManager::getSpawns, &g_creatures);
+
+#ifdef ASTRA_MAP_TOOLS
+    // Map export is only for the team's tools build, see docs/map-tools-build.md
+    g_lua.bindSingletonFunction("g_map", "saveOtbm", &Map::saveOtbm, &g_map);
+    g_lua.bindSingletonFunction("g_map", "saveOtcm", &Map::saveOtcm, &g_map);
+    g_lua.bindSingletonFunction("g_map", "saveImage", &Map::saveImage, &g_map);
+    g_lua.bindSingletonFunction("g_minimap", "exportSatelliteBase", &Minimap::exportSatelliteBase, &g_minimap);
+    g_lua.bindSingletonFunction("g_minimap", "saveImage", &Minimap::saveImage, &g_minimap);
+    g_lua.bindSingletonFunction("g_creatures", "saveSpawns", &CreatureManager::saveSpawns, &g_creatures);
+#endif
     g_lua.bindSingletonFunction("g_creatures", "deleteSpawn", &CreatureManager::deleteSpawn, &g_creatures);
 
     g_lua.registerSingletonClass("g_game");

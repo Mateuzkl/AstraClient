@@ -297,6 +297,7 @@ void Item::unserializeItem(const BinaryTreePtr &in)
     }
 }
 
+#ifdef ASTRA_MAP_TOOLS
 void Item::serializeItem(const OutputBinaryTreePtr& out)
 {
     out->startNode(OTBM_ITEM);
@@ -351,6 +352,7 @@ void Item::serializeItem(const OutputBinaryTreePtr& out)
     for(auto i : m_containerItems)
         i->serializeItem(out);
 }
+#endif
 
 int Item::getSubType()
 {

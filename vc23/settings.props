@@ -41,6 +41,12 @@
       BUILD_REVISION=$(BUILD_REVISION)
     </PREPROCESSOR_DEFS>
   </PropertyGroup>
+  <PropertyGroup Condition=" '$(AstraMapTools)' == 'true' ">
+    <PREPROCESSOR_DEFS>
+      $(PREPROCESSOR_DEFS);
+      ASTRA_MAP_TOOLS
+    </PREPROCESSOR_DEFS>
+  </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
