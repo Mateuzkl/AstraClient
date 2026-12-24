@@ -36,6 +36,7 @@ on:
       - '.github/tests/camviewer_files.lua'
       - '.github/tests/memleak_lifecycle.lua'
       - '.github/tests/public_package.py'
+      - '.github/tests/session_timers.lua'
       - 'tools/check_public_package.py'
       - '.github/tests/memleak_history.cpp'
       - '.github/tests/memleak_metrics.cpp'
@@ -107,6 +108,7 @@ on:
       - '.github/tests/camviewer_files.lua'
       - '.github/tests/memleak_lifecycle.lua'
       - '.github/tests/public_package.py'
+      - '.github/tests/session_timers.lua'
       - 'tools/check_public_package.py'
       - '.github/tests/memleak_history.cpp'
       - '.github/tests/memleak_metrics.cpp'
@@ -357,6 +359,8 @@ jobs:
 
       - name: Reject private maps in the files for players
         run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip-rar
           python3 .github/tests/public_package.py
           python3 tools/check_public_package.py data layouts mods modules init.lua
 

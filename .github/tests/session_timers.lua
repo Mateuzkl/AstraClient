@@ -373,6 +373,21 @@ scenario('action bar: a rebuilt smart button is indexed once', function()
   for _ = 1, 20 do index(button, 3051); button.cache.itemId = 3088 end
   equal(#env.cachedItemWidget[3051], 1, 'entries'); unindex(button)
   equal(next(env.cachedItemWidget), nil, 'index after removal')
+  -- A multi action button goes from item to spell and back.
+  first = source:find('local function renderSlotOnWidget', 1, true)
+  last = source:find('-- The classic manager', first, true) - 1
+  env.indexButtonItem, env.unindexButtonItem = index, unindex
+  env.Spells = {getSpellDataByParamWords = function() end}
+  env.UseTypes = {Use = 1, chatText = 2}
+  for _, name in ipairs({'localGetActionName', 'getActionItemCount', 'updateActionButtonItem', 'setupButtonTooltip'}) do env[name] = function() return name == 'getActionItemCount' and 1 or nil end end
+  env.table = setmetatable({empty = function(t) return next(t) == nil end}, {__index = table})
+  local render = setfenv(assert(loadstring(source:sub(first, last) .. '\nreturn renderSlotOnWidget')), env)()
+  local multi = {cache = {}, item = widget({text = widget()})}
+  for _ = 1, 3 do
+    render(multi, {useObject = 3051}, true); equal(#(env.cachedItemWidget[3051] or {}), 1, 'entries with the item')
+    render(multi, {chatText = 'exura'}, true); equal(next(env.cachedItemWidget), nil, 'entries with the spell')
+  end
+  render(multi, {useObject = 3051}, false); equal(next(env.cachedItemWidget), nil, 'entries of a panel slot')
   local bars = {}
   for i = 1, 9 do bars[i] = {getId = function() return 'actionbar.' .. i end} end
   setActive(bars[1], true); setActive(bars[4], true); setActive(bars[4], true)

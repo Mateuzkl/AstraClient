@@ -1196,10 +1196,15 @@ function onHotkeyItems(itemList)
 end
 
 function updateInventoryItems(_)
+    -- A refresh can index a button under another item, so walk a copy.
+    local widgets = {}
     for _, widgetList in pairs(cachedItemWidget) do
-        for _, widget in pairs(widgetList) do
-            updateButtonState(widget)
+        for _, widget in ipairs(widgetList) do
+            widgets[#widgets + 1] = widget
         end
+    end
+    for _, widget in ipairs(widgets) do
+        updateButtonState(widget)
     end
 end
 
@@ -3647,6 +3652,7 @@ local function renderSlotOnWidget(widget, slotData, isMainButton)
 			widget.cache.spellData = nil
 			widget.item.text:setImageSource("")
 			widget.item.text:setText("")
+			indexButtonItem(widget, slotData["useObject"])
 		end
 		widget.item:setItemId(slotData["useObject"], true)
 		widget.item:setOn(true)

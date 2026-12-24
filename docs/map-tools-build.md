@@ -16,13 +16,14 @@ arquivo. Elas ficam só na compilação da equipe.
 CMake (o programa sai com o nome `AstraClient-Tools`):
 
 ```text
-cmake -B build-tools -G Ninja -DASTRA_MAP_TOOLS=ON ...
+cmake -S . -B build-tools -G Ninja -DCMAKE_BUILD_TYPE=Release -DASTRA_MAP_TOOLS=ON -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%/scripts/buildsystems/vcpkg.cmake
+cmake --build build-tools
 ```
 
 Visual Studio, a partir de um terminal de desenvolvimento:
 
 ```text
-msbuild vc23/otclient.vcxproj /p:AstraMapTools=true ...
+msbuild vc23/otclient.vcxproj /p:Configuration=OpenGL /p:Platform=x64 /p:AstraMapTools=true
 ```
 
 O exportador do minimapa HD (`tools/minimap_hd/Export-Pack.ps1`) e o teste
@@ -36,8 +37,13 @@ python tools/check_public_package.py CAMINHO_DO_PACOTE
 
 O comando falha se achar OTBM, OTCM, lista de casas ou spawns, gravação de
 sessão, dump, log, imagem do mapa HD ou um executável com as funções de
-exportação. O conteúdo é conferido, então renomear o arquivo não o esconde. Use
-`--allow-hd` quando o pacote HD for destinado aos jogadores.
+exportação. Mapas, listas e gravações são reconhecidos também pelo conteúdo.
+Imagens do mapa HD só são reconhecidas pelo nome `satellite-*.png`: confira à mão
+as imagens com outro nome. Use `--allow-hd` quando o pacote HD for destinado aos
+jogadores.
+
+Arquivos ZIP são abertos. RAR e 7z precisam do comando `7z`; sem ele, ou se o
+arquivo não abrir, a conferência falha.
 
 ## O que isso não impede
 
