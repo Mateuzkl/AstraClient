@@ -17,7 +17,7 @@ EquipPanel < Panel
       margin-top: 1
       !text: tr('Equip Helper')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
 
     // Presets Section (shared style, callbacks wired in Lua)
@@ -26,15 +26,15 @@ EquipPanel < Panel
       anchors.top: equipTitle.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 8 10 0 10
+      margin: 4 8 0 8
 
     Panel
       id: configFormPanel
       anchors.top: presetsSection.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      height: 165
-      margin: 5 10 5 10
+      height: 146
+      margin: 5 8 4 8
 
       UIButton
         id: itemButton
@@ -67,7 +67,7 @@ EquipPanel < Panel
         id: cond1Label
         anchors.top: itemButton.bottom
         anchors.left: parent.left
-        margin-top: 8
+        margin-top: 5
         text: When:
         font: $var-main-font
         color: #aaaaaa
@@ -197,19 +197,19 @@ EquipPanel < Panel
         id: actionLabel
         anchors.top: cond1Resource.bottom
         anchors.left: parent.left
-        margin-top: 8
+        margin-top: 5
         text: Action:
         font: $var-main-font
         color: #aaaaaa
-        width: 45
+        width: 50
 
       CheckBox
         id: actionEquip
         size: 60 15
         anchors.top: cond1Resource.bottom
         anchors.left: actionLabel.right
-        margin-top: 8
-        margin-left: 10
+        margin-top: 5
+        margin-left: 5
         text: Equip
         font: $var-main-font
         color: $var-text-color
@@ -217,7 +217,7 @@ EquipPanel < Panel
 
       CheckBox
         id: actionUnequip
-        size: 70 15
+        size: 78 15
         anchors.top: actionEquip.top
         anchors.left: actionEquip.right
         margin-left: 10
@@ -232,7 +232,7 @@ EquipPanel < Panel
         size: 155 12
         anchors.top: actionEquip.bottom
         anchors.left: parent.left
-        margin-top: 15
+        margin-top: 8
         !text: tr('Skip if equipped')
         font: $var-main-font
         color: $var-text-color
@@ -348,16 +348,16 @@ EquipPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: enableEquipmentPanel.top
-      margin: 0 10 5 10
+      margin: 0 8 4 8
 
     // Enable Equipment Panel
     Panel
       id: enableEquipmentPanel
-      height: 30
+      height: 20
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 10 5 10
+      margin: 0 8 4 8
 
       CheckBox
         id: enableEquipment

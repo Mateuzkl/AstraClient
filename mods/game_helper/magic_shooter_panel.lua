@@ -182,13 +182,13 @@ local function updateHarmonyVisibility(visible)
     if delayInput then
       delayInput:removeAnchor(AnchorLeft)
       delayInput:addAnchor(AnchorLeft, 'playerLabel', AnchorRight)
-      delayInput:setMarginLeft(7)
+      delayInput:setMarginLeft(4)
     end
   else
     if delayInput then
       delayInput:removeAnchor(AnchorLeft)
       delayInput:addAnchor(AnchorLeft, 'healthPercentInput', AnchorRight)
-      delayInput:setMarginLeft(20)
+      delayInput:setMarginLeft(10)
     end
   end
 end

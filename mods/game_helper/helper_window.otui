@@ -1,232 +1,251 @@
 NewHeadlessWindow
   id: helperWindow
   anchors.horizontalCenter: parent.horizontalCenter
-  size: 960 580
+  size: 760 480
   @onEscape: hide()
   UIWidget
     size: 145 56
     anchors.top: parent.top
     anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: -33
+    margin-top: -40
     image-source: /images/game/tutorial/backdrop_crest
     phantom: true
 
   Panel
     id: contentPanel
     anchors.fill: parent
-    margin: 15 13 17 13
+    margin: 10 10 10 10
     Panel
       id: optionsTabBar
-      height: 40
+      height: 34
       image-source: /images/game/destiny_wheel/menuBg
       image-border: 1
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 12
+      margin-top: 8
       UIButton
         id: healingMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: parent.left
         margin-left: 1
         margin-top: 1
         image-source: /images/ui/helper
         image-clip: 0 204 34 34
-        image-size: 34 34
-        image-offset: 3 2
+        image-size: 28 28
+        image-offset: 2 2
         !tooltip: tr('Healing')
         @onClick: loadMenu('healingMenu')
         $checked:
           image-clip: 0 238 34 34
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Healing')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: toolsMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
         margin-top: 1
         image-source: /images/ui/helper
         image-clip: 34 204 34 34
-        image-size: 34 34
-        image-offset: 3 2
+        image-size: 28 28
+        image-offset: 2 2
         !tooltip: tr('Tools')
         @onClick: loadMenu('toolsMenu')
         $checked:
           image-clip: 34 238 34 34
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Tools')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: shooterMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
         margin-top: 1
         image-source: /images/ui/helper
         image-clip: 68 204 34 34
-        image-size: 34 34
-        image-offset: 3 2
+        image-size: 28 28
+        image-offset: 2 2
         !tooltip: tr('Shooter')
         @onClick: loadMenu('shooterMenu')
         $checked:
           image-clip: 68 238 34 34
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Shooter')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: equipMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
         margin-top: 1
         image-source: /images/ui/helper
         image-clip: 102 204 34 34
-        image-size: 34 34
-        image-offset: 3 2
+        image-size: 28 28
+        image-offset: 2 2
         !tooltip: tr('Equipment')
         @onClick: loadMenu('equipMenu')
         $checked:
           image-clip: 102 238 34 34
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
-          !text: tr('Equipment')
+          margin-left: 33
+          margin-right: 1
+          !text: tr('Equip')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: cavebotMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
         margin-top: 1
         image-source: /images/ui/helper
         image-clip: 0 272 34 34
-        image-size: 34 34
-        image-offset: 3 2
+        image-size: 28 28
+        image-offset: 2 2
         !tooltip: tr('Cavebot')
         @onClick: loadMenu('cavebotMenu')
         $checked:
           image-clip: 0 306 34 34
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Cavebot')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: timerMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
         margin-top: 1
         image-source: /images/ui/helper
         image-clip: 34 272 34 34
-        image-size: 34 34
-        image-offset: 3 2
+        image-size: 28 28
+        image-offset: 2 2
         !tooltip: tr('Timers')
         @onClick: loadMenu('timerMenu')
         $checked:
           image-clip: 34 306 34 34
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Timers')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: scriptingMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
         margin-top: 1
-        font: $var-main-font
+        image-source: /images/topbuttons/terminal
+        image-clip: 0 0 20 20
+        image-size: 20 20
+        image-offset: 6 6
         !tooltip: tr('Scripts')
         @onClick: loadMenu('scriptingMenu')
         $checked:
+          image-clip: 0 20 20 20
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Scripts')
           font: $var-main-font
           color: $var-text-color
           phantom: true
       UIButton
         id: settingsFolderMenu
-        size: 114 38
+        size: 91 32
         border-width: 0
+        background-color: alpha
         anchors.top: parent.top
         anchors.left: prev.right
         margin-left: 1
@@ -234,20 +253,21 @@ NewHeadlessWindow
         image-source: /images/topbuttons/options
         image-clip: 0 0 20 20
         image-size: 20 20
-        image-offset: 10 9
+        image-offset: 6 6
         !tooltip: tr('Settings')
         @onClick: loadMenu('settingsFolderMenu')
         $checked:
           image-clip: 0 20 20 20
           border-width: 1
           border-color: #d7b46a
+          background-color: #d7b46a22
 
         Label
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 38
-          margin-right: 3
+          margin-left: 33
+          margin-right: 1
           !text: tr('Settings')
           font: $var-main-font
           color: $var-text-color
@@ -255,18 +275,18 @@ NewHeadlessWindow
 
     Panel
       id: helperSidebar
-      width: 220
+      width: 184
       anchors.top: optionsTabBar.bottom
       anchors.bottom: separator.top
       anchors.left: parent.left
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       image-source: /images/ui/t2pixel-up-frame-borderimage
       image-border: 18
 
       Panel
         id: helperProfile
-        height: 175
+        height: 76
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -275,26 +295,26 @@ NewHeadlessWindow
         Label
           id: profileName
           anchors.top: parent.top
-          anchors.left: parent.left
+          anchors.left: profilePortrait.right
           anchors.right: parent.right
+          margin-left: 6
           height: 28
-          text-align: center
+          text-align: left
           text-wrap: true
           font: $var-main-font
-          color: $var-text-cip-color-highlight
+          color: #d7b46a
           !text: tr('Not connected')
 
         FlatPanel
           id: profilePortrait
-          size: 86 86
-          anchors.top: profileName.bottom
-          anchors.horizontalCenter: parent.horizontalCenter
-          margin-top: 4
+          size: 54 54
+          anchors.top: parent.top
+          anchors.left: parent.left
 
           UICreature
             id: profileCreature
             anchors.fill: parent
-            margin: 5
+            margin: 3
             outfit-center: true
             fixed-creature-size: true
             virtual: true
@@ -304,28 +324,26 @@ NewHeadlessWindow
 
         Label
           id: profileVocation
-          anchors.top: profilePortrait.bottom
-          anchors.left: parent.left
+          anchors.top: profileName.bottom
+          anchors.left: profileName.left
           anchors.right: parent.right
-          margin-top: 7
-          text-align: center
+          text-align: left
           font: $var-main-font
 
         Label
           id: profileLevel
           anchors.top: profileVocation.bottom
-          anchors.left: parent.left
+          anchors.left: profileName.left
           anchors.right: parent.right
-          margin-top: 4
-          text-align: center
+          text-align: left
           font: $var-main-font
 
         Label
           id: profileStatus
-          anchors.top: profileLevel.bottom
+          anchors.top: profilePortrait.bottom
           anchors.left: parent.left
           anchors.right: parent.right
-          margin-top: 8
+          margin-top: 6
           text-align: center
           font: $var-main-font
           !text: tr('Helper Status')
@@ -346,7 +364,7 @@ NewHeadlessWindow
         anchors.bottom: parent.bottom
         Panel
           id: firstPanel
-          height: 78
+          height: 70
           anchors.top: parent.top
           anchors.left: parent.left
           anchors.right: parent.right
@@ -424,8 +442,8 @@ NewHeadlessWindow
           anchors.top: firstPanel.bottom
           anchors.left: parent.left
           anchors.right: parent.right
-          height: 180
-          margin: 5 8 5 8
+          height: 170
+          margin: 4 8 4 8
 
           Label
             id: toolsLabel2
@@ -573,77 +591,77 @@ NewHeadlessWindow
       id: healingPanel
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-bottom: 8
-      margin-top: 8
+      margin-bottom: 6
+      margin-top: 6
       visible: false
 
     ToolsPanel
       id: toolsPanelContainer
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-bottom: 8
-      margin-top: 8
+      margin-bottom: 6
+      margin-top: 6
       visible: false
 
     CavebotPanel
       id: cavebotPanel
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       visible: false
 
     ShooterPanel
       id: shooterPanel
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       visible: false
 
     EquipPanel
       id: equipPanelContainer
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       visible: false
 
     TimerPanel
       id: timerPanelContainer
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       visible: false
 
     FlatPanel
       id: scriptingPanel
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       visible: false
 
       Label
@@ -679,10 +697,10 @@ NewHeadlessWindow
         margin-top: 10
         margin-left: 10
         margin-right: 10
-        height: 264
+        height: 236
         layout:
           type: verticalBox
-          spacing: 6
+          spacing: 4
 
         ScriptingSlotRow
           id: scriptSlot1
@@ -704,7 +722,7 @@ NewHeadlessWindow
         anchors.top: scriptingSlots.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 12
+        margin-top: 8
         margin-left: 10
         margin-right: 10
         !text: tr('No scripts enabled.')
@@ -739,11 +757,11 @@ NewHeadlessWindow
       id: settingsPanel
       anchors.top: optionsTabBar.bottom
       anchors.left: helperSidebar.right
-      margin-left: 8
+      margin-left: 6
       anchors.right: parent.right
       anchors.bottom: separator.top
-      margin-top: 8
-      margin-bottom: 8
+      margin-top: 6
+      margin-bottom: 6
       visible: false
 
       Label
@@ -789,7 +807,7 @@ NewHeadlessWindow
         anchors.left: parent.left
         anchors.right: parent.right
         margin: 8 10 0 10
-        height: 192
+        height: 152
         vertical-scrollbar: settingsLocationsScrollBar
         padding-right: 14
         focusable: false
@@ -807,7 +825,7 @@ NewHeadlessWindow
         anchors.top: settingsLocationsList.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 12
+        margin-top: 8
         margin-left: 10
         margin-right: 10
         !text: tr('Saved characters: 0')
@@ -875,10 +893,9 @@ NewHeadlessWindow
 
     Label
       id: shortcutsLabel
-      anchors.bottom: parent.bottom
+      anchors.verticalCenter: close.verticalCenter
       anchors.right: prev.left
       margin-right: 5
-      margin-bottom: 3
       !text: tr('Shortcuts')
       font: $var-main-font
       color: $var-text-color
@@ -896,9 +913,9 @@ NewHeadlessWindow
       @onCheckChange: modules.game_helper.toggleShortcuts(self:isChecked())
 
     Label
-      anchors.bottom: parent.bottom
+      id: helperStatusTitle
+      anchors.verticalCenter: close.verticalCenter
       anchors.left: parent.left
-      margin-bottom: 8
       !text: tr('Helper Status:')
       font: $var-main-font
       color: $var-text-color
@@ -906,8 +923,9 @@ NewHeadlessWindow
 
     Label
       id: helperStatusLabel
-      anchors.top: prev.bottom
-      anchors.left: parent.left
+      anchors.verticalCenter: close.verticalCenter
+      anchors.left: helperStatusTitle.right
+      margin-left: 5
       !text: tr('Status')
       font: $var-main-font
       color: $var-text-color
@@ -916,21 +934,19 @@ NewHeadlessWindow
     UIButton
       id: helperStatus
       size: 12 9
-      anchors.bottom: prev.bottom
+      anchors.verticalCenter: close.verticalCenter
       anchors.left: prev.right
       margin-left: 5
-      margin-bottom: 2
       image-source: /images/ui/icon-yes
       @onClick: toggleHelperStatusButton()
       !tooltip: tr(' - Helper Status: [ENABLED]')
 
     Button
       id: setKeyHelperButton
-      size: 41 15
-      anchors.bottom: prev.bottom
+      size: 44 17
+      anchors.verticalCenter: close.verticalCenter
       anchors.left: prev.right
-      margin-left: 5
-      margin-bottom: -3
+      margin-left: 8
       !text: tr('Set Key')
       @onClick: toggleHelperStatusButton()
 
@@ -946,11 +962,10 @@ NewHeadlessWindow
 
     Button
       id: cavebotToggleButton
-      size: 30 15
-      anchors.bottom: parent.bottom
+      size: 34 17
+      anchors.verticalCenter: close.verticalCenter
       anchors.right: shortcuts.left
       margin-right: 10
-      margin-bottom: 4
       !text: tr('Off')
       color: #e40b0bff
       font: $var-main-font

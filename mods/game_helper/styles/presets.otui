@@ -1,5 +1,5 @@
 PresetsSection < Panel
-  height: 52
+  height: 48
   image-source: /images/ui/2pixel-up-frame-borderimage
   image-border: 10
   padding: 3
@@ -21,7 +21,7 @@ PresetsSection < Panel
     anchors.top: presetsLabel.bottom
     anchors.left: presetsLabel.left
     anchors.right: rmvPresetButton.left
-    margin-top: 7
+    margin-top: 4
     margin-right: 5
     color: $var-text-color
     text-offset: 5 0
@@ -32,7 +32,7 @@ PresetsSection < Panel
     size: 25 20
     anchors.top: presetsLabel.bottom
     anchors.right: newPresetButton.left
-    margin-top: 7
+    margin-top: 4
     margin-right: 8
     image-source: /images/ui/rmv-button
     image-clip: 0 0 25 20
@@ -70,7 +70,7 @@ PresetsSection < Panel
     id: renameButton
     anchors.top: parent.top
     anchors.right: duplicateButton.left
-    width: 64
+    width: 60
     height: 20
     !text: tr('Rename')
     font: $var-main-font
@@ -83,7 +83,7 @@ PresetsSection < Panel
     id: duplicateButton
     anchors.top: parent.top
     anchors.right: newPresetButton.right
-    width: 64
+    width: 68
     height: 20
     !text: tr('Duplicate')
     font: $var-main-font
@@ -93,10 +93,10 @@ PresetsSection < Panel
 
   Button
     id: newPresetButton
-    size: 120 20
+    size: 132 20
     anchors.top: presetsLabel.bottom
     anchors.right: parent.right
-    margin-top: 7
+    margin-top: 4
     !text: tr('New Preset')
     font: $var-main-font
     color: $var-text-color

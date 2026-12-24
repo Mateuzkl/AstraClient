@@ -172,7 +172,7 @@ MagicShooterPanel < Panel
       margin-top: 1
       !text: tr('TARGETING & SPELL RULES')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
 
     // Presets Section (shared style, callbacks wired in Lua)
@@ -181,7 +181,7 @@ MagicShooterPanel < Panel
       anchors.top: magicShooterTitle.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 8 10 0 10
+      margin: 4 8 0 8
 
     // Config Form Panel
     Panel
@@ -193,7 +193,7 @@ MagicShooterPanel < Panel
       &baseHeight: 155
       &expandedHeight: 181
 
-      margin: 5 10 0 10
+      margin: 5 8 0 8
 
       // Row 1: Spell/Rune Selection
       Label
@@ -246,9 +246,10 @@ MagicShooterPanel < Panel
       Label
         id: itemNameLabel
         anchors.left: runeButton.right
-        anchors.verticalCenter: spellButton.verticalCenter
+        anchors.top: spellButton.top
         margin-left: 10
-        text: (select spell or rune)
+        margin-top: 2
+        text: (choose a spell or rune)
         font: $var-main-font
         color: #888888
         text-auto-resize: true
@@ -256,9 +257,9 @@ MagicShooterPanel < Panel
       Button
         id: clearButton
         size: 45 17
-        anchors.left: itemNameLabel.right
-        anchors.verticalCenter: spellButton.verticalCenter
-        margin-left: 8
+        anchors.left: itemNameLabel.left
+        anchors.top: itemNameLabel.bottom
+        margin-top: 3
         text: Clear
         visible: false
 
@@ -297,7 +298,7 @@ MagicShooterPanel < Panel
           margin-top: 15
           margin-left: 7
           !text: tr('MONSTERS')
-          width: 82
+          width: 70
           font: $var-main-font
           color: #d0d0d0
           !tooltip: tr('Conditions checked against monsters around your character.')
@@ -314,10 +315,10 @@ MagicShooterPanel < Panel
 
         ComboBox
           id: creaturesCombo
-          size: 60 20
+          size: 58 20
           anchors.left: creaturesLabel.right
           anchors.verticalCenter: creaturesLabel.verticalCenter
-          margin-left: 7
+          margin-left: 4
           color: $var-text-color
           !tooltip: tr('Choose N+ to cast with at least N monsters, or N- to cast with at most N (for example, 5- means no more than 5).')
           @onSetup: |
@@ -346,10 +347,10 @@ MagicShooterPanel < Panel
         // HP% Min input
         TextEdit
           id: hpMinInput
-          size: 70 20
+          size: 66 20
           anchors.left: creaturesCombo.right
           anchors.verticalCenter: creaturesCombo.verticalCenter
-          margin-left: 20
+          margin-left: 10
           text: 0
           text-align: center
           font: $var-main-font
@@ -369,10 +370,10 @@ MagicShooterPanel < Panel
         // HP% Max input
         TextEdit
           id: hpMaxInput
-          size: 70 20
+          size: 66 20
           anchors.left: hpMinInput.right
           anchors.verticalCenter: creaturesCombo.verticalCenter
-          margin-left: 20
+          margin-left: 10
           text: 0
           text-align: center
           font: $var-main-font
@@ -397,17 +398,17 @@ MagicShooterPanel < Panel
           margin-left: 7
           margin-bottom: 15
           !text: tr('PLAYER')
-          width: 82
+          width: 70
           font: $var-main-font
           color: #d0d0d0
           !tooltip: tr('Minimum character resources required before this rule can cast.')
 
         TextEdit
           id: manaPercentInput
-          size: 60 20
+          size: 66 20
           anchors.left: playerLabel.right
           anchors.bottom: parent.bottom
-          margin-left: 7
+          margin-left: 4
           margin-bottom: 4
           text: 0
           text-align: center
@@ -426,10 +427,10 @@ MagicShooterPanel < Panel
 
         TextEdit
           id: healthPercentInput
-          size: 60 20
+          size: 66 20
           anchors.left: manaPercentInput.right
           anchors.bottom: parent.bottom
-          margin-left: 20
+          margin-left: 10
           margin-bottom: 4
           text: 0
           text-align: center
@@ -448,10 +449,10 @@ MagicShooterPanel < Panel
 
         TextEdit
           id: harmonyInput
-          size: 60 20
+          size: 66 20
           anchors.left: healthPercentInput.right
           anchors.bottom: parent.bottom
-          margin-left: 20
+          margin-left: 10
           margin-bottom: 4
           text: 0
           text-align: center
@@ -471,10 +472,10 @@ MagicShooterPanel < Panel
 
         TextEdit
           id: delayInput
-          size: 60 20
+          size: 66 20
           anchors.left: healthPercentInput.right
           anchors.bottom: parent.bottom
-          margin-left: 20
+          margin-left: 10
           margin-bottom: 4
           text: 0
           text-align: center
@@ -528,12 +529,12 @@ MagicShooterPanel < Panel
       anchors.left: parent.left
       anchors.right: enableButtonsPanel.left
       anchors.bottom: parent.bottom
-      margin: 5 10 5 10
+      margin: 4 8 5 8
 
     // Enable Buttons Panel (at bottom)
     Panel
       id: enableButtonsPanel
-      width: 310
+      width: 220
       // Collapsed content measures ~204px (label+input+advanced button, three
       // checkboxes, the Follow Friend row, the Set Key bar and the protect-zone
       // box, plus 7px padding top and bottom). 165 clipped the last rows off the
@@ -541,7 +542,7 @@ MagicShooterPanel < Panel
       height: 204
       anchors.top: presetsSection.bottom
       anchors.right: parent.right
-      margin: 0 10 5 10
+      margin: 4 8 5 0
       image-source: /images/ui/2pixel-up-frame-borderimage
       image-border: 10
       padding: 7
@@ -629,7 +630,7 @@ MagicShooterPanel < Panel
         anchors.top: ignoreMonsterInput.bottom
         anchors.left: parent.left
         margin-top: 5
-        text: My Priority List In Order (Only in Mode "J")
+        text: Priority List (Mode J)
         font: $var-main-font
         color: #aaaaaa
         visible: false
@@ -660,7 +661,7 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: enableAutoTarget
-        width: 250
+        width: 97
         // Anchored for the COLLAPSED state, to match `height: 182` above and
         // the advanced widgets shipping `visible: false`. The style used to
         // anchor this to ignoreMonsterInput -- the advanced position -- so the
@@ -682,10 +683,10 @@ MagicShooterPanel < Panel
       ComboBox
         id: autoTargetMode
         visible: false
-        size: 50 17
+        size: 40 17
         anchors.top: enableAutoTarget.top
         anchors.left: enableAutoTarget.right
-        margin-left: 5
+        margin-left: 2
         margin-top: -2
         color: $var-text-color
         text-offset: -20 0
@@ -708,13 +709,13 @@ MagicShooterPanel < Panel
         visible: false
         anchors.top: autoTargetMode.top
         anchors.left: autoTargetMode.right
-        margin-left: 8
+        margin-left: 3
         margin-top: 2
         !tooltip: tr('Mode A = Prioritizes the closest target\nMode B = Prioritizes the farthest target\nMode C = Prioritizes target with the lowest health\nMode D = Prioritizes target with the highest health\nMode E = Prioritizes the best target to throw runes or diamond arrow for paladins\nMode F = Attacks the closest target, prioritizing lowest health\nMode G = Prioritizes the closest target with highest health\nMode H = Prioritizes the farthest target with lowest health\nMode I = Prioritizes the farthest target with highest health\nMode J = Prioritizes targets from your priority list in order')
 
       Button
         id: setKeyAutoTargetButton
-        size: 50 17
+        size: 46 17
         anchors.verticalCenter: enableAutoTarget.verticalCenter
         anchors.right: parent.right
         !text: tr('Set Key')
@@ -722,7 +723,7 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: alwaysChaseOpponent
-        width: 250
+        width: 190
         anchors.top: enableAutoTarget.bottom
         anchors.left: parent.left
         !text: tr('Always Chase Opponent')
@@ -767,7 +768,7 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: enableMagicShooter
-        width: 250
+        width: 150
         anchors.top: enableFollowFriend.bottom
         anchors.left: parent.left
         !text: tr('Enable Shooter')
@@ -782,7 +783,7 @@ MagicShooterPanel < Panel
 
       Button
         id: setKeyMSButton
-        size: 50 17
+        size: 46 17
         anchors.verticalCenter: enableMagicShooter.verticalCenter
         anchors.right: parent.right
         !text: tr('Set Key')
