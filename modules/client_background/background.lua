@@ -3,6 +3,7 @@ local background
 
 local hintsUpdateEvent
 local hintsImgUpdateEvent
+local countdownEvent
 local enableCountdown = false
 local countdownEndTime = os.time({year = 2025, month = 9, day = 04, hour = 19, min = 0, sec = 0})
 local boostedCreatureInfo = nil
@@ -142,6 +143,11 @@ function showPanel()
   applyBoostedInfo()
 end
 
+local function stopCountdown()
+  removeEvent(countdownEvent)
+  countdownEvent = nil
+end
+
 function terminate()
   disconnect(g_game, { onGameStart = onGameStart })
   disconnect(g_game, { onGameEnd = onGameEnd })
@@ -151,10 +157,10 @@ function terminate()
   removeEvent(hintsUpdateEvent)
   removeEvent(hintsImgUpdateEvent)
   removeEvent(scheduleUpdateEvent)
+  stopCountdown()
   if Cast then Cast.terminate() end
   background:destroy()
-
-  Background = nil
+  background = nil
 end
 
 function onGameStart()
@@ -170,13 +176,18 @@ function onGameEnd()
 end
 
 function hide()
+  stopCountdown()
+  if not background then return end
   background:hide()
 end
 
 function show()
-  if background:isVisible() then return end
+  if not background or background:isVisible() then return end
   background:show()
   applyBoostedInfo()
+  if enableCountdown then
+    updateCountdown()
+  end
   if Cast then Cast.updateStatus() end
 end
 
@@ -194,6 +205,7 @@ end
 
 function updateStatus(serverInfo)
   removeEvent(statusUpdateEvent)
+  if not background then return end
 
   if not serverInfo then
     local serverName = g_settings.get('server')
@@ -219,9 +231,10 @@ function updateStatus(serverInfo)
     updateStatus(serverInfo)
   end, 60000)
   HTTP.postJSON(url, {type="boostedcreature"}, function(data, err)
+    -- The next try is already scheduled above. Scheduling another one here lost
+    -- the reference to the first, which then could not be cancelled.
     if err then
       g_logger.warning("HTTP error for " .. url .. ": " .. err)
-      statusUpdateEvent = scheduleEvent(updateStatus, 60000, serverInfo)
       return
     end
 
@@ -236,7 +249,9 @@ end
 function updateBoostedInfo(creatureInfo, bossInfo)
   boostedCreatureInfo = creatureInfo
   boostedBossInfo = bossInfo
-  applyBoostedInfo()
+  if background then
+    applyBoostedInfo()
+  end
 end
 
 function toggleLogo(visible)
@@ -316,6 +331,7 @@ function requestScheduleJson(serverInfo)
 
   if g_game.isOnline() then return end
   HTTP.postJSON(url, {type = "eventschedule"}, function(data, err)
+    if not background then return end
     if err then
       g_logger.warning("HTTP error for " .. url .. ": " .. err)
       scheduleUpdateEvent = scheduleEvent(requestScheduleJson, 60000)
@@ -329,6 +345,7 @@ end
 
 
 function updateCountdown()
+  stopCountdown()
   local countdownWindow = background.loadAfter.openingScroll
   if not enableCountdown then
     countdownWindow:setVisible(false)
@@ -394,5 +411,5 @@ function updateCountdown()
     end
   end
 
-  scheduleEvent(updateCountdown, 1000)
+  countdownEvent = scheduleEvent(updateCountdown, 1000)
 end

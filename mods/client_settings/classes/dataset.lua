@@ -731,8 +731,8 @@ return {
 		value = true,
         apply = function(value)
             modules.client_topmenu.setPingVisible(value)
-            if modules.game_stats and modules.game_stats.ui.ping then
-              modules.game_stats.ui.ping:setVisible(value)
+            if modules.game_stats and modules.game_stats.setPingVisible then
+              modules.game_stats.setPingVisible(value)
             end
             return true
         end,
@@ -793,8 +793,8 @@ return {
 		value = true,
         apply = function(value)
             modules.client_topmenu.setFpsVisible(value)
-            if modules.game_stats and modules.game_stats.ui.fps then
-              modules.game_stats.ui.fps:setVisible(value)
+            if modules.game_stats and modules.game_stats.setFpsVisible then
+              modules.game_stats.setFpsVisible(value)
             end
             return true
         end,

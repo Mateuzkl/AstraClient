@@ -324,14 +324,13 @@ local function isSummon(creature)
   return creatureType == CreatureTypeSummonOwn or creatureType == CreatureTypeSummonOther
 end
 
-local function doCreatureFitFilters(battle, creature, player)
+local function doCreatureFitFilters(battle, creature, playerPos)
   if not creature or creature:isLocalPlayer() or creature:getHealthPercent() <= 0 then
     return false
   end
 
   local pos = creature:getPosition()
-  local playerPos = player:getPosition()
-  if not pos or not playerPos or pos.z ~= playerPos.z or not creature:canBeSeen() then
+  if not pos or pos.z ~= playerPos.z or not creature:canBeSeen() then
     return false
   end
 
@@ -378,28 +377,33 @@ local function doCreatureFitFilters(battle, creature, player)
   return true
 end
 
-local function sortCreaturesForBattle(battle, creatures, player)
+local function sortCreaturesForBattle(battle, creatures, playerPos)
   local sortType = (battle.sortType and battle.sortType[1]) or (battle.panel and battle.panel.sortType) or 'byAgeAscending'
   local descending = sortType:find('Descending') ~= nil
 
-  local function compareValue(a, b)
-    if sortType:find('Distance') then
-      local playerPos = player:getPosition()
-      return getDistanceBetween(playerPos, a:getPosition()), getDistanceBetween(playerPos, b:getPosition())
-    elseif sortType:find('Hitpoints') then
-      return a:getHealthPercent(), b:getHealthPercent()
-    elseif sortType:find('Name') then
-      return a:getName():lower(), b:getName():lower()
-    end
+  local byDistance, byHitpoints, byName = sortType:find('Distance'), sortType:find('Hitpoints'), sortType:find('Name')
 
-    return battleAges[a:getId()] or 0, battleAges[b:getId()] or 0
+  -- Read each key once per creature. The comparator runs many times per row and
+  -- every getter crosses into the engine.
+  local values, ages = {}, {}
+  for _, creature in ipairs(creatures) do
+    local age = battleAges[creature:getId()] or 0
+    ages[creature] = age
+    if byDistance then
+      values[creature] = getDistanceBetween(playerPos, creature:getPosition())
+    elseif byHitpoints then
+      values[creature] = creature:getHealthPercent()
+    elseif byName then
+      values[creature] = creature:getName():lower()
+    else
+      values[creature] = age
+    end
   end
 
   table.sort(creatures, function(a, b)
-    local valueA, valueB = compareValue(a, b)
+    local valueA, valueB = values[a], values[b]
     if valueA == valueB then
-      valueA = battleAges[a:getId()] or 0
-      valueB = battleAges[b:getId()] or 0
+      valueA, valueB = ages[a], ages[b]
     end
 
     if descending then
@@ -409,7 +413,7 @@ local function sortCreaturesForBattle(battle, creatures, player)
   end)
 end
 
-local function updateBattleCreatures(battle, spectators, player)
+local function updateBattleCreatures(battle, spectators, playerPos)
   if not battle or not battle.panel then
     return
   end
@@ -428,7 +432,7 @@ local function updateBattleCreatures(battle, spectators, player)
   local now = g_clock.millis()
   local resetAgePoint = now - 250
   for _, creature in ipairs(spectators) do
-    if doCreatureFitFilters(battle, creature, player) and #creatures < maxCreatures then
+    if #creatures < maxCreatures and doCreatureFitFilters(battle, creature, playerPos) then
       if not creature.lastSeen or creature.lastSeen < resetAgePoint then
         creature.screenAge = now
       end
@@ -447,7 +451,7 @@ local function updateBattleCreatures(battle, spectators, player)
     end
   end
 
-  sortCreaturesForBattle(battle, creatures, player)
+  sortCreaturesForBattle(battle, creatures, playerPos)
 
   local layout = battle.panel:getLayout()
   if layout and layout.disableUpdates then
@@ -498,7 +502,7 @@ function checkCreatures()
 
   for _, battle in pairs(battleClasses) do
     if battle.window and (not battle.secondary or battle.window:isVisible()) then
-      updateBattleCreatures(battle, spectators, player)
+      updateBattleCreatures(battle, spectators, playerPos)
     end
   end
 

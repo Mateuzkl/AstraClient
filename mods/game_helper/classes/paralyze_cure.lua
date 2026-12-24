@@ -64,6 +64,12 @@ function api.resetButton()
   loadingUI = false
 end
 
+-- loadToUI() starts the check again on the next login
+function api.stop()
+  removeEvent(checkEvent)
+  checkEvent = nil
+end
+
 function api.terminate()
-  if checkEvent then removeEvent(checkEvent); checkEvent = nil end
+  api.stop()
 end

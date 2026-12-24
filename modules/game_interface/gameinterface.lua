@@ -537,7 +537,23 @@ function bindKeys()
   g_keyboard.bindKeyDown('Ctrl+W', function() g_map.cleanTexts() modules.game_textmessage.clearMessages() end, gameRootPanel)
 end
 
+local actionBarRefreshEvent = nil
+
+-- Side panels ask for this several times while they are rearranged: only the
+-- last request runs. game_actionbar may load after this module.
+function requestActionBarRefresh()
+  removeEvent(actionBarRefreshEvent)
+  actionBarRefreshEvent = scheduleEvent(function()
+    actionBarRefreshEvent = nil
+    if modules.game_actionbar then
+      modules.game_actionbar.updateVisibleWidgets()
+    end
+  end, 10)
+end
+
 function terminate()
+  removeEvent(actionBarRefreshEvent)
+  actionBarRefreshEvent = nil
   hookedMenuOptions = {}
   markThing = nil
   cancelMouseTargetSelection(false)
@@ -1506,7 +1522,7 @@ function removePanel(side)
     g_settings.set("rightPanels", getPersistentSidePanelCount(gameRightPanels))
   end
   
-  scheduleEvent(function() modules.game_actionbar.updateVisibleWidgets() end, 10)
+  requestActionBarRefresh()
 end
 
 function onMouseGrabberRelease(self, mousePosition, mouseButton)
@@ -2679,7 +2695,7 @@ function addRightPanel()
 
   setRightHorizontalWidth()
   g_settings.set("rightPanels", getPersistentSidePanelCount(gameRightPanels))
-  scheduleEvent(function() modules.game_actionbar.updateVisibleWidgets() end, 10)
+  requestActionBarRefresh()
   return panel
 end
 
@@ -2698,7 +2714,7 @@ function addLeftPanel()
   setLeftHorizontalWidth()
   updateBottomSplitterLeftMargin()
   g_settings.set("leftPanels", getPersistentSidePanelCount(gameLeftPanels))
-  scheduleEvent(function() modules.game_actionbar.updateVisibleWidgets() end, 10)
+  requestActionBarRefresh()
   return panel
 end
 
@@ -3190,7 +3206,7 @@ function updateSize()
       maxWidth = tileSize * (awareRange.width - 1)
     end
     gameMapPanel:setMarginTop(-tileSize)
-    if modules.game_stats then
+    if modules.game_stats and modules.game_stats.ui then
       modules.game_stats.ui:setMarginTop(tileSize)
     end
     if g_settings.getBoolean("cacheMap") then
@@ -3202,7 +3218,7 @@ function updateSize()
       gameMapPanel:setMarginRight(margin)
     end
   else
-    if modules.game_stats then
+    if modules.game_stats and modules.game_stats.ui then
       modules.game_stats.ui:setMarginTop(0)
     end
   end

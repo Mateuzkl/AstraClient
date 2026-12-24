@@ -1,7 +1,20 @@
 local bossUIHealth = nil
-local bossHealthEvent = nil
-local bossHealthTimerEvent = nil
+local countdownEvent = nil
+local hideEvent = nil
 local g_timer = 0
+
+-- The countdown and the delayed hide are independent: each owns its event, so
+-- ending one never leaves the other running.
+local function stopCountdown()
+  removeEvent(countdownEvent)
+  countdownEvent = nil
+  g_timer = 0
+end
+
+local function cancelHide()
+  removeEvent(hideEvent)
+  hideEvent = nil
+end
 
 function init()
   bossUIHealth = g_ui.displayUI('boss_health')
@@ -16,19 +29,12 @@ function init()
 end
 
 function terminate()
-  if bossHealthEvent then
-    removeEvent(bossHealthEvent)
-    bossHealthEvent = nil
-  end
+  stopCountdown()
+  cancelHide()
 
   if bossUIHealth then
       bossUIHealth:destroy()
       bossUIHealth = nil
-  end
-
-  if bossHealthTimerEvent then
-    bossHealthTimerEvent:cancel()
-    bossHealthTimerEvent = nil
   end
 
   disconnect(g_game, {
@@ -53,38 +59,28 @@ end
 
 function hide()
   bossUIHealth:hide()
+  stopCountdown()
+  cancelHide()
+end
 
-  if bossHealthEvent then
-    removeEvent(bossHealthEvent)
-    bossHealthEvent = nil
-  end
-
-  if bossHealthTimerEvent then
-    removeEvent(bossHealthTimerEvent)
-    bossHealthTimerEvent = nil
-  end
-  g_timer = 0
+local function updateTimeLabel()
+  local text = g_timer > 0 and os.date("%M:%S", g_timer) or ""
+  bossUIHealth:recursiveGetChildById('timeLabel'):setText(text)
 end
 
 function decrementBossHealth()
-  if g_timer > 0 then
-    g_timer = g_timer - 1
-    local restingTime = g_timer
-    if restingTime > 0 then
-      bossUIHealth:recursiveGetChildById('timeLabel'):setText(os.date("%M:%S", restingTime))
-    else
-      bossUIHealth:recursiveGetChildById('timeLabel'):setText("")
-    end
+  g_timer = math.max(0, g_timer - 1)
+  updateTimeLabel()
+  -- The bar stays until the server hides it; only the clock ends here.
+  if g_timer <= 0 then
+    stopCountdown()
   end
 end
 
 function onMonsterHealth(monsterId, health, maxhealth, timer)
   local monster = g_things.getMonsterList()[monsterId]
-  if bossHealthEvent then
-    removeEvent(bossHealthEvent)
-    bossHealthEvent = nil
-    g_timer = 0
-  end
+  stopCountdown()
+  cancelHide()
 
   if not monster then return end
   show()
@@ -96,22 +92,15 @@ function onMonsterHealth(monsterId, health, maxhealth, timer)
   bossUIHealth:recursiveGetChildById('monsterLife'):setPercent(percent)
   bossUIHealth:recursiveGetChildById('healthLabel'):setText(string.format("%.2f%%", percent))
 
-  g_timer = timer
-  bossHealthEvent = cycleEvent(decrementBossHealth, 1000)
-
-  local restingTime = g_timer
-  if restingTime > 0 then
-    bossUIHealth:recursiveGetChildById('timeLabel'):setText(os.date("%M:%S", restingTime))
-  else
-    bossUIHealth:recursiveGetChildById('timeLabel'):setText("")
+  g_timer = math.max(0, tonumber(timer) or 0)
+  updateTimeLabel()
+  if g_timer > 0 then
+    countdownEvent = cycleEvent(decrementBossHealth, 1000)
   end
 end
 
 function onMonsterHealthHide()
-  if bossHealthEvent then
-    removeEvent(bossHealthEvent)
-    bossHealthEvent = nil
-    g_timer = 0
-  end
-  bossHealthEvent = scheduleEvent(hide, 5000)
+  stopCountdown()
+  cancelHide()
+  hideEvent = scheduleEvent(hide, 5000)
 end

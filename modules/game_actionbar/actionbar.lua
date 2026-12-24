@@ -24,6 +24,54 @@ local MULTI_ACTION_DELAY_MS = 500
 local CLASSIC_HOTKEY_WARNING_COLOR = "#ff9854"
 
 local cachedItemWidget = {}
+local visibleWidgetsEvent = nil
+local statusUpdateEvent = nil
+
+-- One entry per button in the item index. The id is kept on the button because
+-- smart mode swaps cache.itemId, and looking the button up by that id left its
+-- old entry behind: every rebuild then refreshed the same button once more.
+local function unindexButtonItem(button)
+	local itemId = button.indexedItemId
+	button.indexedItemId = nil
+	local widgets = itemId and cachedItemWidget[itemId]
+	if not widgets then
+		return
+	end
+
+	for index = #widgets, 1, -1 do
+		if widgets[index] == button then
+			table.remove(widgets, index)
+		end
+	end
+	if #widgets == 0 then
+		cachedItemWidget[itemId] = nil
+	end
+end
+
+local function indexButtonItem(button, itemId)
+	unindexButtonItem(button)
+	cachedItemWidget[itemId] = cachedItemWidget[itemId] or {}
+	table.insert(cachedItemWidget[itemId], button)
+	button.indexedItemId = itemId
+end
+
+local function setActionBarActive(actionBar, active)
+	for index = #activeActionBars, 1, -1 do
+		if activeActionBars[index]:getId() == actionBar:getId() then
+			table.remove(activeActionBars, index)
+		end
+	end
+	if active then
+		table.insert(activeActionBars, actionBar)
+	end
+end
+
+local function cancelPendingUpdates()
+	removeEvent(visibleWidgetsEvent)
+	visibleWidgetsEvent = nil
+	removeEvent(statusUpdateEvent)
+	statusUpdateEvent = nil
+end
 local dragButton = nil
 local dragItem = nil
 local shouldPreferActionbarEquipAction = nil
@@ -364,8 +412,8 @@ local UseTypesTip = {
 function init()
 	g_ui.importStyle('multiaction.otui')
 	connect(LocalPlayer, {
-		onManaChange 		= onUpdateActionBarStatus,
-		onSoulChange 		= onUpdateActionBarStatus,
+		onManaChange 		= requestActionBarStatusUpdate,
+		onSoulChange 		= requestActionBarStatusUpdate,
 		onLevelChange 		= onUpdateLevel,
 		onSpellsChange 		= onSpellsChange,
 		onMonkPassiveChange = onUpdateActionBarStatus,
@@ -515,8 +563,8 @@ end
 
 function terminate()
 	disconnect(LocalPlayer, {
-		onManaChange 		= onUpdateActionBarStatus,
-		onSoulChange 		= onUpdateActionBarStatus,
+		onManaChange 		= requestActionBarStatusUpdate,
+		onSoulChange 		= requestActionBarStatusUpdate,
 		onLevelChange 		= onUpdateLevel,
 		onSpellsChange 		= onSpellsChange,
 		onMonkPassiveChange = onUpdateActionBarStatus,
@@ -538,6 +586,7 @@ function terminate()
 
 	removeEvent(loadActionBarEvent)
 	loadActionBarEvent = nil
+	cancelPendingUpdates()
 
 	if closeCurrentMultiActionPanel then
 		closeCurrentMultiActionPanel()
@@ -620,6 +669,7 @@ function offline()
 
 	removeEvent(loadActionBarEvent)
 	loadActionBarEvent = nil
+	cancelPendingUpdates()
 	clearMultiActionCooldownEvents()
 	if closeCurrentMultiActionPanel then
 		closeCurrentMultiActionPanel()
@@ -886,16 +936,7 @@ end
 function resetButtonCache(button)
 	unbindButtonHotkey(button)
 
-	if button.cache and button.cache.itemId > 0 then
-		local cachedItem = cachedItemWidget[button.cache.itemId]
-		if cachedItem then
-			for index, widget in pairs(cachedItem) do
-				if button == widget then
-					table.remove(cachedItem, index)
-				end
-			end
-		end
-	end
+	unindexButtonItem(button)
 
 	if button.item then
 		button.item:setItem(nil)
@@ -1278,6 +1319,7 @@ function updateButton(button)
 
 	if not button.item then
 		local actionId, buttonId = button:getId():match("([^.]+)%.([^.]+)")
+		unindexButtonItem(button)
 		button:destroy()
 		local actionbar = actionBars[tonumber(actionId)]
 		local layout = tonumber(actionId) < 4 and 'ActionButton' or 'SideActionButton'
@@ -1351,13 +1393,7 @@ function updateButton(button)
 		button.item:setItemId(useAction, true)
 		button.item:setOn(true)
 
-		local cached = cachedItemWidget[useAction]
-		if cached then
-			table.insert(cached, button)
-		else
-			cachedItemWidget[useAction] = {}
-			table.insert(cachedItemWidget[useAction], button)
-		end
+		indexButtonItem(button, useAction)
 
 		-- check runes
 		local spellData = Spells.getRuneSpellByItem(useAction)
@@ -1652,23 +1688,7 @@ function onDragItemLeave(self, mousePos, button)
   local destBarID, destButtonID = string.match(destButton:getId(), "(.*)%.(.*)")
   local draggedBarID, draggedButtonID = string.match(button:getId(), "(.*)%.(.*)")
 
-  local cachedItem = cachedItemWidget[itemId]
-  if cachedItem then
-    for index, widget in pairs(cachedItem) do
-      if button == widget then
-        table.remove(cachedItem, index)
-      end
-	end
-  end
-
-  local cachedItem = cachedItemWidget[destButtonCache.itemId ]
-  if cachedItem then
-    for index, widget in pairs(cachedItem) do
-      if button == widget then
-        table.remove(cachedItem, index)
-      end
-	end
-  end
+  unindexButtonItem(button)
 
   local isButtonEmpty = buttonIsEmpty(destButton)
 
@@ -1708,14 +1728,7 @@ end
 
 function resetDragWidget(self, button)
   button.cache = getButtonCache(button)
-  local cachedItem = cachedItemWidget[button.cache.itemId]
-  if cachedItem then
-    for index, widget in pairs(cachedItem) do
-      if button == widget then
-        table.remove(cachedItem, index)
-      end
-    end
-  end
+  unindexButtonItem(button)
 
   self:destroy()
   local barID, buttonID = string.match(button:getId(), "(.*)%.(.*)")
@@ -1814,9 +1827,21 @@ function onUpdateActionBarStatus()
 	for _, actionbar in pairs(activeActionBars) do
 		for _, button in pairs(actionbar.tabBar:getChildren()) do
             updateButtonState(button)
-			pcall(function() updateMultiButtonState(button) end)
+			pcall(updateMultiButtonState, button)
 		end
 	end
+end
+
+-- One cast usually changes mana and soul in the same packet. Repaint once, with
+-- the final values, as soon as the packet has been handled.
+function requestActionBarStatusUpdate()
+	if statusUpdateEvent then
+		return
+	end
+	statusUpdateEvent = scheduleEvent(function()
+		statusUpdateEvent = nil
+		onUpdateActionBarStatus()
+	end, 1)
 end
 
 function updateActionBar(multiUseCooldown)
@@ -2466,14 +2491,7 @@ function assignItem(button, itemId, itemTier, dragEvent, selectedItem)
 		local barID, buttonID = string.match(button:getId(), "(.*)%.(.*)")
 
 		local cache = getButtonCache(button)
-		local cachedItem = cachedItemWidget[cache.itemId]
-		if cachedItem then
-			for index, widget in pairs(cachedItem) do
-				if button == widget then
-					table.remove(cachedItem, index)
-				end
-			end
-		end
+		unindexButtonItem(button)
 
 		if item:getClassification() == 0 and (not itemTier or itemTier == 0) then
 			itemTier = nil
@@ -2956,6 +2974,15 @@ function switchChatMode(enabled)
 	end
 end
 
+-- Side panels and bars ask for this several times while they are rearranged.
+function requestVisibleWidgetsUpdate()
+	removeEvent(visibleWidgetsEvent)
+	visibleWidgetsEvent = scheduleEvent(function()
+		visibleWidgetsEvent = nil
+		updateVisibleWidgets()
+	end, 10)
+end
+
 function updateVisibleWidgets()
 	if isMobileWeb() then
 		refreshMobilePage()
@@ -3157,17 +3184,9 @@ function configureActionBar(barStr, visible)
 		setupActionBar(actionNumber)
 		isLoaded = true
 
-		if visible then
-			table.insert(activeActionBars, actionBar)
-		else
-			for index, action in pairs(actionBars) do
-				if action:getId() == actionBar:getId() then
-					table.remove(activeActionBars, index)
-				end
-			end
-		end
+		setActionBarActive(actionBar, visible)
 		updateGameMapPanelMargin()
-		scheduleEvent(function() modules.game_actionbar.updateVisibleWidgets() end, 10)
+		requestVisibleWidgetsUpdate()
 		return
 	end
 
@@ -3187,16 +3206,8 @@ function configureActionBar(barStr, visible)
 		setupActionBar(actionNumber + 3)
 		isLoaded = true
 
-		if visible then
-			table.insert(activeActionBars, actionBar)
-		else
-			for index, action in pairs(actionBars) do
-				if action:getId() == actionBar:getId() then
-					table.remove(activeActionBars, index)
-				end
-			end
-		end
-		scheduleEvent(function() modules.game_actionbar.updateVisibleWidgets() end, 10)
+		setActionBarActive(actionBar, visible)
+		requestVisibleWidgetsUpdate()
 		return
 	end
 
@@ -3216,16 +3227,8 @@ function configureActionBar(barStr, visible)
 		setupActionBar(actionNumber + 6)
 		isLoaded = true
 
-		if visible then
-			table.insert(activeActionBars, actionBar)
-		else
-			for index, action in pairs(actionBars) do
-				if action:getId() == actionBar:getId() then
-					table.remove(activeActionBars, index)
-				end
-			end
-		end
-		scheduleEvent(function() modules.game_actionbar.updateVisibleWidgets() end, 10)
+		setActionBarActive(actionBar, visible)
+		requestVisibleWidgetsUpdate()
 		return
 	end
 end
@@ -3668,20 +3671,7 @@ local function renderSlotOnWidget(widget, slotData, isMainButton)
 			widget.cache.spellData = runeSpellData
 		end
 	elseif slotData["chatText"] then
-		local previousItemId = widget.cache.itemId
-		if previousItemId and previousItemId > 0 then
-			local cachedItems = cachedItemWidget[previousItemId]
-			if cachedItems then
-				for index = #cachedItems, 1, -1 do
-					if cachedItems[index] == widget then
-						table.remove(cachedItems, index)
-					end
-				end
-				if #cachedItems == 0 then
-					cachedItemWidget[previousItemId] = nil
-				end
-			end
-		end
+		unindexButtonItem(widget)
 
 		widget.cache.itemId = 0
 		widget.cache.item = nil
