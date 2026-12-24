@@ -15,6 +15,7 @@ on:
       - modules/**
       - src/**
       - tools/check_browser_assets.py
+      - tools/check_public_package.py
       - tools/normalize_browser_text_assets.py
       - tools/browser_manifest.py
       - tools/browser_bundle.cjs
@@ -39,6 +40,7 @@ on:
       - modules/**
       - src/**
       - tools/check_browser_assets.py
+      - tools/check_public_package.py
       - tools/normalize_browser_text_assets.py
       - tools/browser_manifest.py
       - tools/browser_bundle.cjs
@@ -99,6 +101,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y 7zip-rar ccache
+          python3 tools/check_public_package.py data/things
           7z x data/things/860.rar -odata/things
 
       - name: Identify compiler cache namespace

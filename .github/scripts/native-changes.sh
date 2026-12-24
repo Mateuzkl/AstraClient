@@ -30,7 +30,7 @@ if [[ $event != workflow_dispatch ]]; then
             bundle=true
             break
             ;;
-          data/*|layouts/*|mods/*|modules/*|tools/check_browser_assets.py|tools/normalize_browser_text_assets.py|tools/browser_manifest.py|tools/browser_bundle.cjs)
+          data/*|layouts/*|mods/*|modules/*|tools/check_browser_assets.py|tools/check_public_package.py|tools/normalize_browser_text_assets.py|tools/browser_manifest.py|tools/browser_bundle.cjs)
             bundle=true
             ;;
         esac

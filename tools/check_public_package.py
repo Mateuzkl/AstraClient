@@ -37,6 +37,7 @@ PRIVATE_SUFFIXES = {
 PRIVATE_XML = re.compile(rb"<(?:houses|spawns)\b|<spawn\b[^>]*\bcenterx=|<house\b[^>]*\bentryx=", re.I)
 RECORDING = re.compile(rb"[<>] \d+ (?:[0-9a-f]{2})+\r?(?:\n|\Z)")
 ARCHIVE_SIGNATURES = (b"Rar!\x1a\x07", b"7z\xbc\xaf\x27\x1c")
+LFS_POINTER = re.compile(rb"version https://git-lfs\.github\.com/spec/v1\noid sha256:[0-9a-f]{64}\nsize \d+\n\Z")
 PROGRAM_SIGNATURES = (b"MZ", b"\x7fELF", b"\0asm")
 
 
@@ -102,6 +103,9 @@ def inspect(name: str, read, allow_hd: bool) -> list[str]:
     if re.fullmatch(r"satellite-\d+-\d+-\d+-\d+\.png", path.name.lower()) and not allow_hd:
         found.append("HD map image (use --allow-hd for a pack meant for players)")
     head = read(HEAD)
+    if LFS_POINTER.match(head):
+        print(f"NOTE: {name} is a Git LFS pointer: its content is not here and was not checked")
+        return found
     if is_otbm(head):
         found.append("server map (OTBM content)")
     if head[:4] == OTCM_SIGNATURE:

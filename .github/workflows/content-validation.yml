@@ -359,9 +359,8 @@ jobs:
 
       - name: Reject private maps in the files for players
         run: |
-          sudo apt-get update
-          sudo apt-get install -y 7zip-rar
           python3 .github/tests/public_package.py
+          # 860.rar is only a Git LFS pointer here. The browser build checks its content.
           python3 tools/check_public_package.py data layouts mods modules init.lua
 
       - name: Test Wheel lifecycle and preset vocation

@@ -27,6 +27,10 @@ with tempfile.TemporaryDirectory() as temporary:
     (package / "AstraClient.exe").write_bytes(b"MZ" + b"\0" * 64 + b"loadOtbm\0saveOtmm\0")
     assert run(package) == 0, "a clean package must pass"
 
+    (package / "860.rar").write_bytes(b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"0" * 64 + b"\nsize 79366040\n")
+    assert run(package) == 0, "a Git LFS pointer holds no content"
+    (package / "860.rar").unlink()
+
     private = {
         "world.otbm": OTBM,
         "renamed.png": OTBM,
