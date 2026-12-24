@@ -11,33 +11,64 @@ function init()
 
   keybindShowPing:active(gameRootPanel)
 
-  if not m_settings.getOption("showPing") then
-    ui.fps:hide()
-  end
-  if not m_settings.getOption("showFps") then
-    ui.ping:hide()
-  end
+  setPingVisible(m_settings.getOption("showPing"))
+  setFpsVisible(m_settings.getOption("showFps"))
 
-  updateEvent = scheduleEvent(update, 200)
+  -- Hidden panels do no work; showing one refreshes it at once. The signal also
+  -- fires when a parent hides, so it covers every way of showing the panel.
+  ui.onVisibilityChange = function(_, visible)
+    if visible then
+      update()
+    else
+      stopUpdates()
+    end
+  end
+  if not ui:isHidden() then
+    update()
+  end
 end
 
 function terminate()
   keybindShowPing:deactive()
+  stopUpdates()
+  if ui then
+    ui.onVisibilityChange = nil
+    if not ui:isDestroyed() then
+      ui:destroy()
+    end
+    ui = nil
+  end
+end
+
+function stopUpdates()
   removeEvent(updateEvent)
+  updateEvent = nil
+end
+
+function setPingVisible(visible)
+  if not ui then return end
+  ui.ping:setVisible(visible)
+  ui.imagePing:setVisible(visible)
+end
+
+function setFpsVisible(visible)
+  if not ui then return end
+  ui.fps:setVisible(visible)
 end
 
 function update()
+  stopUpdates()
+  if not ui or ui:isHidden() then return end
   updateEvent = scheduleEvent(update, 500)
-  if ui:isHidden() then return end
 
-  text = g_app.getFps() .. ' fps'
+  local text = g_app.getFps() .. ' fps'
   ui.fps:setText(text)
 
   local ping = g_game.getPing()
 
   ui.worldName:setText(g_game.getWorldName())
 
-  local text = 'Ping: '
+  text = 'Ping: '
   if ping < 0 then
     text = "??"
     ui.imagePing:setImageSource('/images/latency/latency-medium')
@@ -103,6 +134,7 @@ function show()
     if ui then ui:setVisible(false) end
     return
   end
+  if not ui then return end
   if ui:isHidden() then
     ui:setVisible(true)
   else
@@ -111,5 +143,5 @@ function show()
 end
 
 function hide()
-  ui:setVisible(false)
+  if ui then ui:setVisible(false) end
 end

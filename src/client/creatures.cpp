@@ -281,6 +281,7 @@ void CreatureManager::loadSpawns(const std::string& fileName)
     }
 }
 
+#ifdef ASTRA_MAP_TOOLS
 void CreatureManager::saveSpawns(const std::string& fileName)
 {
     try {
@@ -305,6 +306,7 @@ void CreatureManager::saveSpawns(const std::string& fileName)
         g_logger.error(stdext::format("Failed to save '%s': %s", fileName, e.what()));
     }
 }
+#endif
 
 void CreatureManager::loadCreatureBuffer(const std::string& buffer)
 {

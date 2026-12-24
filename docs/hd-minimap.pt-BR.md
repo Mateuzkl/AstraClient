@@ -43,7 +43,8 @@ inclusive com carregamento lento e zoom fracionário. Detalhes e evidências:
 
 Você precisa de:
 
-- AstraClient compilado a partir desta branch e os módulos Lua correspondentes.
+- AstraClient compilado com `-DASTRA_MAP_TOOLS=ON` e os módulos Lua correspondentes.
+  O cliente dos jogadores não exporta: veja [compilação de ferramentas](map-tools-build.md).
 - Mapa `.otbm` realmente usado pelo servidor. Confira `mapName` no `config.lua`.
 - `data/items/items.otb` correspondente a esse mapa.
 - DAT/SPR correspondente aos ClientIDs desse OTB, no cliente em

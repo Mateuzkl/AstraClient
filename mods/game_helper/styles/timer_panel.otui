@@ -62,7 +62,7 @@ TimerPanel < Panel
       margin-top: 1
       !text: tr('Timer Helper')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
 
     Panel
@@ -70,8 +70,8 @@ TimerPanel < Panel
       anchors.top: timerTitle.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 8 10 0 10
-      height: 205
+      margin: 5 8 0 8
+      height: 120
 
       // Words Row
       Panel
@@ -119,7 +119,7 @@ TimerPanel < Panel
         anchors.top: wordsRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 8
+        margin-top: 6
 
         CheckBoxCircle
           id: itemRadio
@@ -165,7 +165,7 @@ TimerPanel < Panel
         anchors.top: itemRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 8
+        margin-top: 6
 
         Label
           id: cooldownLabel
@@ -218,10 +218,10 @@ TimerPanel < Panel
       Panel
         id: forceItemRow
         height: 20
-        anchors.top: cooldownRow.bottom
+        anchors.top: cooldownRow.top
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 10
+        margin-left: 225
 
         CheckBox
           id: forceItemCheck
@@ -246,15 +246,15 @@ TimerPanel < Panel
       // Conditions Row
       Panel
         id: conditionsRow
-        height: 60
-        anchors.top: forceItemRow.bottom
+        height: 18
+        anchors.top: cooldownRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 10
 
         Label
           id: conditionsLabel
-          anchors.top: parent.top
+          anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
           !text: tr('Conditions:')
           font: $var-main-font
@@ -263,9 +263,9 @@ TimerPanel < Panel
         CheckBox
           id: pzCheck
           width: 50
-          anchors.top: conditionsLabel.bottom
-          anchors.left: parent.left
-          margin-top: 5
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.left: conditionsLabel.right
+          margin-left: 12
           !text: tr('PZ')
           font: $var-main-font
           color: $var-text-color
@@ -274,10 +274,9 @@ TimerPanel < Panel
         CheckBox
           id: nonPzCheck
           width: 80
-          anchors.top: conditionsLabel.bottom
+          anchors.verticalCenter: parent.verticalCenter
           anchors.left: pzCheck.right
-          margin-top: 5
-          margin-left: 20
+          margin-left: 12
           !text: tr('non-PZ')
           font: $var-main-font
           color: $var-text-color
@@ -286,9 +285,9 @@ TimerPanel < Panel
         CheckBox
           id: targetingMonsterCheck
           width: 200
-          anchors.top: pzCheck.bottom
-          anchors.left: parent.left
-          margin-top: 5
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.left: nonPzCheck.right
+          margin-left: 12
           !text: tr('Cast if targeting monster')
           font: $var-main-font
           color: $var-text-color
@@ -300,16 +299,16 @@ TimerPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: enableTimerPanel.top
-      margin: 5 10 5 10
+      margin: 5 8 4 8
 
     // Enable Timer Panel
     Panel
       id: enableTimerPanel
-      height: 30
+      height: 20
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 10 5 10
+      margin: 0 8 4 8
 
       CheckBox
         id: enableTimer

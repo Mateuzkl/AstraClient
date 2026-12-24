@@ -230,6 +230,7 @@ void Map::loadOtbm(const std::string& fileName)
     }
 }
 
+#ifdef ASTRA_MAP_TOOLS
 void Map::saveOtbm(const std::string& fileName)
 {
     try {
@@ -394,6 +395,7 @@ void Map::saveOtbm(const std::string& fileName)
         g_logger.error(stdext::format("Failed to save '%s': %s", fileName, e.what()));
     }
 }
+#endif
 
 bool Map::loadOtcm(const std::string& fileName)
 {
@@ -470,6 +472,7 @@ bool Map::loadOtcm(const std::string& fileName)
     }
 }
 
+#ifdef ASTRA_MAP_TOOLS
 void Map::saveOtcm(const std::string& fileName)
 {
     try {
@@ -537,7 +540,9 @@ void Map::saveOtcm(const std::string& fileName)
         g_logger.error(stdext::format("failed to save OTCM map: %s", e.what()));
     }
 }
+#endif
 
+#ifdef ASTRA_MAP_TOOLS
 void Map::saveImage(const std::string& fileName, int minX, int minY, int maxX, int maxY, short z, bool drawLowerFloors/* = false*/)
 {
     Position position;
@@ -606,5 +611,6 @@ void Map::saveImage(const std::string& fileName, int minX, int minY, int maxX, i
         image->savePNG(fileName);
     }
 }
+#endif
 
 /* vim: set ts=4 sw=4 et: */

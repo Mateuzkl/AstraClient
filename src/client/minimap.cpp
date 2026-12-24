@@ -630,6 +630,7 @@ int Minimap::auditMapFrame(const Size& viewSize, const Position& mapCenter, floa
     return m_satelliteRenderedLevel;
 }
 
+#ifdef ASTRA_MAP_TOOLS
 int Minimap::exportSatelliteBase(const std::string& directory)
 {
     if (g_game.isOnline() || !g_things.isDatLoaded() || !g_things.isOtbLoaded() || !g_sprites.isLoaded())
@@ -724,6 +725,7 @@ int Minimap::exportSatelliteBase(const std::string& directory)
         stdext::throw_exception("could not write satellite export index");
     return written;
 }
+#endif
 
 void Minimap::clearSpriteCacheLocked()
 {
@@ -1171,6 +1173,7 @@ bool Minimap::loadImage(const std::string& fileName, const Position& topLeft, fl
     }
 }
 
+#ifdef ASTRA_MAP_TOOLS
 void Minimap::saveImage(const std::string& fileName, int minX, int minY, int maxX, int maxY, short z)
 {
    ImagePtr image(new Image(Size(maxX - minX, maxY - minY)));
@@ -1190,6 +1193,7 @@ void Minimap::saveImage(const std::string& fileName, int minX, int minY, int max
 
    image->savePNG(fileName);
 }
+#endif
 
 bool Minimap::loadOtmm(const std::string& fileName)
 {

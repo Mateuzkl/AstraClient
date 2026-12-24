@@ -261,16 +261,35 @@ function init()
   skillsWindow:setup()
 end
 
-function terminate()
-  if healthUpdateEvent then
-    removeEvent(healthUpdateEvent)
-    healthUpdateEvent = nil
+-- Dropping the reference does not stop a cyclic event: the dispatcher keeps it
+-- until it is cancelled. The color returns to normal because a highlight that is
+-- cut short never reaches its last step.
+local function stopRateHighlight()
+  if not rateHighlightEvent then return end
+  removeEvent(rateHighlightEvent)
+  rateHighlightEvent = nil
+  local label = skillsWindow and skillsWindow:recursiveGetChildById('gainLabel')
+  if label then
+    label:setColor('#c0c0c0')
   end
+end
 
-  if manaUpdateEvent then
-    removeEvent(manaUpdateEvent)
-    manaUpdateEvent = nil
-  end
+-- Everything that belongs to one session. Several of these callbacks keep the
+-- player alive.
+local function cancelSessionEvents()
+  removeEvent(healthUpdateEvent)
+  healthUpdateEvent = nil
+  removeEvent(manaUpdateEvent)
+  manaUpdateEvent = nil
+  removeEvent(expSpeedEvent)
+  expSpeedEvent = nil
+  removeEvent(storeBoostTimerEvent)
+  storeBoostTimerEvent = nil
+  stopRateHighlight()
+end
+
+function terminate()
+  cancelSessionEvents()
 
   disconnect(LocalPlayer, {
     onExperienceChange = onExperienceChange,
@@ -761,19 +780,7 @@ function refresh()
 end
 
 function offline()
-  if healthUpdateEvent then
-    removeEvent(healthUpdateEvent)
-    healthUpdateEvent = nil
-  end
-
-  if manaUpdateEvent then
-    removeEvent(manaUpdateEvent)
-    manaUpdateEvent = nil
-  end
-
-  if expSpeedEvent then expSpeedEvent:cancel() expSpeedEvent = nil end
-
-  rateHighlightEvent = nil
+  cancelSessionEvents()
   resetPercentVisibility()
   skillsWindow:close()
   skillsWindow:setParent(nil)
@@ -1026,6 +1033,7 @@ function onExpBoostChange(localPlayer, time, canBuy)
   end
   if time > 0 then
     storeBoostTimerEvent = scheduleEvent(function()
+      storeBoostTimerEvent = nil
       storeBoostTime = storeBoostTime - 1
       onUpdateGainRate(localPlayer, localPlayer:getBaseExpRate(), localPlayer:getLowLevelRate(), localPlayer:getExpBoostRate(), localPlayer:getStaminaRate())
     end, 1000)
@@ -1132,10 +1140,6 @@ function onUpdateGainRate(localPlayer, baseRate, lowLevelBonus, expBoost, stamin
   if not rateHighlightEvent then
     local endTime = g_clock.millis() + 6000
 	  rateHighlightEvent = cycleEvent(function()
-      if not g_game.isOnline() or not doHighlight then
-        rateHighlightEvent = nil
-        return
-      end
       doHighlight(endTime)
     end, 200)
   end
@@ -1176,15 +1180,13 @@ end
 
 function doHighlight(endTime)
   if not g_game.isOnline() or not skillsWindow then
-    removeEvent(rateHighlightEvent)
-    rateHighlightEvent = nil
+    stopRateHighlight()
     return
   end
 
   local widget = skillsWindow:recursiveGetChildById('gainLabel')
   if not widget then
-    removeEvent(rateHighlightEvent)
-    rateHighlightEvent = nil
+    stopRateHighlight()
     return
   end
 
@@ -1206,9 +1208,7 @@ function doHighlight(endTime)
   end
 
   if g_clock.millis() >= endTime then
-    removeEvent(rateHighlightEvent)
-    rateHighlightEvent = nil
-    widget:setColor('#c0c0c0')
+    stopRateHighlight()
   end
 end
 

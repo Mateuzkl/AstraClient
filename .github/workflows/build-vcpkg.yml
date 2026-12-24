@@ -275,6 +275,12 @@ jobs:
           '@
           & ./cmake/ci/InvokeBuildStage.ps1 -Name 'Validate-runtime-package' -CmdScript $commands
 
+      - name: Check that the player clients cannot export the map
+        shell: pwsh
+        run: |
+          python tools/check_public_package.py build/AstraClient.exe build/AstraClient-DirectX.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Record compiler cache statistics
         shell: pwsh
         run: |

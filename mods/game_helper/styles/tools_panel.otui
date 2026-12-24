@@ -2,7 +2,7 @@ ToolsPanel < Panel
   anchors.fill: parent
   Panel
     id: staminaToolsPanel
-    height: 140
+    height: 102
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
@@ -14,7 +14,7 @@ ToolsPanel < Panel
       margin-top: 1
       !text: tr('Stamina & Conditions')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
     Label
       id: autoStaminaTitle
@@ -106,7 +106,7 @@ ToolsPanel < Panel
 
   Panel
     id: automationPanel
-    height: 165
+    height: 158
     anchors.top: staminaToolsPanel.bottom
     anchors.left: parent.left
     anchors.right: parent.horizontalCenter
@@ -121,7 +121,7 @@ ToolsPanel < Panel
       margin-top: 1
       !text: tr('Automation')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
     Panel
       id: automationContent
@@ -142,7 +142,7 @@ ToolsPanel < Panel
         @onCheckChange: modules.game_helper.tools.toggleAutoPartyInvite(self:isChecked())
       CheckBox
         id: autoPartyAccept
-        width: 145
+        width: 125
         anchors.top: parent.top
         anchors.left: parent.horizontalCenter
         !text: tr('Party Accept')
@@ -194,7 +194,7 @@ ToolsPanel < Panel
         @onTextChange: modules.game_helper.tools.updateAutoPartySettings()
       CheckBox
         id: antiIdle
-        width: 145
+        width: 125
         anchors.verticalCenter: autoPartyPlayer2.verticalCenter
         anchors.left: parent.horizontalCenter
         !text: tr('Anti Idle')
@@ -223,7 +223,7 @@ ToolsPanel < Panel
         @onTextChange: modules.game_helper.tools.updateAutoPartySettings()
       CheckBox
         id: showLookItemId
-        width: 145
+        width: 125
         anchors.verticalCenter: autoPartyPlayer4.verticalCenter
         anchors.left: parent.horizontalCenter
         !text: tr('Look Item ID')
@@ -235,7 +235,7 @@ ToolsPanel < Panel
 
   Panel
     id: botHudPanel
-    height: 165
+    height: 158
     anchors.top: staminaToolsPanel.bottom
     anchors.left: automationPanel.right
     anchors.right: parent.right
@@ -250,7 +250,7 @@ ToolsPanel < Panel
       margin-top: 1
       !text: tr('Bot HUD Dashboard')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
     CheckBox
       id: enableBotHud
       anchors.top: botHudTitle.bottom
@@ -265,6 +265,7 @@ ToolsPanel < Panel
       id: botHudSizeLabel
       anchors.verticalCenter: enableBotHud.verticalCenter
       anchors.left: parent.horizontalCenter
+      margin-left: -10
       !text: tr('HUD:')
       color: $var-text-color
     ComboBox
@@ -293,6 +294,7 @@ ToolsPanel < Panel
       id: hudShowTargeting
       anchors.top: enableBotHud.bottom
       anchors.left: parent.horizontalCenter
+      margin-left: -10
       margin-top: 8
       width: 120
       !text: tr('Targeting')
@@ -312,6 +314,7 @@ ToolsPanel < Panel
       id: hudShowTimers
       anchors.top: hudShowTargeting.bottom
       anchors.left: parent.horizontalCenter
+      margin-left: -10
       margin-top: 6
       width: 120
       !text: tr('Timers')
@@ -331,6 +334,7 @@ ToolsPanel < Panel
       id: hudShowPlayer
       anchors.top: hudShowTimers.bottom
       anchors.left: parent.horizontalCenter
+      margin-left: -10
       margin-top: 6
       width: 120
       !text: tr('Player Stats')
@@ -350,8 +354,9 @@ ToolsPanel < Panel
       id: hudShowWaypoints
       anchors.top: hudShowPlayer.bottom
       anchors.left: parent.horizontalCenter
+      margin-left: -10
       margin-top: 6
-      width: 130
+      width: 145
       !text: tr('Waypoint Markers')
       text-offset: 13 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
@@ -359,12 +364,11 @@ ToolsPanel < Panel
   // Third Panel - Paladin Only (Quiver Refill)
   Panel
     id: paladinPanel
-    height: 95
+    height: 86
     anchors.top: automationPanel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 5
-    margin-left: 5
     image-source: /images/ui/t2pixel-up-frame-borderimage
     image-border: 18
     visible: false
@@ -375,7 +379,7 @@ ToolsPanel < Panel
       margin-top: 1
       !text: tr('Quiver Refill')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
     UITooltipGrey
       id: quiverHelpIcon
@@ -390,7 +394,7 @@ ToolsPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin: 8 8 8 8
+      margin: 5 8 5 8
       UIButton
         id: quiverAmmoItem
         size: 34 34
@@ -456,12 +460,11 @@ ToolsPanel < Panel
   // Fourth Panel - Sorcerer/Druid Only (Magic Shield)
   Panel
     id: magePanel
-    height: 95
+    height: 86
     anchors.top: automationPanel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 5
-    margin-left: 5
     image-source: /images/ui/t2pixel-up-frame-borderimage
     image-border: 18
     visible: false
@@ -472,7 +475,7 @@ ToolsPanel < Panel
       margin-top: 1
       !text: tr('Magic Shield')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
     UITooltipGrey
       id: mageHelpIcon
@@ -487,7 +490,7 @@ ToolsPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin: 8 8 8 8
+      margin: 5 8 5 8
 
       // Utamo Vita Row
       CheckBox

@@ -105,6 +105,20 @@ local function migrateSmoothWalkDefaults()
   g_settings.set("astraSmoothWalkDefaultsV3", true)
 end
 
+local previousFocusHandler = nil
+
+-- A step or a held key of one session must not move the next character.
+function resetWalkState()
+  removeEvent(autoWalkEvent)
+  autoWalkEvent = nil
+  removeEvent(walkEvent)
+  walkEvent = nil
+  walkLock = 0
+  firstStep = true
+  lastWalkDir = nil
+  stopSmartWalk()
+end
+
 local function applyDirectWalkRuntimeOptions()
   local gameRootPanel = rootWidget and rootWidget:getChildById("gameRootPanel")
   if gameRootPanel then
@@ -140,6 +154,7 @@ function init()
 
   connect(g_game, {
     onGameStart = rebindTurnKeys,
+    onGameEnd = resetWalkState,
     onTeleport = onTeleport
   })
   connect(LocalPlayer, {
@@ -149,7 +164,9 @@ function init()
     onCancelWalk = onCancelWalk
   })
 
-  m_interface.getRootPanel().onFocusChange = stopSmartWalk
+  local rootPanel = m_interface.getRootPanel()
+  previousFocusHandler = rootPanel.onFocusChange
+  rootPanel.onFocusChange = stopSmartWalk
   bindKeys()
   rebindTurnKeys()
 end
@@ -157,6 +174,7 @@ end
 function terminate()
   disconnect(g_game, {
     onGameStart = rebindTurnKeys,
+    onGameEnd = resetWalkState,
     onTeleport = onTeleport
   })
 
@@ -166,9 +184,12 @@ function terminate()
     onWalkFinish = onWalkFinish,
     onCancelWalk = onCancelWalk
   })
-  removeEvent(autoWalkEvent)
-  removeEvent(walkEvent)
-  stopSmartWalk()
+  resetWalkState()
+  local rootPanel = m_interface.getRootPanel()
+  if rootPanel and rootPanel.onFocusChange == stopSmartWalk then
+    rootPanel.onFocusChange = previousFocusHandler
+  end
+  previousFocusHandler = nil
   unbindKeys()
   unbindBoundTurnKeys()
   disableWSAD()

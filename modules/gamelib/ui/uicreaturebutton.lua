@@ -59,7 +59,7 @@ function UICreatureButton:setup(id)
   self.monster3Widget = self:getChildById('monster3')
   self.monster4Widget = self:getChildById('monster4')
   self.monster5Widget = self:getChildById('monster5')
-  self.creatureIcons = {}
+  self.creatureIcons = nil
 end
 
 function UICreatureButton:update()
@@ -165,7 +165,10 @@ function UICreatureButton:updateLifeBarPercent()
     return
   end
   local percent = self.creature:getHealthPercent()
-  self.percent = percent
+  if self.healthPercent == percent then
+    return
+  end
+  self.healthPercent = percent
   self.lifeBarWidget:setPercent(percent)
 
   local color
@@ -196,11 +199,11 @@ function UICreatureButton:updateManaBarPercent()
   end
 
   self.manaBarWidget:setVisible(true)
-  if self.percent == percent then
+  if self.manaPercent == percent then
     return
   end
 
-  self.percent = percent
+  self.manaPercent = percent
   self.manaBarWidget:setPercent(percent)
 end
 
@@ -208,6 +211,14 @@ function UICreatureButton:updateIcons()
   if not self.creature then
     return
   end
+
+  -- The engine returns new tables on every call, so compare their contents.
+  -- Comparing references cleared and loaded the same icons on every refresh.
+  local icons = self.creature:isMonster() and self.creature.getIcons and self.creature:getIcons() or {}
+  if table.equal(icons, self.creatureIcons) then
+    return
+  end
+  self.creatureIcons = icons
 
   if self.monster1Widget:getWidth() ~= 0 then
     self.monster1Widget:setWidth(0)
@@ -229,22 +240,7 @@ function UICreatureButton:updateIcons()
     self.monster4Widget:setMarginLeft(0)
   end
 
-  if not self.creature.getIcons then
-    self.creatureIcons = {}
-    return
-  end
-
-  local icons = self.creature:getIcons() or {}
-  if table.compare(icons, self.creatureIcons) then
-    return
-  end
-
-  self.creatureIcons = icons
   if #icons == 0 then
-    return
-  end
-
-  if not self.creature:isMonster() then
     return
   end
 

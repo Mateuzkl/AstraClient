@@ -263,11 +263,11 @@ HealingPanel < Panel
   anchors.fill: parent
   Panel
     id: healingPanel
-    height: 180
+    height: 150
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: manaTrainingPanel.left
-    margin-right: 8
+    margin-right: 6
     image-source: /images/ui/t2pixel-up-frame-borderimage
     image-border: 18
 
@@ -278,7 +278,7 @@ HealingPanel < Panel
       margin-top: 2
       !text: tr('Auto Healing Helper')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
 
     Panel
@@ -287,7 +287,7 @@ HealingPanel < Panel
       anchors.left: parent.left
       anchors.right: separator.left
       anchors.bottom: parent.bottom
-      margin: 5 5 5 5
+      margin: 4 5 3 5
 
       Label
         id: healingLabel
@@ -303,7 +303,7 @@ HealingPanel < Panel
         size: 34 34
         anchors.top: prev.bottom
         anchors.left: parent.left
-        margin-top: 7
+        margin-top: 3
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
         !tooltip: tr('Click to select a Spell')
@@ -372,7 +372,7 @@ HealingPanel < Panel
         size: 34 34
         anchors.top: spellButton0.bottom
         anchors.left: parent.left
-        margin-top: 5
+        margin-top: 3
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
         !tooltip: tr('Click to select a Spell')
@@ -441,7 +441,7 @@ HealingPanel < Panel
         size: 34 34
         anchors.top: spellButton1.bottom
         anchors.left: parent.left
-        margin-top: 5
+        margin-top: 3
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
         !tooltip: tr('Click to select a Spell')
@@ -526,7 +526,7 @@ HealingPanel < Panel
       anchors.left: prev.right
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin: 5 5 5 5
+      margin: 4 5 3 5
 
       Label
         id: healingLabel
@@ -542,7 +542,7 @@ HealingPanel < Panel
         size: 34 34
         anchors.top: prev.bottom
         anchors.left: parent.left
-        margin-top: 7
+        margin-top: 3
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
         @onClick: updateButton(self)
@@ -615,7 +615,7 @@ HealingPanel < Panel
         size: 34 34
         anchors.top: potionButton0.bottom
         anchors.left: parent.left
-        margin-top: 5
+        margin-top: 3
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
         @onClick: updateButton(self)
@@ -688,7 +688,7 @@ HealingPanel < Panel
         size: 34 34
         anchors.top: potionButton1.bottom
         anchors.left: parent.left
-        margin-top: 5
+        margin-top: 3
         margin-left: 2
         image-source: /images/game/actionbar/actionbarslot
         @onClick: updateButton(self)
@@ -759,8 +759,8 @@ HealingPanel < Panel
 
   Panel
     id: manaTrainingPanel
-    width: 200
-    height: 180
+    width: 150
+    height: 150
     anchors.top: parent.top
     anchors.right: parent.right
     image-source: /images/ui/t2pixel-up-frame-borderimage
@@ -825,7 +825,7 @@ HealingPanel < Panel
     anchors.top: healingPanel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
+    margin-top: 6
     !text: tr('Special Foods')
     font: $var-main-font
     @onClick: modules.game_helper.specialFoodsOpen()
@@ -836,7 +836,7 @@ HealingPanel < Panel
     anchors.top: specialFoodsButton.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 7
+    margin-top: 6
     image-source: /images/ui/button-grey-up
     image-border: 5
     enabled: true
@@ -957,7 +957,7 @@ HealingPanel < Panel
       margin-top: 1
       !text: tr('Heal Friend Helper')
       font: $var-main-font
-      color: #AAAAAA
+      color: #d7b46a
       text-auto-resize: true
     Panel
       id: vocFriendPanel

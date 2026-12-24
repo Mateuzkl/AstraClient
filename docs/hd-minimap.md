@@ -82,6 +82,9 @@ The pack belongs to the selected world, not every server the client can connect 
 1. Build the native client from this branch using `vc23/otclient.vcxproj` or the
    normal CMake instructions. Use the resulting executable with this checkout's
    Lua modules. An older executable cannot export or display the satellite pack.
+   Exporting needs a tools build (`-DASTRA_MAP_TOOLS=ON`, or `/p:AstraMapTools=true`
+   in Visual Studio); player builds leave it out, see
+   [map tools build](map-tools-build.md).
 2. Place the server's matching DAT/SPR assets in `data/things/860/`. The offline
    script explicitly selects protocol/client version 860 and loads assets through
    `game_things`. The normal default is `Tibia.dat` / `Tibia.spr`; custom OTFI,

@@ -1,5 +1,6 @@
 scheduleEvent(function()
   assert(not g_game.isOnline(), 'Offline export must never run while logged in')
+  assert(g_minimap.exportSatelliteBase, 'This is a player client: build one with ASTRA_MAP_TOOLS, see docs/map-tools-build.md')
   g_game.setProtocolVersion(860)
   g_game.setClientVersion(860)
   g_modules.ensureModuleLoaded('game_things')

@@ -158,12 +158,36 @@ local helperProfile = nil
 local helperVocationEvent = nil
 local helperInitRetryEvent = nil
 local helperGameStateMonitorEvent = nil
+local helperLogoutGcEvent = nil
+local helperSessionEvents = {}
+local helperSessionGeneration = 0
+local helperTerminating = false
 local activeOnlinePlayerName = nil
+local lastPlayerName = nil
 local hotkeyHelperStatus = false
 local afkTime = 180
 local helperAutomaticFunctionsEnabled = true
 local lastActiveMenu = 'healingMenu'
 local isTransitioningPlayer = false
+
+local function cancelHelperSessionEvents()
+  helperSessionGeneration = helperSessionGeneration + 1
+  for event in pairs(helperSessionEvents) do removeEvent(event) end
+  helperSessionEvents = {}
+end
+
+local function scheduleHelperSession(callback, delay)
+  local generation = helperSessionGeneration
+  local owner = g_game.getLocalPlayer()
+  local event
+  event = scheduleEvent(function()
+    helperSessionEvents[event] = nil
+    if helperTerminating or generation ~= helperSessionGeneration or not g_game.isOnline() or g_game.getLocalPlayer() ~= owner then return end
+    callback()
+  end, delay)
+  helperSessionEvents[event] = true
+  return event
+end
 
 -- fallback for LoadedPlayer when not provided by server-side module
 if not LoadedPlayer then
@@ -582,6 +606,7 @@ local function isWithinReach(playerPos, targetPos)
 end
 
 local lastEngineSpectators = {}
+local engineSpectatorsStale = true
 
 -- Flag to prevent saving config during login/initialization
 local skipSaveUntilLoaded = true
@@ -925,15 +950,18 @@ local function applyMobileHelperCleanLayout()
   end
 end
 
+-- Same size as in helper_window.otui
+local HELPER_WIDTH, HELPER_HEIGHT = 760, 480
+
 local function fitHelperWindow()
   if not helper then return end
   local root = helper:getParent()
   if root:getWidth() <= 0 or root:getHeight() <= 0 then return end
   if isMobileWebHelper() then
     applyMobileHelperCleanLayout()
-    -- Keep full native 960x580 desktop layout so ALL 8 tabs (including Shooter & Scripts) have ZERO overlap!
+    -- Keep the full native desktop layout so ALL 8 tabs (including Shooter & Scripts) have ZERO overlap!
     -- The proportional WebGL modal viewport scales it cleanly to fit any phone screen 100% centered.
-    local targetW, targetH = 960, 580
+    local targetW, targetH = HELPER_WIDTH, HELPER_HEIGHT
     helper:setSize({ width = targetW, height = targetH })
     local bar = helper:recursiveGetChildById('optionsTabBar')
     if bar and #bar:getChildren() > 0 then
@@ -953,7 +981,7 @@ local function fitHelperWindow()
     helper:setPosition({ x = x, y = y })
     return
   end
-  helper:setSize({ width = math.min(960, root:getWidth() - 16), height = math.min(580, root:getHeight() - 48) })
+  helper:setSize({ width = math.min(HELPER_WIDTH, root:getWidth() - 16), height = math.min(HELPER_HEIGHT, root:getHeight() - 48) })
   helper:setPosition({ x = math.floor((root:getWidth() - helper:getWidth()) / 2),
     y = math.max(34, math.floor((root:getHeight() - helper:getHeight()) / 2)) })
   local bar = helper:recursiveGetChildById('optionsTabBar')
@@ -978,6 +1006,7 @@ function onHelperVocationChange(changedPlayer)
 end
 
 function init()
+  helperTerminating = false
   -- Carregar dados de spells do JSON (uma única vez)
   if not HelperSpellData.load() then
     g_logger.warning("[game_helper] Failed to load spell data from JSON, using fallback")
@@ -1170,6 +1199,7 @@ function init()
     local maxAttempts = 10
 
     local function tryInitialize()
+      if helperTerminating then return false end
       attempts = attempts + 1
       -- Verificar diretamente se o player existe (mais confiável que isOnline())
       if g_game and g_game.getLocalPlayer then
@@ -1195,6 +1225,7 @@ function init()
       if _G.scheduleEvent then
         safeLog("debug", "Helper: init() - Scheduling initialization retry attempts")
         local function retryAttempt()
+          if helperTerminating then return end
           if helperEvents and helperEvents.helperCycleEvent then
             safeLog("info", "Helper: init() - CycleEvent already registered, stopping retries")
             return
@@ -1219,6 +1250,7 @@ function init()
 
     -- Monitor contínuo para detectar login de novo player quando o ciclo não está rodando
     local function monitorGameState()
+      if helperTerminating then return end
       if g_game and g_game.isOnline and g_game.isOnline() then
         if not helperEvents or not helperEvents.helperCycleEvent then
           local currentPlayer = g_game.getLocalPlayer()
@@ -1244,6 +1276,13 @@ function init()
 end
 
 function terminate()
+  helperTerminating = true
+  cancelHelperSessionEvents()
+  if helperLogoutGcEvent then removeEvent(helperLogoutGcEvent); helperLogoutGcEvent = nil end
+  if helperEvents.helperCycleEvent then
+    removeEvent(helperEvents.helperCycleEvent)
+    helperEvents.helperCycleEvent = nil
+  end
   if helperInitRetryEvent then
     removeEvent(helperInitRetryEvent)
     helperInitRetryEvent = nil
@@ -1258,6 +1297,17 @@ function terminate()
   end
   -- Persist while the cached character path and UI-backed configs still exist.
   saveSettings()
+  skipSaveUntilLoaded = true
+  isTransitioningPlayer = true
+  unregisterAllHelperHotkeys()
+  for _, name in ipairs({'AutoHaste', 'ExerciseTraining', 'Timer'}) do
+    local component = _Helper[name]
+    if component and component.onLogout then component.onLogout() end
+  end
+  lastEngineSpectators = {}
+  player = nil
+  lastPlayerName = nil
+  activeOnlinePlayerName = nil
 
   if modules.game_helper and modules.game_helper.scripting then
     modules.game_helper.scripting.terminate()
@@ -1803,8 +1853,6 @@ function onEloriaBotClick()
   toggle()
 end
 
-local lastPlayerName = nil
-
 -- Detector de "freeze" do servidor (ex.: server save).
 -- Usa g_game.getElapsedTicksSinceLastRead() como heartbeat (ms desde o último
 -- byte recebido do server). Se passar do threshold, pausamos o helper para
@@ -1838,6 +1886,7 @@ local function isServerFrozen()
 end
 
 function helperCycleEvent()
+  if helperTerminating or not g_game.isOnline() then return end
   -- Pausa o helper enquanto o servidor não responder (ex.: server save).
   -- Sem isso, comandos enfileirados derrubam o player por excesso de pacotes ao retomar.
   if isServerFrozen() then
@@ -1881,13 +1930,14 @@ function helperCycleEvent()
       lastPlayerName = currentName
       player = currentPlayer
       -- Recarregar configurações do novo player
-      scheduleEvent(function()
+      cancelHelperSessionEvents()
+      scheduleHelperSession(function()
         if g_game.isOnline() then
           loadSettings()
           -- Registrar hotkeys salvas APÓS loadSettings() carregar os dados
           unregisterAllHelperHotkeys()
           registerSavedHotkeys()
-          scheduleEvent(function()
+          scheduleHelperSession(function()
             if healingPanel and toolsPanel and shooterPanel then
               _Helper._suppressMessages = true
               onLoadHelperData()
@@ -1902,16 +1952,9 @@ function helperCycleEvent()
     end
   end
 
-  -- Centralizar captura de espectadores para otimização
-  -- Limite de visão do player: 7 tiles horizontal (cada lado), 5 tiles vertical (cada lado)
-  local spectatorsSnapshot = nil
-  if currentPlayer then
-    local pos = currentPlayer:getPosition()
-    if pos then
-      spectatorsSnapshot = g_map.getSpectatorsInRange(pos, false, 7, 5)
-    end
-  end
-  lastEngineSpectators = spectatorsSnapshot or {}
+  -- Espectadores: uma captura por ciclo, feita só quando alguma função pedir
+  -- (_Helper.getSpectators). Com o helper parado, nenhuma consulta é feita.
+  engineSpectatorsStale = true
 
   for eventName, eventData in pairs(eventTable) do
     -- `timers` is a parallel table to `eventTable`; a key added to one but not
@@ -1922,12 +1965,7 @@ function helperCycleEvent()
       timers[eventName] = 0
       local func = eventData.action
       if func and type(func) == "function" then
-        -- Passar spectators para funções que podem se beneficiar
-        if eventName == "updatePartyHealth" or eventName == "checkFriendHealing" then
-          func(lastEngineSpectators)
-        else
-          func()
-        end
+        func()
       end
     end
   end
@@ -1938,6 +1976,7 @@ function isValidAutoTargetCreature(creature)
 end
 
 function online()
+  if helperTerminating then return end
   local benchmark = g_clock.millis()
   player = g_game.getLocalPlayer()
   if not player then return end
@@ -1946,6 +1985,8 @@ function online()
     refreshHelperProfile(player)
     return
   end
+  cancelHelperSessionEvents()
+  if helperLogoutGcEvent then removeEvent(helperLogoutGcEvent); helperLogoutGcEvent = nil end
   activeOnlinePlayerName = onlinePlayerName
   refreshHelperProfile()
 
@@ -1961,7 +2002,7 @@ function online()
   -- Carrega UI e configurações
 
   -- Carregar settings se houver arquivo salvo
-  scheduleEvent(function()
+  scheduleHelperSession(function()
     if g_game.isOnline() then
       loadSettings()
 
@@ -1970,7 +2011,7 @@ function online()
       registerSavedHotkeys()
 
       -- Aplica dados salvos na UI (depois que painéis existem)
-      scheduleEvent(function()
+      scheduleHelperSession(function()
         if healingPanel and toolsPanel and shooterPanel then
           _Helper._suppressMessages = true
           onLoadHelperData()
@@ -1985,7 +2026,7 @@ function online()
   end, 500)
 
   -- Atualiza o status visual do helper após carregar config
-  scheduleEvent(function()
+  scheduleHelperSession(function()
     if helper then
       botStatus()
     end
@@ -2021,7 +2062,7 @@ function online()
   end
 
   -- Criar o painel de atalhos do helper (shortcut panel) se estiver habilitado
-  scheduleEvent(function()
+  scheduleHelperSession(function()
     if g_game.isOnline() and _Helper.Shortcut.isVisible() then
       _Helper.Shortcut.createPanel()
     end
@@ -2036,21 +2077,21 @@ function online()
   end, 1000)
 
   -- Iniciar Auto Haste se necessario (verifica se player nao tem haste no login)
-  scheduleEvent(function()
+  scheduleHelperSession(function()
     if g_game.isOnline() and _Helper.AutoHaste and _Helper.AutoHaste.onLogin then
       _Helper.AutoHaste.onLogin()
     end
   end, 1500)
 
   -- Iniciar Exercise Training se necessario
-  scheduleEvent(function()
+  scheduleHelperSession(function()
     if g_game.isOnline() and _Helper.ExerciseTraining and _Helper.ExerciseTraining.onLogin then
       _Helper.ExerciseTraining.onLogin()
     end
   end, 1600)
 
   -- Iniciar Timer se necessario
-  scheduleEvent(function()
+  scheduleHelperSession(function()
     if g_game.isOnline() and _Helper.Timer and _Helper.Timer.onLogin then
       _Helper.Timer.onLogin()
     end
@@ -2058,6 +2099,7 @@ function online()
 end
 
 function offline()
+  cancelHelperSessionEvents()
   activeOnlinePlayerName = nil
   clearHelperProfile()
   if helperVocationEvent then
@@ -2094,6 +2136,10 @@ function offline()
   if _Helper.ExerciseTraining and _Helper.ExerciseTraining.onLogout then
     _Helper.ExerciseTraining.onLogout()
   end
+
+  -- Parar verificações de stamina e paralyze
+  if _Helper.AutoStaminaFood then _Helper.AutoStaminaFood.stop() end
+  if _Helper.ParalyzeCure then _Helper.ParalyzeCure.stop() end
 
   -- Parar Timer
   if _Helper.Timer and _Helper.Timer.onLogout then
@@ -2167,8 +2213,10 @@ function offline()
   _Helper.Shortcut.destroyPanel()
 
   -- Forçar coleta de lixo ao deslogar
-  scheduleEvent(function()
-    collectgarbage("collect")
+  if helperLogoutGcEvent then removeEvent(helperLogoutGcEvent) end
+  helperLogoutGcEvent = scheduleEvent(function()
+    helperLogoutGcEvent = nil
+    if not helperTerminating and not g_game.isOnline() then collectgarbage("collect") end
   end, 500)
 end
 
@@ -2244,7 +2292,14 @@ _Helper.setSpellCooldown = function(spellId, value)
 end
 
 -- HELPER AUTO TARGET: Funcoes getter/setter para acesso externo (usadas por _Helper.AutoTarget)
+-- Limite de visão do player: 7 tiles horizontal (cada lado), 5 tiles vertical (cada lado)
 _Helper.getSpectators = function()
+  if engineSpectatorsStale then
+    engineSpectatorsStale = false
+    local localPlayer = g_game.getLocalPlayer()
+    local pos = localPlayer and localPlayer:getPosition()
+    lastEngineSpectators = pos and g_map.getSpectatorsInRange(pos, false, 7, 5) or {}
+  end
   return lastEngineSpectators
 end
 
@@ -4334,7 +4389,7 @@ local function checkNamedSio(localPlayer, cachedSpectators)
     return false
   end
 
-  local spectators = cachedSpectators or g_map.getSpectators(position, false)
+  local spectators = cachedSpectators or _Helper.getSpectators()
   if not spectators then
     return false
   end
