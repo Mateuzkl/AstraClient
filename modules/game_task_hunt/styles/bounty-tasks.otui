@@ -232,6 +232,7 @@ BountyTaskPanel < Panel
     color: $var-text-cip-color
     text-auto-resize: true
     text: 160 XP
+    phantom: false
 
   Label
     id: bulletXp
