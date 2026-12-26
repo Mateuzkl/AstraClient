@@ -42,9 +42,10 @@ function displayMessage(mode, text)
 
   if msgtype.screenTarget and m_settings.getOption("showMessages") then
     local label = messagesPanel:recursiveGetChildById(msgtype.screenTarget)
-    local hasColorLoot = type(text) == 'string' and ItemsDatabase and ItemsDatabase.hasColorLootMarkup and ItemsDatabase.hasColorLootMarkup(text)
-    if hasColorLoot and ItemsDatabase.setColorLootMessage then
-      local text2 = ItemsDatabase.setColorLootMessage(text, msgtype.color)
+    local fromPlayer = mode == 254 -- displayPrivateMessage
+    if ItemsDatabase and (ItemsDatabase.hasColorLootMarkup(text) or
+        (not fromPlayer and ItemsDatabase.isLootMessage(text))) then
+      local text2 = ItemsDatabase.setColorLootMessage(text, msgtype.color, fromPlayer)
       label:setColoredText(text2)
     elseif not msgtype.colored then
       local tt = string.format("[color=%s]%s[/color]", msgtype.color, text)

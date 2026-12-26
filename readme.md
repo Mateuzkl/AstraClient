@@ -143,6 +143,7 @@ The classic minimap remains available, and the preference persists across launch
 
 - [Technical documentation and generation steps (English)](docs/hd-minimap.md)
 - [Step-by-step generation and installation tutorial (PT-BR)](docs/hd-minimap.pt-BR.md)
+- [Loot message colours (PT-BR)](docs/loot-message-colors.pt-BR.md)
 
 ---
 
