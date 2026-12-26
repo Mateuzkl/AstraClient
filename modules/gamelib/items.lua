@@ -659,7 +659,7 @@ end
 local function getLootMessageColor(name)
   local colors = ItemsDatabase.lootMessageColors
   local color = type(colors) == 'table' and colors[name]
-  if type(color) == 'string' and (color:match('^#%x%x%x%x%x%x$') or color:match('^#%x%x%x%x%x%x%x%x$')) then
+  if type(color) == 'string' and color:match('^#%x%x%x%x%x%x$') then
     return color
   end
   return '#FFFFFF'

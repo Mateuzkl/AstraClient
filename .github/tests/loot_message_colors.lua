@@ -44,7 +44,7 @@ for _, text in ipairs({ "You see a rat.", "Loot of the day", "Nothing: nothing."
 end
 check(colour("Loot of a rat: nothing.", true), "Loot of a rat: nothing.<" .. ORANGE .. ">")
 
-for _, bad in ipairs({ "grey", "#12", "", 5, false }) do
+for _, bad in ipairs({ "grey", "#12", "#FFFFFF00", "", 5, false }) do
   colors.empty = bad
   check(colour("Loot of a rat: nothing."), "Loot of a rat: nothing.<#FFFFFF>")
 end
