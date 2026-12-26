@@ -37,6 +37,7 @@ on:
       - '.github/tests/memleak_lifecycle.lua'
       - '.github/tests/public_package.py'
       - '.github/tests/session_timers.lua'
+      - '.github/tests/task_reward_display.lua'
       - 'tools/check_public_package.py'
       - '.github/tests/memleak_history.cpp'
       - '.github/tests/memleak_metrics.cpp'
@@ -109,6 +110,7 @@ on:
       - '.github/tests/memleak_lifecycle.lua'
       - '.github/tests/public_package.py'
       - '.github/tests/session_timers.lua'
+      - '.github/tests/task_reward_display.lua'
       - 'tools/check_public_package.py'
       - '.github/tests/memleak_history.cpp'
       - '.github/tests/memleak_metrics.cpp'
@@ -356,6 +358,9 @@ jobs:
 
       - name: Test timers against logout, silence and hidden windows
         run: luajit .github/tests/session_timers.lua
+
+      - name: Test task reward display
+        run: luajit .github/tests/task_reward_display.lua
 
       - name: Reject private maps in the files for players
         run: |

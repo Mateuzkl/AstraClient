@@ -5880,11 +5880,12 @@ void ProtocolGame::parseTaskBoardWeeklyData(const InputMessagePtr& msg)
     const uint8_t completedKills = std::stoi(header["completedKillTasks"]);
     const uint8_t completedDeliveries = std::stoi(header["completedDeliveryTasks"]);
     const uint8_t totalCompleted = completedKills + completedDeliveries;
+    // Same steps as getRewardMultiplier in the server's weekly_tasks.lua.
     uint8_t rewardMultiplier = 1;
-    if (totalCompleted >= 16) rewardMultiplier = 8;
-    else if (totalCompleted >= 12) rewardMultiplier = 5;
-    else if (totalCompleted >= 8) rewardMultiplier = 3;
-    else if (totalCompleted >= 4) rewardMultiplier = 2;
+    if (totalCompleted >= 17) rewardMultiplier = 8;
+    else if (totalCompleted >= 13) rewardMultiplier = 5;
+    else if (totalCompleted >= 9) rewardMultiplier = 3;
+    else if (totalCompleted >= 5) rewardMultiplier = 2;
     header["rewardMultiplier"] = stringifyTaskValue(rewardMultiplier);
     header["extraSlot"] = hasExpansion ? "1" : "0";
     header["unlocked"] = hasExpansion ? "1" : "0";

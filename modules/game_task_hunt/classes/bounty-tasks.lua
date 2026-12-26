@@ -429,7 +429,10 @@ function TaskBounty.populateTaskPanel(panel, data)
     -- Reward labels
     local rewardXpLabel = panel:recursiveGetChildById('rewardXpLabel')
     if rewardXpLabel then
-        rewardXpLabel:setText(string.format('%s XP', comma_value(data.rewardXp) or 0))
+        -- The packet carries at most 65535; the server writes a higher reward in the Server Log.
+        local capped = (data.rewardXp or 0) >= 65535
+        rewardXpLabel:setText(string.format(capped and '%s+ XP' or '%s XP', comma_value(data.rewardXp) or 0))
+        rewardXpLabel:setTooltip(capped and tr('At least 65,535 XP. The Server Log has the exact value when it is higher.') or '')
     end
 
     local rewardPointsLabel = panel:recursiveGetChildById('rewardPointsLabel')
