@@ -32,6 +32,7 @@ on:
       - '.github/tests/native_splash_config.lua'
       - '.github/tests/web_credentials.lua'
       - '.github/tests/world_filter.lua'
+      - '.github/tests/loot_message_colors.lua'
       - 'modules/client_entergame/entergame.lua'
       - '.github/tests/camviewer_files.lua'
       - '.github/tests/memleak_lifecycle.lua'
@@ -104,6 +105,7 @@ on:
       - '.github/tests/native_splash_config.lua'
       - '.github/tests/web_credentials.lua'
       - '.github/tests/world_filter.lua'
+      - '.github/tests/loot_message_colors.lua'
       - 'modules/client_entergame/entergame.lua'
       - '.github/tests/camviewer_files.lua'
       - '.github/tests/memleak_lifecycle.lua'
@@ -334,6 +336,9 @@ jobs:
 
       - name: Test the multi-world filter of the server selector
         run: luajit .github/tests/world_filter.lua
+
+      - name: Test loot message colours
+        run: luajit .github/tests/loot_message_colors.lua
 
       - name: Test Cam Viewer Web filesystem and native shell lifecycle
         run: luajit .github/tests/camviewer_files.lua

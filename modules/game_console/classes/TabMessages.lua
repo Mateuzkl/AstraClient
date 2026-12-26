@@ -267,9 +267,11 @@ function TabMessages:addMessage(name, level, mode, text, statement, groupId)
 
     -- check format text
     if type(text) == 'string' then
-        local hasColorLoot = ItemsDatabase and ItemsDatabase.hasColorLootMarkup and ItemsDatabase.hasColorLootMarkup(text)
-        if hasColorLoot and ItemsDatabase.setColorLootMessage then
-            text = ItemsDatabase.setColorLootMessage(text, mt and mt.color)
+        -- The server sends loot without a sender name.
+        local fromPlayer = name ~= nil and name ~= ''
+        if ItemsDatabase and (ItemsDatabase.hasColorLootMarkup(text) or
+            (not fromPlayer and ItemsDatabase.isLootMessage(text))) then
+            text = ItemsDatabase.setColorLootMessage(text, mt and mt.color, fromPlayer)
         elseif mt and mt.colored then
             text = text:tocolored(mt.color)
         end

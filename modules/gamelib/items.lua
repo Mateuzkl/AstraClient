@@ -10,6 +10,12 @@ ItemsDatabase.rarityColors = ItemsDatabase.rarityColors or {
   white = '#F0F0F0'
 }
 
+-- Colours of the loot messages, "#RRGGBB". The items keep their rarity colours.
+ItemsDatabase.lootMessageColors = {
+  prefix = '#FFFFFF', -- "Loot of a dragon:"
+  empty = '#FFFFFF'   -- the whole "Loot of a rat: nothing." line; "#A0A0A0" makes it grey
+}
+
 ItemsDatabase.rarityFrameImage = '/images/ui/rarity_frames'
 ItemsDatabase.rarityCornerFrameImage = '/images/ui/containerslot-coloredges'
 
@@ -650,6 +656,33 @@ function ItemsDatabase.hasColorLootMarkup(text)
   return type(text) == 'string' and text:find('{%d+:?%d*|.-}') ~= nil
 end
 
+local function getLootMessageColor(name)
+  local colors = ItemsDatabase.lootMessageColors
+  local color = type(colors) == 'table' and colors[name]
+  if type(color) == 'string' and color:match('^#%x%x%x%x%x%x$') then
+    return color
+  end
+  return '#FFFFFF'
+end
+
+-- Splits "Loot of a rat: nothing." after the colon. Returns nil for other messages.
+local function splitLootMessage(text)
+  if type(text) ~= 'string' or not (text:find('^Loot of ') or text:find('^Loot de ')) then
+    return nil
+  end
+  return text:match('^([^{}]-:)(%s.*)$')
+end
+
+-- Only "nothing" or "nada", with punctuation and notes like "(due to low stamina)".
+local function isEmptyLoot(content)
+  content = content:lower():gsub('%b()', ''):gsub('[%s%.]+', '')
+  return content == 'nothing' or content == 'nada'
+end
+
+function ItemsDatabase.isLootMessage(text)
+  return splitLootMessage(text) ~= nil
+end
+
 function ItemsDatabase.getItemValue(itemOrId)
   local item = itemOrId
   local itemId = tonumber(itemOrId)
@@ -814,15 +847,11 @@ function ItemsDatabase.getLootValueState(corner)
   return clampLootValueState(state)
 end
 
-function ItemsDatabase.setColorLootMessage(text, defaultColor)
+-- fromPlayer: somebody typed the text, so it is not a loot message even if it looks like one.
+function ItemsDatabase.setColorLootMessage(text, defaultColor, fromPlayer)
   local result = {}
   local lastEnd = 1
-
-  if type(text) == 'string' and (text:find('^Loot of ') or text:find('^Loot de ')) then
-    defaultColor = ItemsDatabase.rarityColors.green
-  else
-    defaultColor = defaultColor or ItemsDatabase.rarityColors.white
-  end
+  defaultColor = defaultColor or ItemsDatabase.rarityColors.white
 
   local function add(textPart, color)
     if textPart and textPart ~= '' then
@@ -833,6 +862,23 @@ function ItemsDatabase.setColorLootMessage(text, defaultColor)
 
   if type(text) ~= 'string' then
     return result
+  end
+
+  local prefix, content
+  if not fromPlayer then
+    prefix, content = splitLootMessage(text)
+  end
+  if prefix then
+    if isEmptyLoot(content) then
+      add(text, getLootMessageColor('empty'))
+      return result
+    end
+
+    add(prefix, getLootMessageColor('prefix'))
+    lastEnd = #prefix + 1
+    if ItemsDatabase.hasColorLootMarkup(content) then
+      defaultColor = getLootMessageColor('prefix')
+    end
   end
 
   for start, itemId, itemValue, itemText, finish in text:gmatch('(){(%d+):?(%d*)|(.-)}()') do
