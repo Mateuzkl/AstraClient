@@ -307,7 +307,7 @@ WeeklyProgressWindow < StaticWindow
       color: $var-text-cip-color
       text-align: left
     Label
-      text: 4
+      text: 5
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: parent.left
@@ -317,7 +317,7 @@ WeeklyProgressWindow < StaticWindow
       color: $var-text-cip-color
       text-align: center
     Label
-      text: 8
+      text: 9
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: parent.left
@@ -327,7 +327,7 @@ WeeklyProgressWindow < StaticWindow
       color: $var-text-cip-color
       text-align: center
     Label
-      text: 12
+      text: 13
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: parent.left
@@ -337,7 +337,7 @@ WeeklyProgressWindow < StaticWindow
       color: $var-text-cip-color
       text-align: center
     Label
-      text: 16
+      text: 17
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: parent.left

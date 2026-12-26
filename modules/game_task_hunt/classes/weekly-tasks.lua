@@ -7,7 +7,7 @@ local ACTION_SELECT_DIFFICULTY = 0
 local ACTION_DELIVER_ITEM = 1
 local ACTION_REFRESH_DATA = 2
 
-local THRESHOLDS = { 0, 4, 8, 12, 16, 18 }
+local THRESHOLDS = { 0, 5, 9, 13, 17, 18 } -- the server raises the multiplier at these counts
 local SECTIONS = #THRESHOLDS - 1
 
 function TaskWeekly.requestRefresh()
@@ -462,7 +462,7 @@ function TaskWeekly.loadData(data)
 
     -- XP label
     local xpLabel = taskHuntWindow:recursiveGetChildById('weeklyXpLabel')
-    if xpLabel and data.maxExperience > 0 then
+    if xpLabel and (data.maxExperience > 0 or data.maxDeliveryExperience > 0) then
         xpLabel:setText(tr('Each kill task rewards you with %s XP and each delivery task will reward you with %s XP.',
             comma_value(data.maxExperience), comma_value(data.maxDeliveryExperience)))
     end
@@ -493,17 +493,7 @@ function TaskWeekly.loadData(data)
 
     local tokensInfo = taskHuntWindow:recursiveGetChildById('rewardTokensInfo')
     if tokensInfo then
-        local killBase = data.completedKillTasks * data.killTaskPoints
-        local deliveryBase = data.completedDeliveryTasks * data.deliveryTaskPoints
-        local tooltip = string.format(
-            'Hunting Task Points:\n\n   %d * %d  (Kill Tasks)\n+ %d * %d  (Delivery Tasks)\n--------------------------------------\n= %d  base points\nx %d  reward multiplier\n= %d  Hunting Task Points',
-            data.completedKillTasks, data.killTaskPoints,
-            data.completedDeliveryTasks, data.deliveryTaskPoints,
-            killBase + deliveryBase,
-            data.rewardMultiplier,
-            totalPoints
-        )
-        tokensInfo:setTooltip(tooltip)
+        tokensInfo:setTooltip(TaskWeekly.getPointsTooltip(data))
     end
 
     -- Soul seals
@@ -515,11 +505,7 @@ function TaskWeekly.loadData(data)
 
     local soulSealsInfo = taskHuntWindow:recursiveGetChildById('rewardSoulSealsInfo')
     if soulSealsInfo then
-        local tooltip = string.format(
-            'You receive %d Soulseal for each completed task. Soulseals can be\nused in the Soulpit. Click the obelisk there, then your character to\nopen a menu where you can select a creature you want to\nchallenge on your own.',
-            data.soulsealPointsPerTask
-        )
-        soulSealsInfo:setTooltip(tooltip)
+        soulSealsInfo:setTooltip(TaskWeekly.getSoulsealsTooltip(data))
     end
 
     -- Remaining days
@@ -665,6 +651,34 @@ function TaskWeekly.showDifficultyModal(data)
 end
 
 -- ─── Progress bar ────────────────────────────────────────────────────
+
+-- The server can have its own reward rates, which the packet does not tell. The sum is
+-- shown only when it gives the total that the server sent.
+function TaskWeekly.getPointsTooltip(data)
+    local base = data.completedKillTasks * data.killTaskPoints + data.completedDeliveryTasks * data.deliveryTaskPoints
+    if base * data.rewardMultiplier ~= data.pointsEarned then
+        return string.format(
+            'Hunting Task Points:\n\n%d Kill Tasks and %d Delivery Tasks completed\n= %d  Hunting Task Points',
+            data.completedKillTasks, data.completedDeliveryTasks, data.pointsEarned)
+    end
+    return string.format(
+        'Hunting Task Points:\n\n   %d * %d  (Kill Tasks)\n+ %d * %d  (Delivery Tasks)\n--------------------------------------\n= %d  base points\nx %d  reward multiplier\n= %d  Hunting Task Points',
+        data.completedKillTasks, data.killTaskPoints,
+        data.completedDeliveryTasks, data.deliveryTaskPoints,
+        base, data.rewardMultiplier, data.pointsEarned)
+end
+
+function TaskWeekly.getSoulsealsTooltip(data)
+    local completed = data.completedKillTasks + data.completedDeliveryTasks
+    local reward
+    if completed * data.soulsealPointsPerTask == data.soulsealsEarned then
+        reward = string.format('You receive %d Soulseal for each completed task.', data.soulsealPointsPerTask)
+    else
+        reward = string.format('You receive %d Soulseals for %d completed tasks.', data.soulsealsEarned, completed)
+    end
+    return reward ..
+        ' Soulseals can be\nused in the Soulpit. Click the obelisk there, then your character to\nopen a menu where you can select a creature you want to\nchallenge on your own.'
+end
 
 function TaskWeekly.updateProgress(completedTasks)
     local track = taskHuntWindow:recursiveGetChildById('progressBarTrack')
