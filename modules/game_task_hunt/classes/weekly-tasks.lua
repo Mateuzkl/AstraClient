@@ -462,7 +462,7 @@ function TaskWeekly.loadData(data)
 
     -- XP label
     local xpLabel = taskHuntWindow:recursiveGetChildById('weeklyXpLabel')
-    if xpLabel and data.maxExperience > 0 then
+    if xpLabel and (data.maxExperience > 0 or data.maxDeliveryExperience > 0) then
         xpLabel:setText(tr('Each kill task rewards you with %s XP and each delivery task will reward you with %s XP.',
             comma_value(data.maxExperience), comma_value(data.maxDeliveryExperience)))
     end
