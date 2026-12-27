@@ -756,7 +756,21 @@ function onNpcConversationAttempt(text)
   end
 end
 
-function tryHandleNpcDialogMessage(name, _, mode, text)
+-- The chat was told that this reply was handled, so it must end up somewhere.
+local function showHeldReply(name, held)
+  if not npcConversationActive then
+    return -- dismissed again meanwhile
+  end
+  if (not npcDialogName or npcDialogName:lower() == name:lower()) and
+      tryHandleNpcDialogMessage(name, held.level, held.mode, held.text) then
+    return
+  end
+  if modules.game_console and modules.game_console.addNpcReply then
+    modules.game_console.addNpcReply(held.text, held.mode, name, held.level)
+  end
+end
+
+function tryHandleNpcDialogMessage(name, level, mode, text)
   if mode ~= MessageModes.NpcFrom and mode ~= MessageModes.NpcFromStartBlock then
     return false
   end
@@ -775,22 +789,20 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
   local closed = closedNpcDialogs[key]
   if closed and closed.greetedAt then
     if not closed.held and g_clock.millis() < closed.since + FAREWELL_WAIT_MS then
-      closed.held = { mode = mode, text = text }
+      closed.held = { level = level, mode = mode, text = text }
       scheduleEvent(function()
         if closedNpcDialogs[key] ~= closed then
           return
         end
         closedNpcDialogs[key] = nil
-        if npcConversationActive and (not npcDialogName or npcDialogName:lower() == key) then
-          tryHandleNpcDialogMessage(name, nil, mode, text)
-        end
+        showHeldReply(name, closed.held)
       end, closed.greetedAt - closed.since + FIRST_REPLY_SLACK_MS)
       return true
     end
     closedNpcDialogs[key] = nil
     -- It may also be the first line of a longer greeting: never lose it.
-    if closed.held and npcConversationActive and (not npcDialogName or npcDialogName:lower() == key) then
-      tryHandleNpcDialogMessage(name, nil, closed.held.mode, closed.held.text)
+    if closed.held then
+      showHeldReply(name, closed.held)
     end
     closed = nil
   end

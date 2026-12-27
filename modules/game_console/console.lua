@@ -158,6 +158,12 @@ function addText(text, speaktype, tabName, creatureName, level, statement)
   g_chat:addText(text, speaktype, tabName, creatureName, level, statement)
 end
 
+-- An NPC line that the dialog could not show. Does not create or select a tab.
+function addNpcReply(text, mode, name, level)
+  local tabName = g_chat:getTabByName(NPC_NAME_CHAT) and NPC_NAME_CHAT or LOCAL_CHAT_NAME
+  addText(text, mode, tabName, name, level)
+end
+
 function switchMode(newView)
   if newView then
     consolePanel:setImageColor('#ffffff88')

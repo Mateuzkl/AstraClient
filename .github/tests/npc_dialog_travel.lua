@@ -27,6 +27,7 @@ local function widget()
   function self:getChildById(id) return self:recursiveGetChildById(id) end
   function self:isEnabled() return true end
   function self:clearText() self.text = '' end
+  function self:setColoredText(parts) self.text = table.concat(parts, ' ') end
   return setmetatable(self, { __index = function() return function() end end })
 end
 
@@ -51,7 +52,9 @@ g_map = { getSpectators = function() return {} end }
 local now = 0
 g_clock = { millis = function() return now end }
 m_settings = { getOption = function() return false end }
-modules = { game_console = {
+local chat, dialogDisabled = {}, false
+modules = { client_settings = { getOption = function() return dialogDisabled end }, game_console = {
+  addNpcReply = function(text, _, name) chat[#chat + 1] = name .. ': ' .. text end,
   isChatEnabled = function() return true end,
   sendNpcMessage = function() sent = sent + 1; return true end
 } }
@@ -68,7 +71,7 @@ ProtocolGame = {
 registerMessageMode = function() end
 unregisterMessageMode = function() end
 tr = function(text, ...) return string.format(text, ...) end
-setStringColor = function() end
+setStringColor = function(parts, text) parts[#parts + 1] = text end
 string.trim = function(text) return text:match('^%s*(.-)%s*$') end
 isTrading = function() return false end
 local shopCloses = 0
@@ -169,7 +172,13 @@ local function runEvents()
   end
 end
 local shown = dialog.npcDialogBuffer:getChildCount()
-assert(shown >= 2, 'the first of two quick replies was lost')
+local lines = {}
+for _, label in ipairs(dialog.npcDialogBuffer:getChildren()) do
+  local said = rawget(label, 'text')
+  if said and said:find('Banker says', 1, true) then lines[#lines + 1] = said end
+end
+assert(#lines == 2 and lines[1]:find('Farewell!', 1, true) and lines[2]:find('Hello!', 1, true),
+       'both quick replies must be shown, in order')
 runEvents()
 assert(dialog.npcDialogBuffer:getChildCount() == shown, 'a held reply was shown twice')
 
@@ -184,6 +193,7 @@ for _, mode in ipairs({ MessageModes.NpcFrom, MessageModes.NpcFromStartBlock }) 
          'greeting an NPC let the farewell of another one replace it')
   runEvents()
   assert(dialog.npcDialogBuffer:getChildCount() == lines, 'a held farewell replaced the new NPC')
+  assert(table.remove(chat) == 'Banker: Farewell!' and #chat == 0, 'a reply that the dialog cannot show goes to the chat')
   closeNpcDialog()
   assert(tryHandleNpcDialogMessage('Captain', 0, mode, 'Good bye.'))
   onNpcConversationAttempt('hi')
@@ -206,6 +216,16 @@ assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
 assert(not dialog.visible and events[#events].delay == 1300, 'the first reply must wait for the gap between bye and hi')
 runEvents()
 assert(dialog.visible, 'a quick greeting stayed hidden')
+
+-- The option may be turned off while a reply waits.
+closeNpcDialog()
+onNpcConversationAttempt('hi')
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
+dialogDisabled = true
+runEvents()
+dialogDisabled = false
+assert(not dialog.visible and table.remove(chat) == 'Banker: Hello!', 'a waiting reply was lost with the dialog off')
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello again!') and dialog.visible)
 
 -- The end of the old conversation proves that the held reply was its farewell.
 closeNpcDialog()
