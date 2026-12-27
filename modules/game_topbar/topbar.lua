@@ -980,9 +980,10 @@ function setSkillBase(id, value, baseValue, loyalty)
     local progressDesc = tr('You have %s percent to go', convertSkillPercent(10000 - (progress:getPercent() * 100), false))
     local level = topBar.skills[id].level
 
-    if value < 0 or (baseValue <= 0 and loyalty <= 0) then return end
-
-    local tooltip, color = Loyalty.describeLevel(value, baseValue, loyalty)
+    local tooltip, color = '', '#bbbbbb'
+    if value >= 0 and (baseValue > 0 or loyalty > 0) then
+        tooltip, color = Loyalty.describeLevel(value, baseValue, loyalty)
+    end
     if level then
         level:setColor(color)
     end

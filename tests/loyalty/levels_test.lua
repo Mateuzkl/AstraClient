@@ -43,6 +43,7 @@ local function newPlayer(value, base, loyalty)
   function player:getBaseMagicLevel() return self.base end
   function player:getMagicLoyalty() return self.loyalty end
   function player:getMagicLevelPercent() return 5000 end
+  function player:getId() return self.id or 1 end
   function player:setLoyalty(magic, skills) self.loyalty = magic; self.skills = skills end
   return player
 end
@@ -135,6 +136,14 @@ player.loyalty = 2
 topEnv.onLoyaltyChange(player)
 assert(top.Sword.progress.tooltip:find('105 = 100 (+2 Loyalty) +3', 1, true))
 
+-- The bonus ends with the level at zero: the old explanation goes away.
+player = newPlayer(1, 0, 1)
+topEnv.onLoyaltyChange(player)
+assert(top.Sword.progress.tooltip:find('1 = 0 (+1 Loyalty)', 1, true))
+player.value, player.loyalty = 0, 0
+topEnv.onLoyaltyChange(player)
+assert(top.Sword.progress.tooltip == 'You have 50 percent to go' and top.Sword.level.color == grey)
+
 -- Channel: silent until the offer, then one answer and the details.
 local protocol = {sendExtendedOpcode = function(_, id, text) sent[#sent + 1] = id .. ':' .. text end}
 local function details(change)
@@ -148,6 +157,8 @@ assert(#sent == 0 and Loyalty.get() == nil)
 handlers[154](protocol, 154, {v = 1, offer = true})
 assert(#sent == 1 and sent[1] == '154:1' and Loyalty.get() == nil)
 handlers[154](protocol, 154, {v = 2, offer = true})
+handlers[154](protocol, 154, {v = 1, offer = 0})
+handlers[154](protocol, 154, {v = 1, offer = 'false'})
 assert(#sent == 1)
 handlers[154](protocol, 154, details())
 assert(Loyalty.get().points == 720 and env.player.loyalty == 2 and env.player.skills[7] == 7)
@@ -155,7 +166,8 @@ assert(Loyalty.describe(Loyalty.get()) == 'Loyalty title: Warden\nSkill bonus: 1
 
 for _, bad in ipairs({
   {v = 3}, {on = 1}, {points = -1}, {points = 1.5}, {points = 4294967296}, {percent = 101}, {magic = 65536}, {title = 5},
-  {title = string.rep('x', 33)}, {skills = {1, 2, 3}}, {skills = {1, 2, 3, 4, 5, 6, 7, 8}}, {skills = {1, 2, 3, 4, 5, 6, 'x'}}, {skills = 7}
+  {title = string.rep('x', 33)}, {skills = {1, 2, 3}}, {skills = {1, 2, 3, 4, 5, 6, 7, 8}}, {skills = {1, 2, 3, 4, 5, 6, 'x'}}, {skills = 7},
+  {skills = {1, nil, 3, 4, 5, 6, 7}}
 }) do
   assert(Loyalty.parse(details(bad)) == nil)
   handlers[154](protocol, 154, details(bad))
@@ -167,6 +179,11 @@ handlers[154](protocol, 154, 'text')
 handlers[154](protocol, 154, details({on = false, points = 0, magic = 0, skills = {0, 0, 0, 0, 0, 0, 0}}))
 assert(Loyalty.get() == nil and env.player.loyalty == 0)
 handlers[154](protocol, 154, details())
+env.player = newPlayer(0, 0)
+env.player.id = 2 -- the login of the first one was cancelled
+assert(Loyalty.get() == nil)
+env.player.id = 1
+assert(Loyalty.get().points == 720)
 connected.onGameEnd()
 assert(Loyalty.get() == nil)
 

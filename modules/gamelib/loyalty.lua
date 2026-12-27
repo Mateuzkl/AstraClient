@@ -11,6 +11,7 @@ Loyalty = {
 }
 
 local info = nil
+local owner = nil -- id of the character of info
 
 local function isCount(value, max)
   return type(value) == 'number' and value >= 0 and value <= max and math.floor(value) == value
@@ -33,8 +34,9 @@ function Loyalty.parse(data)
   if type(data.skills) ~= 'table' or #data.skills ~= Loyalty.SkillCount then
     return nil
   end
-  for _, levels in ipairs(data.skills) do
-    if not isCount(levels, 65535) then
+  -- By index: ipairs stops at a missing entry.
+  for skill = 1, Loyalty.SkillCount do
+    if not isCount(data.skills[skill], 65535) then
       return nil
     end
   end
@@ -43,14 +45,15 @@ end
 
 -- Details of the current character, nil without them.
 function Loyalty.get()
-  return info
+  local player = g_game.getLocalPlayer()
+  return player and player:getId() == owner and info or nil
 end
 
 local function onDetails(protocol, opcode, data)
   if type(data) ~= 'table' or data.v ~= Loyalty.Version then
     return
   end
-  if data.offer then
+  if data.offer == true then
     protocol:sendExtendedOpcode(ExtendedIds.Loyalty, tostring(Loyalty.Version))
     return
   end
@@ -61,6 +64,7 @@ local function onDetails(protocol, opcode, data)
     return
   end
   info = details.on and details or nil
+  owner = player:getId()
   player:setLoyalty(details.magic, details.skills)
 end
 
@@ -116,6 +120,7 @@ end
 
 function Loyalty.reset()
   info = nil
+  owner = nil
 end
 
 ProtocolGame.registerExtendedJSONOpcode(ExtendedIds.Loyalty, onDetails)
