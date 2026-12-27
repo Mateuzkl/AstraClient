@@ -54,8 +54,8 @@ void ItemType::unserialize(const BinaryTreePtr& node, bool preserveServerIds)
                 if(!preserveServerIds && g_game.getClientVersion() < 960) {
                     if(serverId > 20000 && serverId < 20100) {
                         serverId -= 20000;
-                    } else if(lastId > 99 && lastId != serverId - 1) {
-                        while(lastId != serverId - 1) {
+                    } else if(lastId > 99 && lastId < serverId - 1) {
+                        while(lastId < serverId - 1) {
                             const auto& tmp = std::make_shared<ItemType>();
                             tmp->setServerId(lastId++);
                             g_things.addItemType(tmp);
@@ -64,8 +64,8 @@ void ItemType::unserialize(const BinaryTreePtr& node, bool preserveServerIds)
                 } else if (!preserveServerIds) {
                     if(serverId > 30000 && serverId < 30100) {
                         serverId -= 30000;
-                    } else if(lastId > 99 && lastId != serverId - 1) {
-                        while(lastId != serverId - 1) {
+                    } else if(lastId > 99 && lastId < serverId - 1) {
+                        while(lastId < serverId - 1) {
                             const auto& tmp = std::make_shared<ItemType>();
                             tmp->setServerId(lastId++);
                             g_things.addItemType(tmp);

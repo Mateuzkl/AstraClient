@@ -61,10 +61,10 @@ int main()
         assert(rejected);
     }
     // Ids in use today keep their two bytes, a larger one takes six and does not move what follows.
-    for (const uint32_t id : {100u, 54751u, 65278u, 65534u, 65535u, 65536u, 70001u, 1000000u}) {
+    for (const uint32_t id : {100u, 54751u, 65278u, 65279u, 65534u, 65535u, 65536u, 70001u, 1000000u}) {
         Message item;
         writeItemId(item, id);
-        assert(item.bytes.size() == (id > 65535 ? 6u : 2u));
+        assert(item.bytes.size() == (id > 65535 || id == WideItemId ? 6u : 2u));
         item.add(0x6d, 1);
         assert(item.getItemId() == id && item.getU8() == 0x6d);
     }

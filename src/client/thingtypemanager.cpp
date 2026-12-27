@@ -43,6 +43,7 @@
 #include <framework/otml/otml.h>
 #include <framework/util/stats.h>
 #include <framework/util/crypt.h>
+#include <framework/util/itemid.h>
 
 ThingTypeManager g_things;
 
@@ -533,6 +534,8 @@ void ThingTypeManager::loadOtbImpl(const std::string& file, bool preserveServerI
             addItemType(itemType);
 
             uint32 clientId = itemType->getClientId();
+            if (unlikely(clientId > MaxItemId))
+                stdext::throw_exception(stdext::format("item client id %u is above the limit", clientId));
             if (unlikely(clientId >= m_reverseItemTypes.size()))
                 m_reverseItemTypes.resize(clientId + 1);
             m_reverseItemTypes[clientId] = itemType;
@@ -693,6 +696,8 @@ void ThingTypeManager::parseItemType(uint32 serverId, TiXmlElement* elem)
 void ThingTypeManager::addItemType(const ItemTypePtr& itemType)
 {
     uint32 id = itemType->getServerId();
+    if(unlikely(id > MaxItemId))
+        stdext::throw_exception(stdext::format("item server id %u is above the limit", id));
     if(unlikely(id >= m_itemTypes.size()))
         m_itemTypes.resize(id + 1, m_nullItemType);
     m_itemTypes[id] = itemType;

@@ -3416,7 +3416,7 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
     for(uint8_t i = 0; i < 36; ++i)
         pointInvested.push_back(msg->getU16());
 
-    std::vector<uint16_t> usedPromotionScrolls;
+    std::vector<uint32_t> usedPromotionScrolls;
     uint16_t scrollCount = msg->getU16();
     usedPromotionScrolls.reserve(scrollCount);
     for(uint16_t i = 0; i < scrollCount; ++i) {
@@ -4110,7 +4110,7 @@ Imbuement ProtocolGame::getImbuementInfo(const InputMessagePtr& msg)
 
     int size = msg->getU8();
     for (int j = 0; j < size; ++j) {
-        int id = msg->getU16();
+        const uint32_t id = msg->getItemId();
         std::string description = msg->getString();
         int count = msg->getU16();
         i.sources.push_back(std::make_pair(Item::create(id, count), description));

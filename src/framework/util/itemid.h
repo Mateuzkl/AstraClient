@@ -30,6 +30,9 @@
 // The server has the same rule in src/itemid.h.
 constexpr uint16_t WideItemId = 0xFEFF;
 
+// Item types live in tables indexed by id. Same limit as MAX_ITEM_ID in the server.
+constexpr uint32_t MaxItemId = 1000000;
+
 template<class Stream>
 uint32_t readItemId(Stream& stream)
 {
@@ -40,7 +43,7 @@ uint32_t readItemId(Stream& stream)
 template<class Stream>
 void writeItemId(Stream& stream, const uint32_t id)
 {
-    if(id <= 0xFFFF) {
+    if(id <= 0xFFFF && id != WideItemId) {
         stream.addU16(static_cast<uint16_t>(id));
     } else {
         stream.addU16(WideItemId);
