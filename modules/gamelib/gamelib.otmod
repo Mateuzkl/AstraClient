@@ -16,6 +16,7 @@ Module
 
     dofile 'creature'
     dofile 'player'
+    dofile 'loyalty'
     dofile 'textmessages'
     dofile 'thing'
     dofile 'spells'

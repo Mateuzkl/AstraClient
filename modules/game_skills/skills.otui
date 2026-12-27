@@ -250,6 +250,15 @@ MiniWindow
 
     SkillButton
       margin-top: -3
+      id: loyalty
+      height: 15
+      visible: false
+      SkillNameLabel
+        !text: tr('Loyalty Points')
+      SkillValueLabel
+
+    SkillButton
+      margin-top: -3
       id: stamina
       SkillNameLabel
         !text: tr('Stamina')

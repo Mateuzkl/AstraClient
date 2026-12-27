@@ -146,6 +146,7 @@ function init()
         onMagicLevelChange = onMagicLevelChange,
         onBaseMagicLevelChange = onBaseMagicLevelChange,
         onSkillChange = onSkillChange,
+        onLoyaltyChange = onLoyaltyChange,
         onVocationChange = onVocationChange,
         onBaseSkillChange = onBaseSkillChange,
         onHarmonyChange = onHarmonyChange,
@@ -170,6 +171,7 @@ function terminate()
         onBaseMagicLevelChange = onBaseMagicLevelChange,
         onVocationChange = onVocationChange,
         onSkillChange = onSkillChange,
+        onLoyaltyChange = onLoyaltyChange,
         onBaseSkillChange = onBaseSkillChange,
         onHarmonyChange = onHarmonyChange,
         onSerenityChange = onSerenityChange,
@@ -978,41 +980,17 @@ function setSkillBase(id, value, baseValue, loyalty)
     local progressDesc = tr('You have %s percent to go', convertSkillPercent(10000 - (progress:getPercent() * 100), false))
     local level = topBar.skills[id].level
 
-    if baseValue <= 0 or value < 0 then return end
+    if value < 0 or (baseValue <= 0 and loyalty <= 0) then return end
 
-    local realBase = baseValue + loyalty
-    local realValue = value + loyalty
-
-    if value > baseValue or (realBase > baseValue) then
-        local tooltip = tr("%s = %s", realValue, baseValue)
-        if value > baseValue then
-            tooltip = tr("%s +%s", tooltip, (value - baseValue))
-            if level then
-                level:setColor('#44ad25') -- green
-            end
-        end
-
-        if loyalty > 0 then
-            tooltip = tr("%s (+%s Loyalty)", tooltip, loyalty)
-        end
-
-        tooltip = tooltip .. "\n" .. progressDesc
-        progress:setTooltip(tooltip)
-    elseif value < baseValue then
-        if level then
-            level:setColor('#c00000') -- red
-        end
-        progress:setTooltip(baseValue .. ' ' .. (value - baseValue) .. "\n" .. progressDesc)
-    else
-        if level then
-            level:setColor('#bbbbbb') -- default
-        end
-        progress:setTooltip(progressDesc)
+    local tooltip, color = Loyalty.describeLevel(value, baseValue, loyalty)
+    if level then
+        level:setColor(color)
     end
+    progress:setTooltip(#tooltip > 0 and (tooltip .. "\n" .. progressDesc) or progressDesc)
 end
 
 function onMagicLevelChange(localPlayer, magiclevel, percent)
-    setSkillValue('Magic', magiclevel + localPlayer:getMagicLoyalty())
+    setSkillValue('Magic', magiclevel)
     setSkillPercent('Magic', percent, tr('You have %s percent to go', convertSkillPercent(10000 - percent)))
     onBaseMagicLevelChange(localPlayer, localPlayer:getBaseMagicLevel())
 end
@@ -1037,7 +1015,7 @@ function onSkillChange(localPlayer, id, level, percent)
 
     local skillName = skillNames[id]
 
-    setSkillValue(skillNames[id], (level + localPlayer:getSkillLoyalty(id - 1)))
+    setSkillValue(skillNames[id], level)
     setSkillPercent(skillNames[id], percent, tr('You have %s percent to go', convertSkillPercent(10000 - percent)))
     setSkillBase(skillNames[id], level, localPlayer:getSkillBaseLevel(id - 1), localPlayer:getSkillLoyalty(id - 1))
 end
@@ -1051,7 +1029,14 @@ function onBaseSkillChange(localPlayer, id, baseLevel)
     -- imbues, ignore
     if id > #t then return end
 
-    setSkillBase(id, localPlayer:getSkillLevel(id), baseLevel, localPlayer:getSkillLoyalty(id - 1))
+    setSkillBase(t[id], localPlayer:getSkillLevel(id - 1), baseLevel, localPlayer:getSkillLoyalty(id - 1))
+end
+
+function onLoyaltyChange(localPlayer)
+    onBaseMagicLevelChange(localPlayer, localPlayer:getBaseMagicLevel())
+    for id = Skill.Fist, Skill.Fishing do
+        onBaseSkillChange(localPlayer, id, localPlayer:getSkillBaseLevel(id))
+    end
 end
 
 function canUseManaShield()

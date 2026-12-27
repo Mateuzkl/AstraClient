@@ -496,6 +496,16 @@ void LocalPlayer::setSkill(uint8_t skill, int level, int levelPercent)
     }
 }
 
+void LocalPlayer::setLoyalty(int magic, const std::vector<int>& skills)
+{
+    std::vector<int> levels(m_skillsLoyalty.size(), 0);
+    std::copy_n(skills.begin(), std::min(skills.size(), levels.size()), levels.begin());
+
+    m_magicLoyalty = magic;
+    m_skillsLoyalty = std::move(levels);
+    callLuaField("onLoyaltyChange");
+}
+
 void LocalPlayer::setBaseSkill(uint8_t skill, int baseLevel)
 {
     if (skill >= m_skillsLevel.size()) {
