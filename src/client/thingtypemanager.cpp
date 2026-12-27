@@ -43,10 +43,12 @@
 #include <framework/otml/otml.h>
 #include <framework/util/stats.h>
 #include <framework/util/crypt.h>
+#include <framework/util/itemid.h>
 
 ThingTypeManager g_things;
 
 namespace {
+constexpr uint32 MaxThingTypes = 1000000; // the same limit of the server
 constexpr uint16 ItemSlotHead = 1 << 0;
 constexpr uint16 ItemSlotNecklace = 1 << 1;
 constexpr uint16 ItemSlotBackpack = 1 << 2;
@@ -229,14 +231,19 @@ bool ThingTypeManager::saveDat(std::string fileName)
         fin->addU32(m_datSignature);
 
         for(int category = 0; category < ThingLastCategory; ++category)
-            fin->addU16(m_thingTypes[category].size() - 1);
+        {
+            const uint32 count = static_cast<uint32>(m_thingTypes[category].size() - 1);
+            fin->addU16(static_cast<uint16>(std::min<uint32>(count, 0xFFFF)));
+            if(count >= 0xFFFF)
+                fin->addU32(count);
+        }
 
         for(int category = 0; category < ThingLastCategory; ++category) {
-            uint16 firstId = 1;
+            uint32 firstId = 1;
             if(category == ThingCategoryItem)
                 firstId = 100;
 
-            for(uint16 id = firstId; id < m_thingTypes[category].size(); ++id)
+            for(uint32 id = firstId; id < m_thingTypes[category].size(); ++id)
                 m_thingTypes[category][id]->serialize(fin);
         }
 
@@ -251,7 +258,7 @@ bool ThingTypeManager::saveDat(std::string fileName)
 }
 #endif
 
-bool ThingTypeManager::saveDatDisplacementToWorkDir(const std::string& virtualPath, const uint16 id, const ThingCategory category)
+bool ThingTypeManager::saveDatDisplacementToWorkDir(const std::string& virtualPath, const uint32 id, const ThingCategory category)
 {
     const std::string resolvedPath = g_resources.resolvePath(virtualPath);
     if(!stdext::starts_with(resolvedPath, "/data/things/") || !stdext::ends_with(resolvedPath, ".dat")) {
@@ -350,11 +357,11 @@ void ThingTypeManager::dumpTextures(std::string dir)
     for (int category = 0; category < ThingLastCategory; ++category) {
         g_resources.makeDir(dir + "/" + std::to_string((int)category));
 
-        uint16 firstId = 1;
+        uint32 firstId = 1;
         if (category == ThingCategoryItem)
             firstId = 100;
 
-        for (uint16 id = firstId; id < m_thingTypes[category].size(); ++id)
+        for (uint32 id = firstId; id < m_thingTypes[category].size(); ++id)
             m_thingTypes[category][id]->exportImage(dir + "/" + std::to_string((int)category) + "/" + std::to_string(id) + ".png");
     }
 }
@@ -367,11 +374,11 @@ void ThingTypeManager::replaceTextures(std::string dir) {
 
     std::map<uint32_t, ImagePtr> replacements;
     for (int category = 0; category < ThingLastCategory; ++category) {
-        uint16 firstId = 1;
+        uint32 firstId = 1;
         if (category == ThingCategoryItem)
             firstId = 100;
 
-        for (uint16 id = firstId; id < m_thingTypes[category].size(); ++id) {
+        for (uint32 id = firstId; id < m_thingTypes[category].size(); ++id) {
             std::string fileName = dir + "/" + std::to_string((int)category) + "/" + std::to_string(id) + "_[][x2.000000].png";
             m_thingTypes[category][id]->replaceSprites(replacements, fileName);
         }
@@ -403,17 +410,23 @@ bool ThingTypeManager::loadDat(std::string file)
         m_contentRevision = static_cast<uint16_t>(m_datSignature);
 
         for(int category = 0; category < ThingLastCategory; ++category) {
-            int count = fin->getU16() + 1;
+            // 0xFFFF can not be a real count (see itemid.h): the count follows in four bytes.
+            uint32 count = fin->getU16();
+            if(count == 0xFFFF)
+                count = fin->getU32();
+            if(count > MaxThingTypes)
+                stdext::throw_exception(stdext::format("too many things in category %d: %d", category, count));
+            ++count;
             m_thingTypes[category].clear();
             m_thingTypes[category].resize(count, m_nullThingType);
         }
 
         m_marketCategories.clear();
         for(int category = 0; category < ThingLastCategory; ++category) {
-            uint16 firstId = 1;
+            uint32 firstId = 1;
             if(category == ThingCategoryItem)
                 firstId = 100;
-            for(uint16 id = firstId; id < m_thingTypes[category].size(); ++id) {
+            for(uint32 id = firstId; id < m_thingTypes[category].size(); ++id) {
                 auto type = std::make_shared<ThingType>();
                 type->unserialize(id, (ThingCategory)category, fin);
                 m_thingTypes[category][id] = type;
@@ -457,7 +470,7 @@ bool ThingTypeManager::loadOtml(std::string file)
             }
 
             for(const OTMLNodePtr& node2 : node->children()) {
-                uint16 id = stdext::safe_cast<uint16>(node2->tag());
+                uint32 id = stdext::safe_cast<uint32>(node2->tag());
                 ThingTypePtr type = getThingType(id, category);
                 if(!type)
                     throw OTMLException(node2, "thing not found");
@@ -520,7 +533,9 @@ void ThingTypeManager::loadOtbImpl(const std::string& file, bool preserveServerI
             itemType->unserialize(node, preserveServerIds);
             addItemType(itemType);
 
-            uint16 clientId = itemType->getClientId();
+            uint32 clientId = itemType->getClientId();
+            if (unlikely(clientId > MaxItemId))
+                stdext::throw_exception(stdext::format("item client id %u is above the limit", clientId));
             if (unlikely(clientId >= m_reverseItemTypes.size()))
                 m_reverseItemTypes.resize(clientId + 1);
             m_reverseItemTypes[clientId] = itemType;
@@ -553,7 +568,7 @@ void ThingTypeManager::loadXml(const std::string& file)
             if(unlikely(element->ValueTStr() != "item"))
                 continue;
 
-            uint16 id = element->readType<uint16>("id");
+            uint32 id = element->readType<uint32>("id");
             if(id != 0) {
                 std::string idAttr = element->Attribute("id");
                 if(idAttr.empty())
@@ -594,7 +609,7 @@ void ThingTypeManager::loadXml(const std::string& file)
     }
 }
 
-void ThingTypeManager::parseItemType(uint16 serverId, TiXmlElement* elem)
+void ThingTypeManager::parseItemType(uint32 serverId, TiXmlElement* elem)
 {
     ItemTypePtr itemType = nullptr;
 
@@ -680,13 +695,15 @@ void ThingTypeManager::parseItemType(uint16 serverId, TiXmlElement* elem)
 
 void ThingTypeManager::addItemType(const ItemTypePtr& itemType)
 {
-    uint16 id = itemType->getServerId();
+    uint32 id = itemType->getServerId();
+    if(unlikely(id > MaxItemId))
+        stdext::throw_exception(stdext::format("item server id %u is above the limit", id));
     if(unlikely(id >= m_itemTypes.size()))
         m_itemTypes.resize(id + 1, m_nullItemType);
     m_itemTypes[id] = itemType;
 }
 
-const ItemTypePtr& ThingTypeManager::findItemTypeByClientId(uint16 id)
+const ItemTypePtr& ThingTypeManager::findItemTypeByClientId(uint32 id)
 {
     if(id == 0 || id >= m_reverseItemTypes.size())
         return m_nullItemType;
@@ -723,7 +740,7 @@ ItemTypeList ThingTypeManager::findItemTypesByString(std::string name)
     return ret;
 }
 
-const ThingTypePtr& ThingTypeManager::getThingType(uint16 id, ThingCategory category)
+const ThingTypePtr& ThingTypeManager::getThingType(uint32 id, ThingCategory category)
 {
     if(category >= ThingLastCategory || id >= m_thingTypes[category].size()) {
         g_logger.error(stdext::format("invalid thing type client id %d in category %d", id, category));
@@ -732,7 +749,7 @@ const ThingTypePtr& ThingTypeManager::getThingType(uint16 id, ThingCategory cate
     return m_thingTypes[category][id];
 }
 
-const ItemTypePtr& ThingTypeManager::getItemType(uint16 id)
+const ItemTypePtr& ThingTypeManager::getItemType(uint32 id)
 {
     if(id >= m_itemTypes.size() || m_itemTypes[id] == m_nullItemType) {
         if(id != 0) {

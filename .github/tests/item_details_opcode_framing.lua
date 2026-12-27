@@ -33,6 +33,12 @@ function Message:getU16()
   return self:getU8() + self:getU8() * 256
 end
 
+-- The rule of src/framework/util/itemid.h.
+function Message:getItemId()
+  local id = self:getU16()
+  return id == 0xFEFF and self:getU32() or id
+end
+
 function Message:getU32()
   return self:getU16() + self:getU16() * 65536
 end
@@ -109,6 +115,14 @@ callbacks[0xC6](nil, valueMsg)
 assert(values[2160] == 60 and values[3000] == 100)
 assert(valueMsg:getUnreadSize() == #move, "0xC6 consumed part of next movement")
 assert(valueMsg:getU8() == 0x6D)
+
+-- An id above 65535 takes six bytes and leaves the next opcode where it is.
+local wideMsg = Message:new(string.char(0xC6) .. u16(2) .. u16(0xFEFF) .. u32(70001) .. u32(9) ..
+                            u16(4465) .. u32(8) .. move)
+assert(wideMsg:getU8() == 0xC6)
+callbacks[0xC6](nil, wideMsg)
+assert(values[70001] == 9 and values[4465] == 8)
+assert(wideMsg:getUnreadSize() == #move and wideMsg:getU8() == 0x6D)
 
 -- Several independent item opcodes and a large values batch share one frame.
 local entries = {}

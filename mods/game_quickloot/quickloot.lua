@@ -62,7 +62,7 @@ local function sendNextItemNameRequest()
 
   local msg = OutputMessage.create()
   msg:addU8(OPCODE_ITEM_DETAILS)
-  msg:addU16(itemId)
+  msg:addItemId(itemId)
   protocolGame:send(msg)
 
   if itemNameRequestHead <= itemNameRequestTail then

@@ -744,7 +744,7 @@ local function installNpc(environment)
   local perform = actions.perform
 
   local function tradeItem(itemId)
-    itemId = actions.integer(itemId, 1, 65535)
+    itemId = actions.integer(itemId, 1, 0x7FFFFFFF)
     return itemId and npcTradeItems[itemId] or nil
   end
 

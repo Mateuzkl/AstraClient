@@ -331,7 +331,7 @@ end
 function HudMethods:setItemId(value)
   local record = requireHud(self)
   if record and record.kind == 'item' then
-    record.widget:setItemId(math.floor(clamp(value, 0, 65535)))
+    record.widget:setItemId(math.floor(clamp(value, 0, 0x7FFFFFFF)))
   end
 end
 

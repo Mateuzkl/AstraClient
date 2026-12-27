@@ -80,8 +80,8 @@ public:
     void sendLook(const Position& position, int thingId, int stackpos);
     void sendLookCreature(uint creatureId);
     void sendInspectionNormalObject(const Position& position);
-    void sendInspectionObject(uint8 inspectionType, uint16 itemId, uint8 itemCount);
-    void sendMonsterPodiumOutfit(uint32 raceId, const Position& position, uint16 itemId, uint8 stackPos,
+    void sendInspectionObject(uint8 inspectionType, uint32 itemId, uint8 itemCount);
+    void sendMonsterPodiumOutfit(uint32 raceId, const Position& position, uint32 itemId, uint8 stackPos,
                                  uint8 direction, bool podiumVisible, bool creatureVisible);
     void sendTalk(Otc::MessageMode mode, int channelId, const std::string& receiver, const std::string& message, const Position& pos, Otc::Direction dir);
     void sendRequestChannels();
@@ -114,7 +114,7 @@ public:
     void sendApplyImbuement(uint8_t slot, uint32_t imbuementId, bool protectionCharm);
     void sendClearImbuement(uint8_t slot);
     void sendCloseImbuingWindow();
-    void sendSelectImbuementItem(uint16_t itemId, const Position& position, uint8_t stackPos);
+    void sendSelectImbuementItem(uint32_t itemId, const Position& position, uint8_t stackPos);
     void sendSelectImbuementScroll();
     void sendImbuementDurations(bool isOpen = false);
     void sendAddVip(const std::string& name);
@@ -154,13 +154,13 @@ public:
     void sendRequestBless();
     void sendApplyWheelPoints(const std::vector<uint16_t>& slotPoints, int32_t greenGem, int32_t redGem, int32_t aquaGem, int32_t purpleGem);
     void sendWheelGemAction(uint8_t actionType, uint8_t param, uint8_t pos);
-    void sendWeaponProficiencyAction(uint8_t actionType, uint16_t itemId = 0);
-    void sendWeaponProficiencyApply(uint16_t itemId, const std::vector<uint8_t>& levels, const std::vector<uint8_t>& perkPositions);
-    void sendWeaponProficiencyModifierAction(uint8_t actionType, uint16_t itemId, uint8_t level, uint8_t perkPosition, int8_t offerIndex = -1);
+    void sendWeaponProficiencyAction(uint8_t actionType, uint32_t itemId = 0);
+    void sendWeaponProficiencyApply(uint32_t itemId, const std::vector<uint8_t>& levels, const std::vector<uint8_t>& perkPositions);
+    void sendWeaponProficiencyModifierAction(uint8_t actionType, uint32_t itemId, uint8_t level, uint8_t perkPosition, int8_t offerIndex = -1);
     void sendBossDifficultySelectionAction(uint8_t action, uint16_t difficulty = 0);
-    void sendQuickLoot(uint8_t variant, const Position& pos, uint16_t itemId, uint8_t stackpos);
-    void requestQuickLootBlackWhiteList(uint8_t filter, uint16_t size, const std::vector<uint16_t>& listedItems);
-    void openContainerQuickLoot(uint8_t action, uint8_t category, const Position& pos, uint16_t itemId, uint8_t stackpos, bool useMainAsFallback);
+    void sendQuickLoot(uint8_t variant, const Position& pos, uint32_t itemId, uint8_t stackpos);
+    void requestQuickLootBlackWhiteList(uint8_t filter, uint16_t size, const std::vector<uint32_t>& listedItems);
+    void openContainerQuickLoot(uint8_t action, uint8_t category, const Position& pos, uint32_t itemId, uint8_t stackpos, bool useMainAsFallback);
 
     // otclient only
     void sendChangeMapAwareRange(int xrange, int yrange);

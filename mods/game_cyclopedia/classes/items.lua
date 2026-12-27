@@ -378,7 +378,7 @@ function CyclopediaItems.requestServerItemData(itemId)
 
 	local msg = OutputMessage.create()
 	msg:addU8(OPCODE_ITEM_DETAILS)
-	msg:addU16(itemId)
+	msg:addItemId(itemId)
 	protocolGame:send(msg)
 
 	pendingItemDetails[itemId] = true

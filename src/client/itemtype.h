@@ -134,11 +134,11 @@ public:
 
     void unserialize(const BinaryTreePtr& node, bool preserveServerIds = false);
 
-    void setServerId(uint16 serverId) { m_attribs.set(ItemTypeAttrServerId, serverId); }
-    uint16 getServerId() { return m_attribs.get<uint16>(ItemTypeAttrServerId); }
+    void setServerId(uint32 serverId) { m_attribs.set(ItemTypeAttrServerId, serverId); }
+    uint32 getServerId() { return m_attribs.get<uint32>(ItemTypeAttrServerId); }
 
-    void setClientId(uint16 clientId) { m_attribs.set(ItemTypeAttrClientId, clientId); }
-    uint16 getClientId() { return m_attribs.get<uint16>(ItemTypeAttrClientId); }
+    void setClientId(uint32 clientId) { m_attribs.set(ItemTypeAttrClientId, clientId); }
+    uint32 getClientId() { return m_attribs.get<uint32>(ItemTypeAttrClientId); }
 
     void setCategory(ItemCategory category) { m_category = category; }
     ItemCategory getCategory() { return m_category; }

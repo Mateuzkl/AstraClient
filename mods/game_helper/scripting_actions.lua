@@ -343,7 +343,7 @@ function ContainerMethods:getItemCount()
 end
 
 function ContainerMethods:getItemCountById(itemId)
-  itemId = integer(itemId, 1, 65535)
+  itemId = integer(itemId, 1, 0x7FFFFFFF)
   local container = containerFromHandle(self)
   if not container or not itemId then return 0 end
   local count = 0
@@ -608,27 +608,27 @@ function actions.openChannel(channelId)
 end
 
 function actions.useItem(itemId)
-  itemId = integer(itemId, 1, 65535)
+  itemId = integer(itemId, 1, 0x7FFFFFFF)
   if not itemId then return false end
   return perform('item', function() g_game.useInventoryItem(itemId, 0); return true end)
 end
 
 function actions.equipItem(itemId, tier)
-  itemId = integer(itemId, 1, 65535)
+  itemId = integer(itemId, 1, 0x7FFFFFFF)
   tier = integer(tier or 0, 0, 10)
   if not itemId or not tier then return false end
   return perform('item', function() g_game.equipItemId(itemId, tier); return true end)
 end
 
 function actions.useItemWithCreature(itemId, creatureId)
-  itemId = integer(itemId, 1, 65535)
+  itemId = integer(itemId, 1, 0x7FFFFFFF)
   local creature = getVisibleCreature(creatureId, false)
   if not itemId or not creature then return false end
   return perform('item', function() g_game.useInventoryItemWith(itemId, creature, 0); return true end)
 end
 
 function actions.useItemOnGround(itemId, x, y, z)
-  itemId = integer(itemId, 1, 65535)
+  itemId = integer(itemId, 1, 0x7FFFFFFF)
   local tile = getTile(x, y, z)
   local target = tile and tile:getTopUseThing() or nil
   if not itemId or not target then return false end
@@ -636,7 +636,7 @@ function actions.useItemOnGround(itemId, x, y, z)
 end
 
 function actions.useItemOnInventory(itemId, slot)
-  itemId = integer(itemId, 1, 65535)
+  itemId = integer(itemId, 1, 0x7FFFFFFF)
   local target = getInventoryItem(slot)
   if not itemId or not target then return false end
   return perform('item', function() g_game.useInventoryItemWith(itemId, target, 0); return true end)
@@ -845,7 +845,7 @@ local function installGame(environment)
   game.setChaseMode = actions.setChaseMode
   game.getChaseMode = function() return g_game.getChaseMode() end
   game.getItemCount = function(itemId, itemTier)
-    itemId = integer(itemId, 1, 65535)
+    itemId = integer(itemId, 1, 0x7FFFFFFF)
     itemTier = integer(itemTier or 0, 0, 10)
     if not itemId or not itemTier or not getLocalPlayer() then return 0 end
     local count = 0
@@ -1041,7 +1041,7 @@ local function installMap(environment)
     return perform('item', function() g_game.useWith(source, creature); return true end)
   end
   map.getAllPositionsWithTopItemId = function(itemId, sameFloor)
-    itemId = integer(itemId, 1, 65535)
+    itemId = integer(itemId, 1, 0x7FFFFFFF)
     local player = getLocalPlayer()
     if not itemId or not player then return {} end
     local center, width, height = screenBounds()
@@ -1069,8 +1069,8 @@ function actions.install(environment)
   local containerClass = { new = newContainer }
   local inventoryClass = { new = newInventory }
   containerClass.useItemOnAnotherItem = function(itemId, otherId)
-    itemId = integer(itemId, 1, 65535)
-    otherId = integer(otherId, 1, 65535)
+    itemId = integer(itemId, 1, 0x7FFFFFFF)
+    otherId = integer(otherId, 1, 0x7FFFFFFF)
     if not itemId or not otherId then return false end
     local source, target
     for _, container in pairs(g_game.getContainers() or {}) do
