@@ -27,6 +27,17 @@ int main()
 {
     assert(!emscripten_is_main_browser_thread()); // Same PROXY_TO_PTHREAD as the client.
     auto keys = astra_browser::createKeyMap();
+    const char* navigation[] = {"Insert", "End", "ArrowDown", "PageDown", "ArrowLeft",
+                                "Clear", "ArrowRight", "Home", "ArrowUp", "PageUp"};
+    for (int i = 0; i <= 9; ++i) {
+        const auto digit = std::to_string(i);
+        const auto keypad = keys.at("Numpad" + digit);
+        assert(astra_browser::isNumpadDigit(keypad, digit));
+        assert(!astra_browser::isNumpadDigit(keypad, navigation[i]));
+        assert(!astra_browser::isNumpadDigit(keys.at("Digit" + digit), digit));
+    }
+    assert(!astra_browser::isNumpadDigit(keys.at("NumpadEnter"), "Enter"));
+    assert(!astra_browser::isNumpadDigit(keys.at("ArrowUp"), "ArrowUp"));
     const Fw::Key functions[] = {Fw::KeyF1, Fw::KeyF2, Fw::KeyF3, Fw::KeyF4, Fw::KeyF5, Fw::KeyF6,
                                  Fw::KeyF7, Fw::KeyF8, Fw::KeyF9, Fw::KeyF10, Fw::KeyF11, Fw::KeyF12};
     astra_browser::installKeyboardCallbacks(&keys, callback);

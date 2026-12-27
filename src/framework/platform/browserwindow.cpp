@@ -742,8 +742,12 @@ void BrowserWindow::dispatchKeyboard(int eventType, std::string code, std::strin
             if (keyCode == Fw::KeyCtrl || keyCode == Fw::KeyAlt || keyCode == Fw::KeyShift)
                 return;
             if (eventType == EMSCRIPTEN_EVENT_KEYDOWN) {
-                if (!repeat)
+                if (astra_browser::isNumpadDigit(keyCode, key)) {
+                    // Text only. If Num Lock changed mid-hold, stop the old direction.
+                    processKeyUp(keyCode);
+                } else if (!repeat) {
                     processKeyDown(keyCode);
+                }
                 if (!ctrl && !alt && !meta && isSingleUtf8Character(key) && m_onInputEvent) {
                     m_inputEvent.reset(Fw::KeyTextInputEvent);
                     m_inputEvent.keyText = key;

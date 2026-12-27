@@ -12,7 +12,9 @@ local npcDialogBuffer
 local npcDialogInput
 local npcDialogName
 local npcDialogPendingMessages = {}
-local npcDialogSuppressed = false
+-- A late 8.60 farewell can use the same mode as a server greeting.
+-- Remember the sender until the player greets again or reconnects.
+local closedNpcDialogs = {}
 local npcDialogPositioning = false
 local npcDialogFailureRegistered = false
 local npcConversationEndRegistered = false
@@ -538,7 +540,7 @@ function terminateNpcDialog()
   npcDialogInput = nil
   npcDialogName = nil
   npcDialogPendingMessages = {}
-  npcDialogSuppressed = false
+  closedNpcDialogs = {}
   npcDialogPositioning = false
 end
 
@@ -549,7 +551,7 @@ function resetNpcDialogSession()
   cancelNpcDialogEvents()
   releaseNpcDialogCursors()
   restoreNpcTradeState()
-  npcDialogSuppressed = false
+  closedNpcDialogs = {}
   npcDialogPositioning = false
   npcDialogPendingMessages = {}
   npcDialogName = nil
@@ -599,6 +601,9 @@ end
 function hideNpcDialog()
   cancelNpcDialogEvents()
   releaseNpcDialogCursors()
+  if isWidgetAlive(npcDialogInput) then
+    npcDialogInput:clearText()
+  end
   if isWidgetAlive(npcDialogWindow) then
     npcDialogWindow:hide()
   end
@@ -623,9 +628,11 @@ function endNpcConversation(farewellAlreadySent)
   npcConversationClosing = true
   npcConversationActive = false
   npcFarewellSent = true
-  npcDialogSuppressed = true
+  if npcDialogName then
+    closedNpcDialogs[npcDialogName:lower()] = 'player'
+  end
   if not farewellAlreadySent and g_game.isOnline() and modules.game_console and modules.game_console.sendNpcMessage then
-    modules.game_console.sendNpcMessage('bye')
+    modules.game_console.sendNpcMessage('bye', true)
   end
   closeNpcTrade()
   if g_game.isOnline() then
@@ -642,7 +649,9 @@ end
 local function finishNpcConversationLocally()
   npcConversationActive = false
   npcFarewellSent = true
-  npcDialogSuppressed = true
+  if npcDialogName then
+    closedNpcDialogs[npcDialogName:lower()] = 'server'
+  end
   hide()
   hideNpcDialog()
 end
@@ -689,6 +698,12 @@ function onNpcDialogTradeClosed()
   onNpcTradeHidden()
 end
 
+local function beginNpcConversation()
+  closedNpcDialogs = {}
+  npcConversationActive = true
+  npcFarewellSent = false
+end
+
 function onNpcPlayerTalk(text)
   if not text or text == '' then
     return
@@ -696,9 +711,9 @@ function onNpcPlayerTalk(text)
 
   local lowerText = text:lower():trim()
   if lowerText == 'hi' or lowerText == 'hello' then
-    npcDialogSuppressed = false
-    npcConversationActive = true
-    npcFarewellSent = false
+    beginNpcConversation()
+  elseif npcFarewellSent then
+    return
   end
 
   if isWidgetAlive(npcDialogWindow) and npcDialogWindow:isVisible() then
@@ -719,9 +734,7 @@ function onNpcConversationAttempt(text)
 
   local lowerText = text:lower():trim()
   if lowerText == 'hi' or lowerText == 'hello' then
-    npcDialogSuppressed = false
-    npcConversationActive = true
-    npcFarewellSent = false
+    beginNpcConversation()
   end
 end
 
@@ -731,16 +744,22 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
   end
 
   local serverStartedConversation = mode == MessageModes.NpcFromStartBlock
-  if not npcConversationActive and not serverStartedConversation then
-    return false
-  end
-
   if modules.client_settings and modules.client_settings.getOption and
       modules.client_settings.getOption('disableNpcDialogWindow') then
     return false
   end
 
-  if (npcDialogSuppressed and not serverStartedConversation) or not name or name == '' or not text or text == '' then
+  if type(name) ~= 'string' or name == '' or not text or text == '' then
+    return false
+  end
+
+  local closedBy = closedNpcDialogs[name:lower()]
+  if closedBy then
+    -- Consume dismissed replies so Chat:onTalk cannot select the NPC tab.
+    -- Keep the normal console fallback for travel and timeout notifications.
+    return closedBy == 'player' or serverStartedConversation
+  end
+  if not npcConversationActive and not serverStartedConversation then
     return false
   end
 
@@ -748,7 +767,6 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
     npcConversationActive = true
     npcConversationClosing = false
     npcFarewellSent = false
-    npcDialogSuppressed = false
   end
 
   if not showNpcDialog(name) then

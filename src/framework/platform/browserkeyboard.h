@@ -44,6 +44,14 @@ inline std::unordered_map<std::string, Fw::Key> createKeyMap()
     return map;
 }
 
+// DOM code names the physical key. Its logical value reflects Num Lock
+// (and layouts where Shift temporarily reverses the lock).
+inline bool isNumpadDigit(Fw::Key code, const std::string& key)
+{
+    return code >= Fw::KeyNumpad0 && code <= Fw::KeyNumpad9 &&
+           key.size() == 1 && key[0] >= '0' && key[0] <= '9';
+}
+
 enum KeyboardPolicy { DispatchKey = 1, ConsumeKey = 2 };
 
 inline int keyboardPolicy(const EmscriptenKeyboardEvent& event, bool mapped)

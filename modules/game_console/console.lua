@@ -174,9 +174,15 @@ function sendMessage(message)
   g_chat:sendMessage(message)
 end
 
-function sendNpcMessage(message)
+function sendNpcMessage(message, silent)
   if not g_chat or not message or message == '' then
     return false
+  end
+
+  -- Closing the dialog must not create or select a chat tab just to send bye.
+  if silent then
+    g_game.talkPrivate(MessageModes.NpcTo, NPC_NAME_CHAT, message)
+    return true
   end
 
   local npcTab = g_chat:getTabByName(NPC_NAME_CHAT) or g_chat:addTabMessages(NPC_NAME_CHAT, true)
