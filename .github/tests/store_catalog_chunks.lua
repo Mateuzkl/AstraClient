@@ -76,6 +76,7 @@ local function makeMessage(tokens)
   return {
     getU8 = function() return read("u8") end,
     getU16 = function() return read("u16") end,
+    getItemId = function() return read("u16") end,
     getU32 = function() return read("u32") end,
     getString = function() return read("string") end,
     getUnreadSize = function() return #tokens - index + 1 end,

@@ -21,6 +21,7 @@
  */
 
 #include "thingtype.h"
+#include <framework/util/itemid.h>
 #include "thingtypemanager.h"
 #include "spritemanager.h"
 #include "game.h"
@@ -91,8 +92,8 @@ void ThingType::serialize(const FileStreamPtr& fin)
             case ThingAttrMarket: {
                 MarketData market = m_attribs.get<MarketData>(i);
                 fin->addU16(market.category);
-                fin->addU16(market.tradeAs);
-                fin->addU16(market.showAs);
+                writeItemId(*fin, market.tradeAs);
+                writeItemId(*fin, market.showAs);
                 fin->addString(market.name);
                 fin->addU16(market.restrictVocation);
                 fin->addU16(market.requiredLevel);
@@ -222,7 +223,7 @@ void ThingType::markDisplacementSaved(const size_t insertedAt, const size_t remo
     m_displacementEdited = false;
 }
 
-void ThingType::unserialize(uint16 clientId, ThingCategory category, const FileStreamPtr& fin)
+void ThingType::unserialize(uint32 clientId, ThingCategory category, const FileStreamPtr& fin)
 {
     m_null = false;
     m_id = clientId;
@@ -330,8 +331,8 @@ void ThingType::unserialize(uint16 clientId, ThingCategory category, const FileS
             case ThingAttrMarket: {
                 MarketData market;
                 market.category = fin->getU16();
-                market.tradeAs = fin->getU16();
-                market.showAs = fin->getU16();
+                market.tradeAs = readItemId(*fin);
+                market.showAs = readItemId(*fin);
                 market.name = fin->getString();
                 market.restrictVocation = fin->getU16();
                 market.requiredLevel = fin->getU16();

@@ -755,6 +755,7 @@
     <ClInclude Include="..\src\framework\net\connection.h" />
     <ClInclude Include="..\src\framework\net\declarations.h" />
     <ClInclude Include="..\src\framework\net\inputmessage.h" />
+    <ClInclude Include="..\src\framework\util\itemid.h" />
     <ClInclude Include="..\src\framework\net\outputmessage.h" />
     <ClInclude Include="..\src\framework\net\packet_player.h" />
     <ClInclude Include="..\src\framework\net\packet_recorder.h" />

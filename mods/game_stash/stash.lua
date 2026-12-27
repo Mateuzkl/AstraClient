@@ -62,7 +62,7 @@ local function sendSupplyStashRequest(action, itemId, count, tier)
   msg:addU8(OPCODE_SUPPLY_STASH_REQUEST)
   msg:addU8(action)
   if action == ACTION_WITHDRAW then
-    msg:addU16(itemId)
+    msg:addItemId(itemId)
     msg:addU32(count)
     msg:addU8(tier or 0)
   end
@@ -109,7 +109,7 @@ local function parseSupplyStash(protocolGame, msg)
   local count = msg:getU16()
   for i = 1, count do
     rows[#rows + 1] = {
-      itemId = msg:getU16(),
+      itemId = msg:getItemId(),
       amount = msg:getU32(),
       tier = msg:getU8()
     }
@@ -121,7 +121,7 @@ local function parseSupplyStash(protocolGame, msg)
     msg:getU16()
     local detailCount = msg:getU16()
     for i = 1, detailCount do
-      local itemId = msg:getU16()
+      local itemId = msg:getItemId()
       details[itemId] = {
         name = msg:getString(),
         category = msg:getU16(),

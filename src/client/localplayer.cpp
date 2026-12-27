@@ -664,7 +664,7 @@ void LocalPlayer::setInventoryItem(Otc::InventorySlot inventory, const ItemPtr& 
     }
 }
 
-void LocalPlayer::setInventoryCountCache(std::map<std::pair<uint16_t, uint8_t>, uint32_t> counts)
+void LocalPlayer::setInventoryCountCache(std::map<std::pair<uint32_t, uint8_t>, uint32_t> counts)
 {
     if(!g_game.isAstraItemStateEnabled() || !g_game.getFeature(Otc::GamePackedPlayerInventory)) {
         m_inventoryCountCache.clear();
@@ -689,7 +689,7 @@ void LocalPlayer::invalidateInventoryCountCache(const ItemPtr& item)
         if(!currentItem)
             continue;
 
-        m_inventoryCountCache.erase(std::make_pair(static_cast<uint16_t>(currentItem->getId()), static_cast<uint8_t>(currentItem->getTier())));
+        m_inventoryCountCache.erase(std::make_pair(static_cast<uint32_t>(currentItem->getId()), static_cast<uint8_t>(currentItem->getTier())));
 
         if(depth >= maxInvalidationDepth)
             continue;
@@ -700,13 +700,13 @@ void LocalPlayer::invalidateInventoryCountCache(const ItemPtr& item)
 }
 
 namespace {
-uint32_t countMatchingItems(const ItemPtr& item, uint16_t itemId, uint8_t upgradeTier)
+uint32_t countMatchingItems(const ItemPtr& item, uint32_t itemId, uint8_t upgradeTier)
 {
     if(!item || itemId == 0)
         return 0;
 
     uint32_t count = 0;
-    if(static_cast<uint16_t>(item->getId()) == itemId && static_cast<uint8_t>(item->getTier()) == upgradeTier)
+    if(static_cast<uint32_t>(item->getId()) == itemId && static_cast<uint8_t>(item->getTier()) == upgradeTier)
         count += item->isStackable() ? static_cast<uint32_t>(std::max<int>(1, item->getCount())) : 1;
 
     for(const ItemPtr& containerItem : item->getContainerItems())
@@ -716,7 +716,7 @@ uint32_t countMatchingItems(const ItemPtr& item, uint16_t itemId, uint8_t upgrad
 }
 }
 
-uint32_t LocalPlayer::getInventoryCount(uint16_t itemId, uint8_t upgradeTier)
+uint32_t LocalPlayer::getInventoryCount(uint32_t itemId, uint8_t upgradeTier)
 {
     if(itemId == 0)
         return 0;
@@ -743,14 +743,14 @@ uint32_t LocalPlayer::getInventoryCount(uint16_t itemId, uint8_t upgradeTier)
     return count;
 }
 
-bool LocalPlayer::hasEquippedItemId(uint16_t itemId, uint8_t upgradeTier)
+bool LocalPlayer::hasEquippedItemId(uint32_t itemId, uint8_t upgradeTier)
 {
     if(itemId == 0)
         return false;
 
     for(int slot = Otc::InventorySlotHead; slot < Otc::LastInventorySlot; ++slot) {
         const ItemPtr& item = m_inventoryItems[slot];
-        if(item && static_cast<uint16_t>(item->getId()) == itemId && static_cast<uint8_t>(item->getTier()) == upgradeTier)
+        if(item && static_cast<uint32_t>(item->getId()) == itemId && static_cast<uint8_t>(item->getTier()) == upgradeTier)
             return true;
     }
 

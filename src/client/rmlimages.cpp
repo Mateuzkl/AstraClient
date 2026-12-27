@@ -110,9 +110,9 @@ namespace
 
     ImagePtr thingImage(const ThingCategory category, const int id)
     {
-        if (id <= 0 || id > 65535 || !g_things.isValidDatId(static_cast<uint16_t>(id), category))
+        if (id <= 0 || !g_things.isValidDatId(static_cast<uint32_t>(id), category))
             return nullptr;
-        const auto& type = g_things.getThingType(static_cast<uint16_t>(id), category);
+        const auto& type = g_things.getThingType(static_cast<uint32_t>(id), category);
         if (!type || type->isNull())
             return nullptr;
 

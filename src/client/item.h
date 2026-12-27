@@ -88,7 +88,7 @@ public:
     bool drawToImage(const Point& dest, ImagePtr image);
 
     void setId(uint32 id);
-    void setOtbId(uint16 id);
+    void setOtbId(uint32 id);
     void setCountOrSubType(int value) { m_countOrSubType = value; }
     void setCount(int count) { m_countOrSubType = count; }
     void setSubType(int subType) { m_countOrSubType = subType; }
@@ -111,8 +111,8 @@ public:
     int getSubType();
     int getCount();
     uint32 getId() { return m_clientId; }
-    uint16 getClientId() { return m_clientId; }
-    uint16 getServerId() { return m_serverId; }
+    uint32 getClientId() { return m_clientId; }
+    uint32 getServerId() { return m_serverId; }
     uint32 getStoreId() { return 0; }
     int getTier() { return m_tier; }
     std::string getName();
@@ -219,8 +219,8 @@ public:
     AnimatorPtr getIdleAnimator() override { return m_idleAnimator; }
 
 private:
-    uint16 m_clientId;
-    uint16 m_serverId;
+    uint32 m_clientId;
+    uint32 m_serverId;
     uint16 m_countOrSubType;
     stdext::packed_storage<uint8> m_attribs;
     ItemVector m_containerItems;

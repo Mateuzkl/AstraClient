@@ -41,7 +41,7 @@ struct GemData
 
 struct DailyRewardSelectableItem
 {
-    uint16_t item = 0;
+    uint32_t item = 0;
     std::string name;
     uint32_t oz = 0;
 };
@@ -120,7 +120,7 @@ struct TaskBoardWeeklyMonsterData {
 
 struct TaskBoardWeeklyItemData {
     uint8_t slotIndex{ 0 };
-    uint16_t itemId{ 0 };
+    uint32_t itemId{ 0 };
     uint8_t amount{ 0 };
     uint8_t required{ 0 };
     uint32_t available{ 0 };

@@ -107,7 +107,7 @@ function loadData()
     if type(result) == 'table' then
       local seen = {}
       for _, id in pairs(result) do
-        if type(id) == 'number' and id > 0 and id <= 65535 and id == math.floor(id) and not seen[id] then
+        if type(id) == 'number' and id > 0 and id <= 0xFFFFFFFF and id == math.floor(id) and not seen[id] then
           seen[id] = true
           table.insert(sellAllWhitelist, id)
         end

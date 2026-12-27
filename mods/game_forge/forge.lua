@@ -187,7 +187,7 @@ local function readForgeItems(msg)
   for i = 1, count do
     requireForgeBytes(msg, 9, "item entry")
     local entry = {
-      msg:getU16(),
+      msg:getItemId(),
       msg:getU8(),
       msg:getU16(),
       {},
@@ -200,7 +200,7 @@ local function readForgeItems(msg)
       error("Malformed Forge sub-item count: " .. tostring(subItemCount))
     end
     for j = 1, subItemCount do
-      entry[4][msg:getU16()] = msg:getU16()
+      entry[4][msg:getItemId()] = msg:getU16()
     end
     table.insert(result, entry)
   end
@@ -385,9 +385,9 @@ local function sendForgeFusion(convergence, itemId, tier, secondItemId, boostSuc
   msg:addU8(ForgeOpcode.Request)
   msg:addU8(ForgeRequest.Fusion)
   msg:addU8(convergence and 1 or 0)
-  msg:addU16(itemId)
+  msg:addItemId(itemId)
   msg:addU8(tier)
-  msg:addU16(secondItemId)
+  msg:addItemId(secondItemId)
   msg:addU8(boostSuccess and 1 or 0)
   msg:addU8(protectTierLoss and 1 or 0)
   sendForgeMessage(msg)
@@ -398,9 +398,9 @@ local function sendForgeTransfer(convergence, itemId, tier, secondItemId)
   msg:addU8(ForgeOpcode.Request)
   msg:addU8(ForgeRequest.Transfer)
   msg:addU8(convergence and 1 or 0)
-  msg:addU16(itemId)
+  msg:addItemId(itemId)
   msg:addU8(tier)
-  msg:addU16(secondItemId)
+  msg:addItemId(secondItemId)
   sendForgeMessage(msg)
 end
 

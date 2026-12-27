@@ -163,7 +163,7 @@ public:
 
 protected:
     Position m_position;
-    uint16 m_datId;
+    uint32 m_datId;
     bool m_marked = false;
     bool m_hidden = false;
     Color m_markedColor;

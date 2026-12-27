@@ -67,7 +67,7 @@ local searchFilterText = ''
 local function readPreyOutfit(msg)
   local outfit = { type = msg:getU16() }
   if outfit.type == 0 then
-    outfit.auxType = msg:getU16()
+    outfit.auxType = msg:getItemId()
     return outfit
   end
 

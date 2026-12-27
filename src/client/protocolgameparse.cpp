@@ -1555,7 +1555,7 @@ void ProtocolGame::parseContainerRemoveItem(const InputMessagePtr& msg)
     if (g_game.getFeature(Otc::GameContainerPagination)) {
         slot = msg->getU16();
 
-        int itemId = msg->getU16();
+        int itemId = msg->getItemId();
         if (itemId != 0)
             lastItem = getItem(msg, itemId);
     } else {
@@ -1586,7 +1586,7 @@ void ProtocolGame::parseOpenNpcTrade(const InputMessagePtr& msg)
         npcName = msg->getString();
     if (g_game.getFeature(Otc::GameTibia12Protocol)) {
         if(g_game.getProtocolVersion() >= 1220)
-            msg->getU16(); // shop item id
+            msg->getItemId(); // shop item id
         if (g_game.getProtocolVersion() >= 1240)
             msg->getString();
     }
@@ -1599,7 +1599,7 @@ void ProtocolGame::parseOpenNpcTrade(const InputMessagePtr& msg)
         listCount = msg->getU8();
 
     for (int i = 0; i < listCount; ++i) {
-        uint16 itemId = msg->getU16();
+        uint32 itemId = msg->getItemId();
         uint8 count = msg->getU8();
 
         ItemPtr item = Item::create(itemId);
@@ -1627,7 +1627,7 @@ void ProtocolGame::parsePlayerGoods(const InputMessagePtr& msg)
 
     int size = msg->getU8();
     for (int i = 0; i < size; i++) {
-        int itemId = msg->getU16();
+        int itemId = msg->getItemId();
         int amount;
 
         if (g_game.getFeature(Otc::GameDoubleShopSellAmount))
@@ -2005,7 +2005,7 @@ void ProtocolGame::parseEditText(const InputMessagePtr& msg)
         ItemPtr item = getItem(msg);
         itemId = item->getId();
     } else
-        itemId = msg->getU16();
+        itemId = msg->getItemId();
 
     int maxLength = msg->getU16();
     std::string text = msg->getString();
@@ -3195,7 +3195,7 @@ void ProtocolGame::parseItemInfo(const InputMessagePtr& msg)
     int size = msg->getU8();
     for (int i = 0; i < size; ++i) {
         auto item = std::make_shared<Item>();
-        item->setId(msg->getU16());
+        item->setId(msg->getItemId());
         item->setCountOrSubType(g_game.getFeature(Otc::GameCountU16) ? msg->getU16() : msg->getU8());
 
         std::string desc = msg->getString();
@@ -3242,7 +3242,7 @@ void ProtocolGame::parsePlayerInventory(const InputMessagePtr& msg)
             localPlayer->setInventoryCountCache({});
 
         for(uint16_t i = 0; i < size && msg->getUnreadSize() >= 5; ++i) {
-            msg->getU16();
+            msg->getItemId();
             msg->getU8();
             msg->getU16();
         }
@@ -3255,10 +3255,10 @@ void ProtocolGame::parsePlayerInventory(const InputMessagePtr& msg)
         g_logger.warning(stdext::format("[protocol][parsePlayerInventory]: inventory size %d exceeds maximum allowed %d", size, MAX_INVENTORY_TYPES));
     }
 
-    std::map<std::pair<uint16_t, uint8_t>, uint32_t> inventoryCounts;
+    std::map<std::pair<uint32_t, uint8_t>, uint32_t> inventoryCounts;
 
     for(uint16_t i = 0; i < size; ++i) {
-        const uint16_t itemId = msg->getU16();
+        const uint32_t itemId = msg->getItemId();
         const uint8_t attribute = msg->getU8();
         const uint32_t amount = readPackedCount1500(msg);
 
@@ -3420,7 +3420,7 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
     uint16_t scrollCount = msg->getU16();
     usedPromotionScrolls.reserve(scrollCount);
     for(uint16_t i = 0; i < scrollCount; ++i) {
-        uint16_t itemId = msg->getU16();
+        uint32_t itemId = msg->getItemId();
         if(g_game.getProtocolVersion() >= 1500 && msg->getUnreadSize() > 0)
             msg->getU8();
         usedPromotionScrolls.push_back(itemId);
@@ -3486,7 +3486,7 @@ void ProtocolGame::parseWeaponProficiencyCatalog(const InputMessagePtr& msg)
 {
     const uint16_t count = msg->getU16();
     for (uint16_t i = 0; i < count; ++i) {
-        const uint16_t itemId = msg->getU16();
+        const uint32_t itemId = msg->getItemId();
         const uint16_t marketCategory = msg->getU16();
         const uint16_t proficiencyId = msg->getU16();
         const std::string name = msg->getString();
@@ -3497,7 +3497,7 @@ void ProtocolGame::parseWeaponProficiencyCatalog(const InputMessagePtr& msg)
 
 void ProtocolGame::parseWeaponProficiencyExperience(const InputMessagePtr& msg)
 {
-    const uint16_t itemId = msg->getU16();
+    const uint32_t itemId = msg->getItemId();
     const uint32_t experience = msg->getU32();
     const uint8_t hasUnusedPerk = msg->getU8();
     g_lua.callGlobalField("g_game", "onWeaponProficiencyExperience", itemId, experience, hasUnusedPerk != 0);
@@ -3505,7 +3505,7 @@ void ProtocolGame::parseWeaponProficiencyExperience(const InputMessagePtr& msg)
 
 static void parseWeaponProficiencyInfoPayload(const InputMessagePtr& msg)
 {
-    const uint16_t itemId = msg->getU16();
+    const uint32_t itemId = msg->getItemId();
     const uint32_t experience = msg->getU32();
     const uint8_t perksCount = msg->getU8();
     std::map<uint8_t, uint8_t> perks;
@@ -3595,7 +3595,7 @@ void ProtocolGame::parseBossDifficultySelection(const InputMessagePtr& msg)
 
 void ProtocolGame::parseWeaponProficiencyReshapeOffers(const InputMessagePtr& msg)
 {
-    const uint16_t itemId = msg->getU16();
+    const uint32_t itemId = msg->getItemId();
     const uint8_t level = msg->getU8();
     const uint8_t perkPosition = msg->getU8();
     const uint8_t offersCount = msg->getU8();
@@ -3630,7 +3630,7 @@ void ProtocolGame::parseImbuementWindow(const InputMessagePtr& msg)
     constexpr int ModernImbuementVersion = 860;
 
     if (g_game.getClientVersion() < ModernImbuementVersion) {
-        int itemId = msg->getU16();
+        int itemId = msg->getItemId();
         int slots = msg->getU8();
 
         std::map<int, std::tuple<Imbuement, int, int>> activeSlots;
@@ -3653,7 +3653,7 @@ void ProtocolGame::parseImbuementWindow(const InputMessagePtr& msg)
         std::vector<ItemPtr> needItems;
         int needItems_count = msg->getU32();
         for (int i = 0; i < needItems_count; ++i) {
-            int item = msg->getU16();
+            int item = msg->getItemId();
             int count = msg->getU16();
             needItems.push_back(Item::create(item, count));
         }
@@ -3667,7 +3667,7 @@ void ProtocolGame::parseImbuementWindow(const InputMessagePtr& msg)
 
     switch (windowType) {
         case Otc::IMBUEMENT_WINDOW_CHOICE: {
-            const uint16_t itemId = msg->getU16();
+            const uint32_t itemId = msg->getItemId();
             g_lua.callGlobalField("g_game", "onOpenImbuementWindow", itemId);
             break;
         }
@@ -3685,7 +3685,7 @@ void ProtocolGame::parseImbuementWindow(const InputMessagePtr& msg)
             std::vector<ItemPtr> neededItems;
             neededItems.reserve(neededItemsCount);
             for (uint32_t i = 0; i < neededItemsCount; ++i) {
-                const uint16_t itemId = msg->getU16();
+                const uint32_t itemId = msg->getItemId();
                 const uint16_t count = msg->getU16();
                 neededItems.push_back(Item::create(itemId, count));
             }
@@ -3694,7 +3694,7 @@ void ProtocolGame::parseImbuementWindow(const InputMessagePtr& msg)
             break;
         }
         case Otc::IMBUEMENT_WINDOW_SELECT_ITEM: {
-            const uint16_t itemId = msg->getU16();
+            const uint32_t itemId = msg->getItemId();
             const std::string& itemName = msg->getString();
             const uint8_t tier = msg->getU8();
             const uint8_t slots = msg->getU8();
@@ -3719,7 +3719,7 @@ void ProtocolGame::parseImbuementWindow(const InputMessagePtr& msg)
             std::vector<ItemPtr> neededItems;
             neededItems.reserve(neededItemsCount);
             for (uint32_t i = 0; i < neededItemsCount; ++i) {
-                const uint16_t needItemId = msg->getU16();
+                const uint32_t needItemId = msg->getItemId();
                 const uint16_t count = msg->getU16();
                 neededItems.push_back(Item::create(needItemId, count));
             }
@@ -3916,7 +3916,7 @@ void ProtocolGame::parseCyclopedia(const InputMessagePtr& msg)
             msg->getU8();
         const uint16_t itemCount = msg->getU16();
         for (uint16_t i = 0; i < itemCount; ++i) {
-            msg->getU16();
+            msg->getItemId();
             msg->getString();
             msg->getU8();
         }
@@ -4013,7 +4013,7 @@ DailyRewardEntry parseDailyRewardEntry(const InputMessagePtr& msg)
         const uint8_t itemCount = msg->getU8();
         for (int itemIndex = 0; itemIndex < itemCount; ++itemIndex) {
             DailyRewardSelectableItem item;
-            item.item = msg->getU16();
+            item.item = msg->getItemId();
             item.name = msg->getString();
             item.oz = msg->getU32();
             reward.items.emplace_back(item);
@@ -4141,20 +4141,20 @@ void ProtocolGame::parseLootContainers(const InputMessagePtr& msg)
 
     const uint8_t containersCount = msg->getU8();
     const bool inlineObtainContainers = g_game.getClientVersion() >= 1332 && !g_game.getFeature(Otc::GameQuickLootFlags);
-    std::map<uint8_t, uint16_t> lootContainers;
-    std::map<uint8_t, uint16_t> obtainContainers;
-    std::vector<std::tuple<uint8_t, uint16_t, uint16_t>> lootList;
+    std::map<uint8_t, uint32_t> lootContainers;
+    std::map<uint8_t, uint32_t> obtainContainers;
+    std::vector<std::tuple<uint8_t, uint32_t, uint32_t>> lootList;
 
     for (uint8_t i = 0; i < containersCount; ++i) {
         if (msg->getUnreadSize() < 3)
             break;
 
         const uint8_t category = msg->getU8();
-        const uint16_t lootContainerId = msg->getU16();
-        uint16_t obtainContainerId = 0;
+        const uint32_t lootContainerId = msg->getItemId();
+        uint32_t obtainContainerId = 0;
 
         if (inlineObtainContainers && msg->getUnreadSize() >= 2) {
-            obtainContainerId = msg->getU16();
+            obtainContainerId = msg->getItemId();
         }
 
         lootContainers[category] = lootContainerId;
@@ -4167,7 +4167,7 @@ void ProtocolGame::parseLootContainers(const InputMessagePtr& msg)
         const uint8_t obtainContainersCount = msg->getU8();
         for (uint8_t i = 0; i < obtainContainersCount && msg->getUnreadSize() >= 3; ++i) {
             const uint8_t category = msg->getU8();
-            const uint16_t obtainContainerId = msg->getU16();
+            const uint32_t obtainContainerId = msg->getItemId();
 
             obtainContainers[category] = obtainContainerId;
             auto it = std::find_if(lootList.begin(), lootList.end(), [category](const auto& entry) {
@@ -4222,7 +4222,7 @@ void ProtocolGame::parseSupplyStash(const InputMessagePtr& msg)
 
     const uint16_t size = msg->getU16();
     for (uint16_t i = 0; i < size; ++i) {
-        msg->getU16(); // item id
+        msg->getItemId(); // item id
         msg->getU32(); // amount
         msg->getU8(); // tier
     }
@@ -4232,7 +4232,7 @@ void ProtocolGame::parseSupplyStash(const InputMessagePtr& msg)
         msg->getU16();
         const uint16_t detailCount = msg->getU16();
         for (uint16_t i = 0; i < detailCount; ++i) {
-            msg->getU16(); // item id
+            msg->getItemId(); // item id
             msg->getString(); // item name
             msg->getU16(); // category
             msg->getU8(); // stackable
@@ -4266,7 +4266,7 @@ void ProtocolGame::parseCustomItemValues(const InputMessagePtr& msg)
 {
     const uint16 count = msg->getU16();
     for (uint16 i = 0; i < count; ++i) {
-        const uint16 itemId = msg->getU16();
+        const uint32 itemId = msg->getItemId();
         const uint32 value = msg->getU32();
         g_lua.callGlobalField("ItemsDatabase", "registerServerItemValue", itemId, static_cast<double>(value));
     }
@@ -4362,7 +4362,7 @@ void ProtocolGame::parseKillTracker(const InputMessagePtr& msg)
 
         const uint8_t itemCount = msg->getU8();
         for (uint8_t i = 0; i < itemCount; ++i) {
-            const uint16_t itemId = msg->getU16();
+            const uint32_t itemId = msg->getItemId();
             ItemPtr item = Item::create(itemId);
 
             if (item && item->isThingTypeContainer()) {
@@ -4390,7 +4390,7 @@ void ProtocolGame::parseKillTracker(const InputMessagePtr& msg)
 
 void ProtocolGame::parseSupplyTracker(const InputMessagePtr& msg)
 {
-    const uint16_t itemId = msg->getU16();
+    const uint32_t itemId = msg->getItemId();
     g_lua.callGlobalField("g_game", "onSupplyTracker", itemId);
 }
 
@@ -4542,7 +4542,7 @@ void ProtocolGame::parseItemsPrices(const InputMessagePtr& msg)
 {
     uint16_t count = msg->getU16();
     for (uint16_t i = 0; i < count; ++i) {
-        /*uint16_t itemId = */msg->getU16();
+        /*uint32_t itemId = */msg->getItemId();
         /*uint32_t price = */msg->getU32();
     }
 }
@@ -4550,7 +4550,7 @@ void ProtocolGame::parseItemsPrices(const InputMessagePtr& msg)
 void ProtocolGame::parseLootTracker(const InputMessagePtr& msg)
 {
     if (!g_game.getFeature(Otc::GameTibia12Protocol)) {
-        const uint16_t itemId = msg->getU16();
+        const uint32_t itemId = msg->getItemId();
         ItemPtr item = Item::create(itemId);
         if (item && (item->isStackable() || item->isFluidContainer() || item->isSplash())) {
             item->setCountOrSubType(g_game.getFeature(Otc::GameCountU16) ? msg->getU16() : msg->getU8());
@@ -5003,7 +5003,7 @@ Outfit ProtocolGame::getOutfit(const InputMessagePtr& msg, bool ignoreMount)
         outfit.setFeet(feet);
         outfit.setAddons(addons);
     } else {
-        int lookTypeEx = msg->getU16();
+        int lookTypeEx = msg->getItemId();
         if (lookTypeEx == 0) {
             outfit.setCategory(ThingCategoryEffect);
             outfit.setAuxId(13); // invisible effect id
@@ -5041,7 +5041,7 @@ ThingPtr ProtocolGame::getThing(const InputMessagePtr& msg)
 {
     ThingPtr thing;
 
-    int id = msg->getU16();
+    int id = msg->getItemId();
 
     if (id == 0)
         stdext::throw_exception("invalid thing id (0)");
@@ -5312,7 +5312,7 @@ CreaturePtr ProtocolGame::getCreature(const InputMessagePtr& msg, int type)
 ItemPtr ProtocolGame::getItem(const InputMessagePtr& msg, int id, bool hasDescription, bool hasExtendedItemData)
 {
     if (id == 0)
-        id = msg->getU16();
+        id = msg->getItemId();
 
     ItemPtr item = Item::create(id);
     if (item->getId() == 0)
@@ -5525,7 +5525,7 @@ void ProtocolGame::parseClientEvent(const InputMessagePtr& msg)
                     outfit.setFeet(msg->getU8());
                     outfit.setAddons(msg->getU8());
                 } else {
-                    outfit.setAuxId(msg->getU16());
+                    outfit.setAuxId(msg->getItemId());
                 }
                 g_lua.callGlobalField("g_game", "onClientEvent", type, raceId, progressLevel, name, outfit);
             } else {
@@ -5547,7 +5547,7 @@ void ProtocolGame::parseClientEvent(const InputMessagePtr& msg)
             break;
         }
         case Otc::CLIENT_EVENT_TYPE_PROFICIENCY: {
-            const auto itemId = msg->getU16();
+            const auto itemId = msg->getItemId();
             const auto message = msg->getString();
             g_lua.callGlobalField("g_game", "onClientEvent", type, itemId, message);
             break;
@@ -5839,8 +5839,8 @@ void ProtocolGame::parseTaskBoardWeeklyData(const InputMessagePtr& msg)
     items.reserve(deliveryTaskCount);
     for (uint8_t i = 0; i < deliveryTaskCount; ++i) {
         std::map<std::string, std::string> entry;
-        entry["itemId"] = stringifyTaskValue(msg->getU16());
-        entry["clientId"] = stringifyTaskValue(msg->getU16());
+        entry["itemId"] = stringifyTaskValue(msg->getItemId());
+        entry["clientId"] = stringifyTaskValue(msg->getItemId());
         const uint8_t amount = msg->getU8();
         const uint8_t required = msg->getU8();
         const uint32_t available = msg->getU32();
@@ -5940,7 +5940,7 @@ void ProtocolGame::parseTaskBoardShopData(const InputMessagePtr& msg)
         switch (type) {
         case 0: // Item
             entry["type"] = "Decoration";
-            entry["itemId"] = stringifyTaskValue(msg->getU16());
+            entry["itemId"] = stringifyTaskValue(msg->getItemId());
             entry["clientId"] = entry["itemId"];
             break;
         case 1: // Mount
@@ -5959,7 +5959,7 @@ void ProtocolGame::parseTaskBoardShopData(const InputMessagePtr& msg)
             break;
         case 3: // Item Double
             entry["type"] = "Decoration";
-            entry["itemId"] = stringifyTaskValue(msg->getU16());
+            entry["itemId"] = stringifyTaskValue(msg->getItemId());
             entry["clientId"] = entry["itemId"];
             break;
         case 4: // Bonus Promotion

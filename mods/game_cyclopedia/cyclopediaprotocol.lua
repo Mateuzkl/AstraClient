@@ -304,7 +304,7 @@ local function parseBestiaryMonster(msg)
   local lootCount = msg:getU8()
   for i = 1, lootCount do
     bestiaryMonster.loot[#bestiaryMonster.loot + 1] = {
-      item = msg:getU16(),
+      item = msg:getItemId(),
       difficulty = msg:getU8(),
       specialEvent = msg:getU8(),
       name = msg:getString(),

@@ -48,9 +48,9 @@ Game g_game;
 
 namespace
 {
-const ThingTypePtr& findItemThingTypeByClientOrServerId(uint16_t itemId)
+const ThingTypePtr& findItemThingTypeByClientOrServerId(uint32_t itemId)
 {
-    uint16_t clientId = 0;
+    uint32_t clientId = 0;
     const auto& clientItemType = g_things.findItemTypeByClientId(itemId);
     if(clientItemType) {
         clientId = itemId;
@@ -1407,19 +1407,19 @@ void Game::sendInspectionNormalObject(const Position& position)
 void Game::sendInspectionObject(int inspectionType, int itemId, int itemCount)
 {
     if (!canPerformGameAction() || inspectionType < 0 || inspectionType > 255 ||
-        itemId < 0 || itemId > 65535 || itemCount < 0 || itemCount > 255)
+        itemId < 0 || itemCount < 0 || itemCount > 255)
         return;
-    m_protocolGame->sendInspectionObject(static_cast<uint8>(inspectionType), static_cast<uint16>(itemId),
+    m_protocolGame->sendInspectionObject(static_cast<uint8>(inspectionType), static_cast<uint32>(itemId),
                                           static_cast<uint8>(itemCount));
 }
 
 void Game::sendMonsterPodiumOutfit(int raceId, const Position& position, int itemId, int stackPos, int direction,
                                    bool podiumVisible, bool creatureVisible)
 {
-    if (!canPerformGameAction() || raceId < 0 || itemId < 0 || itemId > 65535 ||
+    if (!canPerformGameAction() || raceId < 0 || itemId < 0 ||
         stackPos < 0 || stackPos > 255 || direction < 0 || direction > 3)
         return;
-    m_protocolGame->sendMonsterPodiumOutfit(static_cast<uint32>(raceId), position, static_cast<uint16>(itemId),
+    m_protocolGame->sendMonsterPodiumOutfit(static_cast<uint32>(raceId), position, static_cast<uint32>(itemId),
                                              static_cast<uint8>(stackPos), static_cast<uint8>(direction),
                                              podiumVisible, creatureVisible);
 }
@@ -1989,7 +1989,7 @@ void Game::closeImbuingWindow()
     m_protocolGame->sendCloseImbuingWindow();
 }
 
-void Game::selectImbuementItem(uint16_t itemId, const Position& position, uint8_t stackPos)
+void Game::selectImbuementItem(uint32_t itemId, const Position& position, uint8_t stackPos)
 {
     if (!canPerformGameAction())
         return;
@@ -2010,21 +2010,21 @@ void Game::imbuementDurations(const bool isOpen)
     m_protocolGame->sendImbuementDurations(isOpen);
 }
 
-void Game::sendWeaponProficiencyAction(const uint8_t actionType, const uint16_t itemId)
+void Game::sendWeaponProficiencyAction(const uint8_t actionType, const uint32_t itemId)
 {
     if (!canPerformGameAction())
         return;
     m_protocolGame->sendWeaponProficiencyAction(actionType, itemId);
 }
 
-void Game::sendWeaponProficiencyApply(const uint16_t itemId, const std::vector<uint8_t>& levels, const std::vector<uint8_t>& perkPositions)
+void Game::sendWeaponProficiencyApply(const uint32_t itemId, const std::vector<uint8_t>& levels, const std::vector<uint8_t>& perkPositions)
 {
     if (!canPerformGameAction())
         return;
     m_protocolGame->sendWeaponProficiencyApply(itemId, levels, perkPositions);
 }
 
-void Game::sendWeaponProficiencyModifierAction(const uint8_t actionType, const uint16_t itemId,
+void Game::sendWeaponProficiencyModifierAction(const uint8_t actionType, const uint32_t itemId,
                                                 const uint8_t level, const uint8_t perkPosition,
                                                 const int8_t offerIndex)
 {
@@ -2049,12 +2049,12 @@ void Game::sendQuickLoot(const uint8_t variant, const ItemPtr& item)
         return;
 
     const Position pos = (item && item->getPosition().isValid()) ? item->getPosition() : Position(0, 0, 0);
-    const uint16_t itemId = item ? item->getId() : 0;
+    const uint32_t itemId = item ? item->getId() : 0;
     const uint8_t stackPos = item ? item->getStackPos() : 0;
     m_protocolGame->sendQuickLoot(variant, pos, itemId, stackPos);
 }
 
-void Game::quickLoot(const Position& pos, const uint16_t itemId, const uint8_t stackpos, const bool lootAllCorpses)
+void Game::quickLoot(const Position& pos, const uint32_t itemId, const uint8_t stackpos, const bool lootAllCorpses)
 {
     if (!canPerformGameAction())
         return;
@@ -2076,7 +2076,7 @@ void Game::quickLootArea()
     m_protocolGame->sendQuickLoot(2, Position(0, 0, 0), 0, 0);
 }
 
-void Game::requestQuickLootBlackWhiteList(const uint8_t filter, const uint16_t size, const std::vector<uint16_t>& listedItems)
+void Game::requestQuickLootBlackWhiteList(const uint8_t filter, const uint16_t size, const std::vector<uint32_t>& listedItems)
 {
     if (!canPerformGameAction())
         return;
@@ -2087,7 +2087,7 @@ void Game::requestQuickLootBlackWhiteList(const uint8_t filter, const uint16_t s
     m_protocolGame->requestQuickLootBlackWhiteList(filter, size, listedItems);
 }
 
-void Game::updateLootWhiteList(bool useWhitelist, const std::vector<uint16_t>& listedItems)
+void Game::updateLootWhiteList(bool useWhitelist, const std::vector<uint32_t>& listedItems)
 {
     if (!canPerformGameAction())
         return;
@@ -2095,7 +2095,7 @@ void Game::updateLootWhiteList(bool useWhitelist, const std::vector<uint16_t>& l
     m_protocolGame->requestQuickLootBlackWhiteList(useWhitelist ? 1 : 0, static_cast<uint16_t>(listedItems.size()), listedItems);
 }
 
-void Game::openContainerQuickLoot(const uint8_t action, const uint8_t category, const Position& pos, const uint16_t itemId, const uint8_t stackpos, const bool useMainAsFallback)
+void Game::openContainerQuickLoot(const uint8_t action, const uint8_t category, const Position& pos, const uint32_t itemId, const uint8_t stackpos, const bool useMainAsFallback)
 {
     if (!canPerformGameAction())
         return;
@@ -2106,7 +2106,7 @@ void Game::openContainerQuickLoot(const uint8_t action, const uint8_t category, 
     m_protocolGame->openContainerQuickLoot(action, category, pos, itemId, stackpos, useMainAsFallback);
 }
 
-void Game::updateLootContainer(const uint8_t action, const uint8_t category, const Position& pos, const uint16_t itemId, const uint8_t stackpos)
+void Game::updateLootContainer(const uint8_t action, const uint8_t category, const Position& pos, const uint32_t itemId, const uint8_t stackpos)
 {
     if (!canPerformGameAction())
         return;

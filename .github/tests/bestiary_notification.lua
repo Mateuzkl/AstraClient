@@ -155,7 +155,7 @@ assert(parser:find('GameAstraBestiaryBannerCreatureData', 1, true),
   'enhanced Bestiary parser is not feature-gated')
 assert(parser:find('type, raceId, progressLevel, name, outfit', 1, true),
   'enhanced Bestiary parser does not forward authoritative metadata')
-assert(parser:find('outfit.setAuxId(msg->getU16());', 1, true),
+assert(parser:find('outfit.setAuxId(msg->getItemId());', 1, true),
   'enhanced Bestiary parser does not preserve item appearances')
 assert(parser:find('type, raceId, progressLevel);', 1, true),
   'legacy Bestiary callback layout is not preserved')

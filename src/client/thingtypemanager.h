@@ -43,8 +43,8 @@ public:
     void loadOtb(const std::string& file);
     void loadOtbForMap(const std::string& file);
     void loadXml(const std::string& file);
-    void parseItemType(uint16 id, TiXmlElement *elem);
-    bool saveDatDisplacementToWorkDir(const std::string& virtualPath, uint16 id, ThingCategory category);
+    void parseItemType(uint32 id, TiXmlElement *elem);
+    bool saveDatDisplacementToWorkDir(const std::string& virtualPath, uint32 id, ThingCategory category);
 
 #ifdef WITH_ENCRYPTION
     bool saveDat(std::string fileName);
@@ -53,7 +53,7 @@ public:
 #endif
 
     void addItemType(const ItemTypePtr& itemType);
-    const ItemTypePtr& findItemTypeByClientId(uint16 id);
+    const ItemTypePtr& findItemTypeByClientId(uint32 id);
     const ItemTypePtr& findItemTypeByName(std::string name);
     ItemTypeList findItemTypesByName(std::string name);
     ItemTypeList findItemTypesByString(std::string str);
@@ -66,15 +66,15 @@ public:
     const ThingTypePtr& getNullThingType() { return m_nullThingType; }
     const ItemTypePtr& getNullItemType() { return m_nullItemType; }
 
-    const ThingTypePtr& getThingType(uint16 id, ThingCategory category);
-    const ItemTypePtr& getItemType(uint16 id);
-    ThingType* rawGetThingType(uint16 id, ThingCategory category) {
+    const ThingTypePtr& getThingType(uint32 id, ThingCategory category);
+    const ItemTypePtr& getItemType(uint32 id);
+    ThingType* rawGetThingType(uint32 id, ThingCategory category) {
         const auto categoryIndex = static_cast<size_t>(category);
         if (categoryIndex >= static_cast<size_t>(ThingLastCategory) || id >= m_thingTypes[categoryIndex].size())
             return m_nullThingType.get();
         return m_thingTypes[categoryIndex][id].get();
     }
-    ItemType* rawGetItemType(uint16 id) { 
+    ItemType* rawGetItemType(uint32 id) {
         VALIDATE(id < m_itemTypes.size());
         return m_itemTypes[id].get();
     }
@@ -94,12 +94,12 @@ public:
     bool isXmlLoaded() { return m_xmlLoaded; }
     bool isOtbLoaded() { return m_otbLoaded; }
 
-    bool isValidDatId(uint16 id, ThingCategory category) {
+    bool isValidDatId(uint32 id, ThingCategory category) {
         const auto categoryIndex = static_cast<size_t>(category);
         return categoryIndex < static_cast<size_t>(ThingLastCategory) &&
                id >= 1 && id < m_thingTypes[categoryIndex].size();
     }
-    bool isValidOtbId(uint16 id) { return id >= 1 && id < m_itemTypes.size(); }
+    bool isValidOtbId(uint32 id) { return id >= 1 && id < m_itemTypes.size(); }
 
 private:
     void loadOtbImpl(const std::string& file, bool preserveServerIds);

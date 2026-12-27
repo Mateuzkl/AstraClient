@@ -1,5 +1,6 @@
 // Exercise the native reader used by ProtocolGame, without Lua, sockets or assets.
 #include "src/client/customitemprotocol.h"
+#include "src/framework/util/itemid.h"
 #include <cassert>
 #include <stdexcept>
 
@@ -12,6 +13,9 @@ struct Message {
     }
     uint16_t getU16() { const auto low = getU8(); return low | (uint16_t(getU8()) << 8); }
     uint32_t getU32() { const auto low = getU16(); return low | (uint32_t(getU16()) << 16); }
+    uint32_t getItemId() { return readItemId(*this); }
+    void addU16(uint16_t value) { add(value, 2); }
+    void addU32(uint32_t value) { add(value, 4); }
     std::string getString() {
         const auto size = getU16();
         if (size > bytes.size() - offset) throw std::runtime_error("truncated string");
@@ -55,6 +59,14 @@ int main()
         try { CustomItemProtocol::readDetails(truncated); }
         catch (const std::runtime_error&) { rejected = true; }
         assert(rejected);
+    }
+    // Ids in use today keep their two bytes, a larger one takes six and does not move what follows.
+    for (const uint32_t id : {100u, 54751u, 65278u, 65534u, 65535u, 65536u, 70001u, 1000000u}) {
+        Message item;
+        writeItemId(item, id);
+        assert(item.bytes.size() == (id > 65535 ? 6u : 2u));
+        item.add(0x6d, 1);
+        assert(item.getItemId() == id && item.getU8() == 0x6d);
     }
     Message empty;
     empty.add(1, 2);
