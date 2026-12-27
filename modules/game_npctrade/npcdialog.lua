@@ -15,9 +15,11 @@ local npcDialogPendingMessages = {}
 -- A late 8.60 farewell can use the same mode as a server greeting.
 -- Remember the sender until the player greets again or reconnects.
 local closedNpcDialogs = {}
--- "hi" does not say which NPC it is for. A farewell still on its way may be
--- consumed after the greeting, once and only for this long.
+-- "hi" does not say which NPC it is for, so a farewell may still be on its way
+-- for this long. The first reply of a closed NPC then waits a moment: another
+-- reply, the end of that conversation or another NPC prove it was the farewell.
 local FAREWELL_WAIT_MS = 2000
+local FIRST_REPLY_HOLD_MS = 500
 local npcDialogPositioning = false
 local npcDialogFailureRegistered = false
 local npcConversationEndRegistered = false
@@ -653,13 +655,17 @@ local function finishNpcConversationLocally()
   npcConversationActive = false
   npcFarewellSent = true
   if npcDialogName then
-    closedNpcDialogs[npcDialogName:lower()] = { by = 'server' }
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'server', farewellUntil = g_clock.millis() + FAREWELL_WAIT_MS }
   end
   hide()
   hideNpcDialog()
 end
 
 function onNpcConversationEnd(_, _, npcName)
+  local closed = type(npcName) == 'string' and closedNpcDialogs[npcName:lower()]
+  if closed and closed.held then
+    closedNpcDialogs[npcName:lower()] = nil
+  end
   -- An old/different NPC losing focus must not close the current conversation.
   if not npcDialogName or type(npcName) ~= 'string' or
       npcDialogName:lower() ~= npcName:lower() then
@@ -763,12 +769,23 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
     return false
   end
 
-  local closed = closedNpcDialogs[name:lower()]
+  local key = name:lower()
+  local closed = closedNpcDialogs[key]
   if closed and closed.greeted then
-    closedNpcDialogs[name:lower()] = nil
-    if g_clock.millis() < closed.farewellUntil then
+    if not closed.held and g_clock.millis() < closed.farewellUntil then
+      closed.held = true
+      scheduleEvent(function()
+        if closedNpcDialogs[key] ~= closed then
+          return
+        end
+        closedNpcDialogs[key] = nil
+        if npcConversationActive and (not npcDialogName or npcDialogName:lower() == key) then
+          tryHandleNpcDialogMessage(name, nil, mode, text)
+        end
+      end, FIRST_REPLY_HOLD_MS)
       return true
     end
+    closedNpcDialogs[key] = nil
     closed = nil
   end
   if closed then

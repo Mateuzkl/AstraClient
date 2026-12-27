@@ -161,6 +161,16 @@ assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'F
 assert(not dialog.visible, 'a farewell that crossed the greeting reopened the dialog')
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
 assert(dialog.visible, 'NPC-channel greeting did not rearm a dismissed NPC')
+local function runEvents()
+  local pending = events
+  events = {}
+  for _, event in ipairs(pending) do
+    if not cancelled[event] then event.callback() end
+  end
+end
+local shown = dialog.npcDialogBuffer:getChildCount()
+runEvents()
+assert(dialog.npcDialogBuffer:getChildCount() == shown, 'a held farewell was shown after the greeting')
 
 -- Greeting one NPC must not let the late farewell of another one through.
 for _, mode in ipairs({ MessageModes.NpcFrom, MessageModes.NpcFromStartBlock }) do
@@ -171,6 +181,8 @@ for _, mode in ipairs({ MessageModes.NpcFrom, MessageModes.NpcFromStartBlock }) 
   assert(tryHandleNpcDialogMessage('Banker', 0, mode, 'Farewell!'))
   assert(dialog.visible and dialog.npcDialogBuffer:getChildCount() == lines,
          'greeting an NPC let the farewell of another one replace it')
+  runEvents()
+  assert(dialog.npcDialogBuffer:getChildCount() == lines, 'a held farewell replaced the new NPC')
   closeNpcDialog()
   assert(tryHandleNpcDialogMessage('Captain', 0, mode, 'Good bye.'))
   onNpcConversationAttempt('hi')
@@ -184,6 +196,34 @@ onNpcConversationAttempt('hi')
 now = now + 2000
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
 assert(dialog.visible, 'a farewell that never came swallowed a later greeting')
+
+-- Even right after closing, the only reply is the greeting and must be shown.
+closeNpcDialog()
+onNpcConversationAttempt('hi')
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
+runEvents()
+assert(dialog.visible, 'a quick greeting stayed hidden')
+
+-- The end of the old conversation proves that the held reply was its farewell.
+closeNpcDialog()
+onNpcConversationAttempt('hi')
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'Farewell!'))
+onEnd(nil, 213, 'Banker')
+runEvents()
+assert(not dialog.visible, 'a finished conversation came back')
+
+-- The same holds for an NPC that the server closed.
+onNpcConversationAttempt('hi')
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
+onEnd(nil, 213, 'Banker')
+onNpcConversationAttempt('hi')
+assert(tryHandleNpcDialogMessage('Captain', 0, MessageModes.NpcFrom, 'Welcome!'))
+runEvents()
+local captainLines = dialog.npcDialogBuffer:getChildCount()
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'Good bye.'))
+runEvents()
+assert(dialog.visible and dialog.npcDialogBuffer:getChildCount() == captainLines,
+       'the late farewell of a timed out NPC replaced the new one')
 closeNpcDialog()
 onNpcDialogGameEnd()
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'Welcome!'))
