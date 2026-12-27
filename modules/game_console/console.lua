@@ -158,6 +158,12 @@ function addText(text, speaktype, tabName, creatureName, level, statement)
   g_chat:addText(text, speaktype, tabName, creatureName, level, statement)
 end
 
+-- An NPC line that the dialog could not show. Does not create or select a tab.
+function addNpcReply(text, mode, name, level)
+  local tabName = g_chat:getTabByName(NPC_NAME_CHAT) and NPC_NAME_CHAT or LOCAL_CHAT_NAME
+  addText(text, mode, tabName, name, level)
+end
+
 function switchMode(newView)
   if newView then
     consolePanel:setImageColor('#ffffff88')
@@ -174,9 +180,15 @@ function sendMessage(message)
   g_chat:sendMessage(message)
 end
 
-function sendNpcMessage(message)
+function sendNpcMessage(message, silent)
   if not g_chat or not message or message == '' then
     return false
+  end
+
+  -- Closing the dialog must not create or select a chat tab just to send bye.
+  if silent then
+    g_game.talkPrivate(MessageModes.NpcTo, NPC_NAME_CHAT, message)
+    return true
   end
 
   local npcTab = g_chat:getTabByName(NPC_NAME_CHAT) or g_chat:addTabMessages(NPC_NAME_CHAT, true)

@@ -26,18 +26,6 @@ namespace
 {
 constexpr const char *CanvasSelector = "#canvas";
 
-bool isSingleUtf8Character(const std::string &text)
-{
-    if (text.empty())
-        return false;
-    size_t characters = 0;
-    for (const unsigned char value : text) {
-        if ((value & 0xc0) != 0x80)
-            ++characters;
-    }
-    return characters == 1;
-}
-
 void browserInstallTextBridge()
 {
     // clang-format off
@@ -742,13 +730,16 @@ void BrowserWindow::dispatchKeyboard(int eventType, std::string code, std::strin
             if (keyCode == Fw::KeyCtrl || keyCode == Fw::KeyAlt || keyCode == Fw::KeyShift)
                 return;
             if (eventType == EMSCRIPTEN_EVENT_KEYDOWN) {
-                if (!repeat)
-                    processKeyDown(keyCode);
-                if (!ctrl && !alt && !meta && isSingleUtf8Character(key) && m_onInputEvent) {
-                    m_inputEvent.reset(Fw::KeyTextInputEvent);
-                    m_inputEvent.keyText = key;
-                    m_onInputEvent(m_inputEvent);
-                }
+                astra_browser::handleKeyDown(
+                    keyCode, key, repeat, ctrl || alt || meta, [this](Fw::Key down) { processKeyDown(down); },
+                    [this](Fw::Key up) { processKeyUp(up); },
+                    [this](const std::string& text) {
+                        if (!m_onInputEvent)
+                            return;
+                        m_inputEvent.reset(Fw::KeyTextInputEvent);
+                        m_inputEvent.keyText = text;
+                        m_onInputEvent(m_inputEvent);
+                    });
             } else if (eventType == EMSCRIPTEN_EVENT_KEYUP) {
                 processKeyUp(keyCode);
             }

@@ -12,7 +12,16 @@ local npcDialogBuffer
 local npcDialogInput
 local npcDialogName
 local npcDialogPendingMessages = {}
-local npcDialogSuppressed = false
+-- A late 8.60 farewell can use the same mode as a server greeting.
+-- Remember the sender until the player greets again or reconnects.
+local closedNpcDialogs = {}
+-- "hi" does not say which NPC it is for, so a farewell may still be on its way
+-- for this long (the server speaks about a second after the "bye").
+local FAREWELL_WAIT_MS = 3000
+-- A farewell comes before the new greeting, as far apart as the "bye" and the
+-- "hi" were. The first reply of a closed NPC waits that long plus this slack:
+-- if nothing follows it, it was the greeting.
+local FIRST_REPLY_SLACK_MS = 500
 local npcDialogPositioning = false
 local npcDialogFailureRegistered = false
 local npcConversationEndRegistered = false
@@ -538,7 +547,7 @@ function terminateNpcDialog()
   npcDialogInput = nil
   npcDialogName = nil
   npcDialogPendingMessages = {}
-  npcDialogSuppressed = false
+  closedNpcDialogs = {}
   npcDialogPositioning = false
 end
 
@@ -549,7 +558,7 @@ function resetNpcDialogSession()
   cancelNpcDialogEvents()
   releaseNpcDialogCursors()
   restoreNpcTradeState()
-  npcDialogSuppressed = false
+  closedNpcDialogs = {}
   npcDialogPositioning = false
   npcDialogPendingMessages = {}
   npcDialogName = nil
@@ -599,6 +608,9 @@ end
 function hideNpcDialog()
   cancelNpcDialogEvents()
   releaseNpcDialogCursors()
+  if isWidgetAlive(npcDialogInput) then
+    npcDialogInput:clearText()
+  end
   if isWidgetAlive(npcDialogWindow) then
     npcDialogWindow:hide()
   end
@@ -623,9 +635,11 @@ function endNpcConversation(farewellAlreadySent)
   npcConversationClosing = true
   npcConversationActive = false
   npcFarewellSent = true
-  npcDialogSuppressed = true
+  if npcDialogName then
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'player', since = g_clock.millis(), farewellPending = true }
+  end
   if not farewellAlreadySent and g_game.isOnline() and modules.game_console and modules.game_console.sendNpcMessage then
-    modules.game_console.sendNpcMessage('bye')
+    modules.game_console.sendNpcMessage('bye', true)
   end
   closeNpcTrade()
   if g_game.isOnline() then
@@ -642,12 +656,18 @@ end
 local function finishNpcConversationLocally()
   npcConversationActive = false
   npcFarewellSent = true
-  npcDialogSuppressed = true
+  if npcDialogName then
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'server', since = g_clock.millis(), farewellPending = true }
+  end
   hide()
   hideNpcDialog()
 end
 
 function onNpcConversationEnd(_, _, npcName)
+  local closed = type(npcName) == 'string' and closedNpcDialogs[npcName:lower()]
+  if closed and closed.held then
+    closedNpcDialogs[npcName:lower()] = nil
+  end
   -- An old/different NPC losing focus must not close the current conversation.
   if not npcDialogName or type(npcName) ~= 'string' or
       npcDialogName:lower() ~= npcName:lower() then
@@ -689,6 +709,19 @@ function onNpcDialogTradeClosed()
   onNpcTradeHidden()
 end
 
+local function beginNpcConversation()
+  local now, awaiting = g_clock.millis(), {}
+  for name, closed in pairs(closedNpcDialogs) do
+    if closed.farewellPending and now < closed.since + FAREWELL_WAIT_MS then
+      closed.greetedAt = closed.greetedAt or now
+      awaiting[name] = closed
+    end
+  end
+  closedNpcDialogs = awaiting
+  npcConversationActive = true
+  npcFarewellSent = false
+end
+
 function onNpcPlayerTalk(text)
   if not text or text == '' then
     return
@@ -696,9 +729,9 @@ function onNpcPlayerTalk(text)
 
   local lowerText = text:lower():trim()
   if lowerText == 'hi' or lowerText == 'hello' then
-    npcDialogSuppressed = false
-    npcConversationActive = true
-    npcFarewellSent = false
+    beginNpcConversation()
+  elseif npcFarewellSent then
+    return
   end
 
   if isWidgetAlive(npcDialogWindow) and npcDialogWindow:isVisible() then
@@ -719,28 +752,67 @@ function onNpcConversationAttempt(text)
 
   local lowerText = text:lower():trim()
   if lowerText == 'hi' or lowerText == 'hello' then
-    npcDialogSuppressed = false
-    npcConversationActive = true
-    npcFarewellSent = false
+    beginNpcConversation()
   end
 end
 
-function tryHandleNpcDialogMessage(name, _, mode, text)
+-- The chat was told that this reply was handled, so it must end up somewhere.
+local function showHeldReply(name, held)
+  if not npcConversationActive then
+    return -- dismissed again meanwhile
+  end
+  if (not npcDialogName or npcDialogName:lower() == name:lower()) and
+      tryHandleNpcDialogMessage(name, held.level, held.mode, held.text) then
+    return
+  end
+  if modules.game_console and modules.game_console.addNpcReply then
+    modules.game_console.addNpcReply(held.text, held.mode, name, held.level)
+  end
+end
+
+function tryHandleNpcDialogMessage(name, level, mode, text)
   if mode ~= MessageModes.NpcFrom and mode ~= MessageModes.NpcFromStartBlock then
     return false
   end
 
   local serverStartedConversation = mode == MessageModes.NpcFromStartBlock
-  if not npcConversationActive and not serverStartedConversation then
-    return false
-  end
-
   if modules.client_settings and modules.client_settings.getOption and
       modules.client_settings.getOption('disableNpcDialogWindow') then
     return false
   end
 
-  if (npcDialogSuppressed and not serverStartedConversation) or not name or name == '' or not text or text == '' then
+  if type(name) ~= 'string' or name == '' or not text or text == '' then
+    return false
+  end
+
+  local key = name:lower()
+  local closed = closedNpcDialogs[key]
+  if closed and closed.greetedAt then
+    if not closed.held and g_clock.millis() < closed.since + FAREWELL_WAIT_MS then
+      closed.held = { level = level, mode = mode, text = text }
+      scheduleEvent(function()
+        if closedNpcDialogs[key] ~= closed then
+          return
+        end
+        closedNpcDialogs[key] = nil
+        showHeldReply(name, closed.held)
+      end, closed.greetedAt - closed.since + FIRST_REPLY_SLACK_MS)
+      return true
+    end
+    closedNpcDialogs[key] = nil
+    -- It may also be the first line of a longer greeting: never lose it.
+    if closed.held then
+      showHeldReply(name, closed.held)
+    end
+    closed = nil
+  end
+  if closed then
+    closed.farewellPending = nil
+    -- Consume dismissed replies so Chat:onTalk cannot select the NPC tab.
+    -- Keep the normal console fallback for travel and timeout notifications.
+    return closed.by == 'player' or serverStartedConversation
+  end
+  if not npcConversationActive and not serverStartedConversation then
     return false
   end
 
@@ -748,7 +820,6 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
     npcConversationActive = true
     npcConversationClosing = false
     npcFarewellSent = false
-    npcDialogSuppressed = false
   end
 
   if not showNpcDialog(name) then

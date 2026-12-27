@@ -44,6 +44,41 @@ inline std::unordered_map<std::string, Fw::Key> createKeyMap()
     return map;
 }
 
+// DOM code names the physical key. Its logical value reflects Num Lock
+// (and layouts where Shift temporarily reverses the lock).
+inline bool isNumpadDigit(Fw::Key code, const std::string& key)
+{
+    return code >= Fw::KeyNumpad0 && code <= Fw::KeyNumpad9 &&
+           key.size() == 1 && key[0] >= '0' && key[0] <= '9';
+}
+
+inline bool isSingleUtf8Character(const std::string& text)
+{
+    if (text.empty())
+        return false;
+    size_t characters = 0;
+    for (const unsigned char value : text) {
+        if ((value & 0xc0) != 0x80)
+            ++characters;
+    }
+    return characters == 1;
+}
+
+// What a key press does: moves/hotkeys through keyDown, characters through text.
+template <typename KeyDown, typename KeyUp, typename Text>
+void handleKeyDown(Fw::Key code, const std::string& key, bool repeat, bool modified, KeyDown&& keyDown, KeyUp&& keyUp,
+                   Text&& text)
+{
+    if (isNumpadDigit(code, key)) {
+        // Text only. If Num Lock changed mid-hold, stop the old direction.
+        keyUp(code);
+    } else if (!repeat) {
+        keyDown(code);
+    }
+    if (!modified && isSingleUtf8Character(key))
+        text(key);
+}
+
 enum KeyboardPolicy { DispatchKey = 1, ConsumeKey = 2 };
 
 inline int keyboardPolicy(const EmscriptenKeyboardEvent& event, bool mapped)
