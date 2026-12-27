@@ -25,6 +25,7 @@
 
 #include "declarations.h"
 #include <framework/luaengine/luaobject.h>
+#include <framework/util/itemid.h>
 
 // @bindclass
 class OutputMessage : public LuaObject
@@ -45,6 +46,7 @@ public:
 
     void addU8(uint8 value);
     void addU16(uint16 value);
+    void addItemId(uint32 id) { writeItemId(*this, id); }
     void addU32(uint32 value);
     void addU64(uint64 value);
     void addString(const std::string& buffer);

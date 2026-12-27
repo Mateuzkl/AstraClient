@@ -137,7 +137,7 @@ ItemsDatabase.rarityRefreshGeneration = (ItemsDatabase.rarityRefreshGeneration o
 
 local SERVER_VALUE_CACHE_SCHEMA = 2
 local SERVER_VALUE_CACHE_SAVE_DELAY = 5000
-local MAX_SERVER_ITEM_ID = 0xFFFF
+local MAX_SERVER_ITEM_ID = 0xFFFFFFFF
 local PERSISTED_DETAIL_FIELDS = {
   'name',
   'defaultValue',

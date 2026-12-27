@@ -10,7 +10,7 @@
 
 namespace CustomItemProtocol {
 struct Details {
-    uint16_t itemId;
+    uint32_t itemId;
     uint32_t defaultValue;
     uint32_t defaultBuyPrice;
     uint32_t averageMarketValue;
@@ -22,7 +22,7 @@ template <typename Message>
 Details readDetails(Message& msg)
 {
     Details data;
-    data.itemId = msg.getU16();
+    data.itemId = msg.getItemId();
     data.defaultValue = msg.getU32();
     data.defaultBuyPrice = msg.getU32();
     data.averageMarketValue = msg.getU32();

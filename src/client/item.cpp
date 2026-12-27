@@ -21,6 +21,7 @@
  */
 
 #include "item.h"
+#include <framework/util/itemid.h>
 #include "thingtypemanager.h"
 #include "spritemanager.h"
 #include "thing.h"
@@ -188,7 +189,7 @@ void Item::setId(uint32 id)
     }
 }
 
-void Item::setOtbId(uint16 id)
+void Item::setOtbId(uint32 id)
 {
     if(id == 0 || !g_things.isValidOtbId(id)) {
         m_serverId = 0;
@@ -301,7 +302,7 @@ void Item::unserializeItem(const BinaryTreePtr &in)
 void Item::serializeItem(const OutputBinaryTreePtr& out)
 {
     out->startNode(OTBM_ITEM);
-    out->addU16(getServerId());
+    writeItemId(*out, getServerId());
 
     out->addU8(ATTR_COUNT);
     out->addU8(getCount());

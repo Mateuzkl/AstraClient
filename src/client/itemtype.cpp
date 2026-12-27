@@ -41,7 +41,7 @@ void ItemType::unserialize(const BinaryTreePtr& node, bool preserveServerIds)
 
     node->getU32(); // flags
 
-    static uint16 lastId = 99;
+    static uint32 lastId = 99;
     while(node->canRead()) {
         uint8 attr = node->getU8();
         if(attr == 0 || attr == 0xFF)
@@ -50,12 +50,12 @@ void ItemType::unserialize(const BinaryTreePtr& node, bool preserveServerIds)
         uint16 len = node->getU16();
         switch(attr) {
             case ItemTypeAttrServerId: {
-                uint16 serverId = node->getU16();
+                uint32 serverId = len == 4 ? node->getU32() : node->getU16();
                 if(!preserveServerIds && g_game.getClientVersion() < 960) {
                     if(serverId > 20000 && serverId < 20100) {
                         serverId -= 20000;
-                    } else if(lastId > 99 && lastId != serverId - 1) {
-                        while(lastId != serverId - 1) {
+                    } else if(lastId > 99 && serverId <= 0xFFFF && lastId + 1 < serverId) {
+                        while(lastId + 1 < serverId) {
                             const auto& tmp = std::make_shared<ItemType>();
                             tmp->setServerId(lastId++);
                             g_things.addItemType(tmp);
@@ -64,8 +64,8 @@ void ItemType::unserialize(const BinaryTreePtr& node, bool preserveServerIds)
                 } else if (!preserveServerIds) {
                     if(serverId > 30000 && serverId < 30100) {
                         serverId -= 30000;
-                    } else if(lastId > 99 && lastId != serverId - 1) {
-                        while(lastId != serverId - 1) {
+                    } else if(lastId > 99 && serverId <= 0xFFFF && lastId + 1 < serverId) {
+                        while(lastId + 1 < serverId) {
                             const auto& tmp = std::make_shared<ItemType>();
                             tmp->setServerId(lastId++);
                             g_things.addItemType(tmp);
@@ -77,7 +77,7 @@ void ItemType::unserialize(const BinaryTreePtr& node, bool preserveServerIds)
                 break;
             }
             case ItemTypeAttrClientId:
-                setClientId(node->getU16());
+                setClientId(len == 4 ? node->getU32() : node->getU16());
                 break;
             case ItemTypeAttrName:
                 setName(node->getString(len));

@@ -115,7 +115,7 @@ function g_game.dailyRewardConfirm(fromShrine, items)
     table.sort(selectedItems, function(a, b) return a.itemId < b.itemId end)
     msg:addU8(math.min(#selectedItems, 0xFF))
     for i = 1, math.min(#selectedItems, 0xFF) do
-      msg:addU16(selectedItems[i].itemId)
+      msg:addItemId(selectedItems[i].itemId)
       msg:addU8(selectedItems[i].count)
     end
   end)
@@ -224,7 +224,7 @@ function registerProtocol()
   registerOpcode(ServerPackets.ItemValues, function(protocol, msg)
 	local size = msg:getU16()
 	for i = 1, size do
-		local itemId = msg:getU16()
+		local itemId = msg:getItemId()
 		local value = msg:getU32()
 		if ItemsDatabase and ItemsDatabase.registerServerItemValue then
 			ItemsDatabase.registerServerItemValue(itemId, value)
@@ -233,7 +233,7 @@ function registerProtocol()
   end)
 
   registerOpcode(ServerPackets.ItemDetails, function(protocol, msg)
-	local itemId = msg:getU16()
+	local itemId = msg:getItemId()
 	local defaultValue = msg:getU32()
 	local defaultBuyPrice = msg:getU32()
 	local averageMarketValue = msg:getU32()
@@ -418,7 +418,7 @@ function registerProtocol()
 				msg:getU8()
 				msg:getU8()
 			else
-				msg:getU16()
+				msg:getItemId()
 			end
 		else
 			table.insert(monsters, raceId)
@@ -426,7 +426,7 @@ function registerProtocol()
 	end
 
 	local position = msg:getPosition()
-	local itemId = msg:getU16()
+	local itemId = msg:getItemId()
 	local stackPos = msg:getU8()
 	-- Wire order from server sendMonsterPodiumWindow:
 	-- U8 direction, U8 podiumVisible, U8 monsterVisible
@@ -519,7 +519,7 @@ function registerProtocol()
 			msg:getU8() -- lookFeet
 			msg:getU8() -- lookAddons
 		else
-			msg:getU16() -- lookTypeEx
+			msg:getItemId() -- lookTypeEx
 		end
 		msg:getU8() -- Hide stamina
 		if g_game.getProtocolVersion() >= 1220 then
@@ -571,7 +571,7 @@ function registerProtocol()
 				msg:getU8() -- lookFeet
 				msg:getU8() -- lookAddons
 			else
-				msg:getU16() -- lookTypeEx
+				msg:getItemId() -- lookTypeEx
 			end
 		end
 	elseif type == 2 then -- Combat Stats
@@ -659,7 +659,7 @@ function registerProtocol()
 	elseif type == 6 then -- Item Summary
 		local size = msg:getU16() -- Item list size
 		for i = 1, size do
-			msg:getU16() -- Item client Id
+			msg:getItemId() -- Item client Id
 			msg:getU32() -- Item count
 		end
 	elseif type == 7 then -- Outfits and Mounts
@@ -737,7 +737,7 @@ function registerProtocol()
 			msg:getU8() -- lookFeet
 			msg:getU8() -- lookAddons
 		else
-			msg:getU16() -- lookTypeEx
+			msg:getItemId() -- lookTypeEx
 		end
 		local size_4 = msg:getU8() -- Player detail
 		for k = 1, size_4 do
@@ -807,7 +807,7 @@ function registerProtocol()
 		end
 
 		local category = msg:getU8()
-		local lootContainerId = msg:getU16()
+		local lootContainerId = msg:getItemId()
 		lootContainers[category] = lootContainerId
 		obtainContainers[category] = 0
 		table.insert(lootList, {category, lootContainerId, 0})
@@ -821,7 +821,7 @@ function registerProtocol()
 			end
 
 			local category = msg:getU8()
-			local obtainContainerId = msg:getU16()
+			local obtainContainerId = msg:getItemId()
 			obtainContainers[category] = obtainContainerId
 
 			local found = false
@@ -934,7 +934,7 @@ function registerProtocol()
   registerOpcode(ServerPackets.OpenStashSupply, function(protocol, msg)
     local count = msg:getU16() -- List size
     for i = 1, count do
-      msg:getU16() -- Item client ID
+      msg:getItemId() -- Item client ID
       msg:getU32() -- Item count
     end
 
@@ -957,7 +957,7 @@ function registerProtocol()
 end
 
 function readAddItem(msg)
-	msg:getU16() -- Item client ID
+	msg:getItemId() -- Item client ID
 
 	if g_game.getProtocolVersion() < 1150 then
 		msg:getU8() -- Unmarked
@@ -989,7 +989,7 @@ function readContainerItems(msg, depth)
 
   local itemCount = msg:getU8()
   for i = 1, itemCount do
-    local clientId = msg:getU16()
+    local clientId = msg:getItemId()
     local thingType = g_things.getThingType(clientId, ThingCategoryItem)
     if thingType and thingType:isContainer() then
       readContainerItems(msg, depth + 1)
@@ -1036,7 +1036,7 @@ function readDailyReward(msg)
     local count = msg:getU8()
     for i = 1, count do
       reward.items[#reward.items + 1] = {
-        item = msg:getU16(),
+        item = msg:getItemId(),
         name = msg:getString(),
         oz = msg:getU32()
       }

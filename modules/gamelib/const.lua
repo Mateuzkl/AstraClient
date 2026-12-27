@@ -506,6 +506,7 @@ ExtendedIds = {
   StaffVisuals = 144,
   WheelSkills = 145,
   MonkData = 146,
+  Loyalty = 154,
   Cavebot = 210,
   SmartFollow = 212,
   NpcConversationEnd = 213,

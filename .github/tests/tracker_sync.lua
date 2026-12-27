@@ -179,7 +179,8 @@ ProtocolGame = {
 }
 OutputMessage = {create = function()
   return {values = {}, addU8 = function(self, value) self.values[#self.values + 1] = value end,
-          addU16 = function(self, value) self.values[#self.values + 1] = value end}
+          addU16 = function(self, value) self.values[#self.values + 1] = value end,
+          addItemId = function(self, value) self.values[#self.values + 1] = value end}
 end}
 
 loadSource('mods/game_trackers/classes/bestiary_tracker.lua')

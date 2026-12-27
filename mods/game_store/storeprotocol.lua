@@ -416,7 +416,7 @@ local function parseCatalogCategory(msg)
     else
       rawOffer.basePrice = rawOffer.price
     end
-    rawOffer.eid = msg:getU16()
+    rawOffer.eid = msg:getItemId()
     rawOffer.count = msg:getU16()
     rawOffer.description = msg:getString()
     rawOffer.oftype = msg:getString()

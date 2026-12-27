@@ -57,7 +57,7 @@ local function readOffer(msg)
   return {
     counter = msg:getU32(),
     timestamp = msg:getU32(),
-    itemId = msg:getU16(),
+    itemId = msg:getItemId(),
     itemTier = msg:getU8(),
     amount = msg:getU16(),
     price = msg:getU32(),
@@ -118,7 +118,7 @@ local function parseMarketEnter(msg)
   end
 
   for i = 1, chunkCount do
-    local itemId = msg:getU16()
+    local itemId = msg:getItemId()
     local category = msg:getU8()
     local name = msg:getString()
     local amount = msg:getU16()
@@ -166,7 +166,7 @@ local function parseMarketEnter(msg)
 end
 
 local function parseMarketBrowse(msg)
-  local browseId = msg:getU16()
+  local browseId = msg:getItemId()
   local buyOffers = readOfferList(msg)
   local sellOffers = readOfferList(msg)
 
@@ -182,7 +182,7 @@ local function parseMarketBrowse(msg)
 end
 
 local function parseMarketDetail(msg)
-  local itemId = msg:getU16()
+  local itemId = msg:getItemId()
   local details = {}
   local detailCount = msg:getU8()
   for i = 1, detailCount do
@@ -273,7 +273,7 @@ function MarketProtocol.browse(browseId, tier)
   lastBrowseTier = tier or 0
   local msg = OutputMessage.create()
   msg:addU8(OPCODE_MARKET_BROWSE)
-  msg:addU16(browseId)
+  msg:addItemId(browseId)
   sendMessage(msg)
 end
 
@@ -291,7 +291,7 @@ function MarketProtocol.createOffer(actionType, itemId, tier, amount, price, ano
   local msg = OutputMessage.create()
   msg:addU8(OPCODE_MARKET_CREATE)
   msg:addU8(actionType)
-  msg:addU16(itemId)
+  msg:addItemId(itemId)
   msg:addU16(amount)
   msg:addU32(price)
   msg:addU8(anonymous and 1 or 0)

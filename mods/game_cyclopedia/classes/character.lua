@@ -1493,76 +1493,19 @@ function Character.getExperienceGainRate(player)
 	return totalGainRate, tooltip
 end
 
+-- The level is the total the server uses; the tooltip explains what it is made of.
+local function describeWithProgress(value, baseValue, loyalty, percent)
+	local tooltip, color = Loyalty.describeLevel(value, baseValue, loyalty)
+	local progress = tr("You have %s percent to go", convertSkillPercent(10000 - percent))
+	return value, #tooltip > 0 and (tooltip .. "\n" .. progress) or progress, color
+end
+
 function Character.getSkillValue(player, skill)
-	local tooltip = ''
-	local color = '#bbbbbb'
-	local baseValue = player:getSkillBaseLevel(skill)
-	local loyalty = player:getSkillLoyalty(skill)
-	local value = player:getSkillLevel(skill)
-	local percent = player:getSkillLevelPercent(skill)
-
-	local realBase = baseValue + loyalty
-	local realValue = value + loyalty
-
-	if value > baseValue or (realBase > baseValue) then
-		tooltip = tr("%s = %s", realValue, baseValue)
-		if value > baseValue then
-			tooltip = tr("%s +%s", tooltip, (value - baseValue))
-		    color = "#44ad25"
-		end
-
-		if loyalty > 0 then
-			tooltip = tr("%s (+%s Loyalty)", tooltip, loyalty)
-		end
-	elseif value < baseValue then
-		color = "#c00000"
-		tooltip = (baseValue .. ' ' .. (value - baseValue))
-	else
-		color = "#bbbbbb" -- default
-	end
-
-	if #tooltip == 0 then
-		tooltip = tr("You have %s percent to go", convertSkillPercent(10000 - percent))
-	else
-		tooltip = tr("%s\nYou have %s percent to go", tooltip, convertSkillPercent(10000 - percent))
-	end
-	return realValue, tooltip, color
+	return describeWithProgress(player:getSkillLevel(skill), player:getSkillBaseLevel(skill), player:getSkillLoyalty(skill), player:getSkillLevelPercent(skill))
 end
 
 function Character.getMagicSkillValue(player)
-	local tooltip = ''
-	local color = '#bbbbbb'
-	local baseValue = player:getBaseMagicLevel()
-	local loyalty = player:getMagicLoyalty()
-	local value = player:getMagicLevel()
-	local percent = player:getMagicLevelPercent()
-
-	local realBase = baseValue + loyalty
-	local realValue = value + loyalty
-
-	if value > baseValue or (realBase > baseValue) then
-		tooltip = tr("%s = %s", realValue, baseValue)
-		if value > baseValue then
-			tooltip = tr("%s +%s", tooltip, (value - baseValue))
-		    color = "#44ad25"
-		end
-
-		if loyalty > 0 then
-			tooltip = tr("%s (+%s Loyalty)", tooltip, loyalty)
-		end
-	elseif value < baseValue then
-		color = "#c00000"
-		skill:setTooltip(baseValue .. ' ' .. (value - baseValue))
-	else
-		color = "#bbbbbb" -- default
-	end
-
-	if #tooltip == 0 then
-		tooltip = tr("You have %s percent to go", convertSkillPercent(10000 - percent))
-	else
-		tooltip = tr("%s\nYou have %s percent to go", tooltip, convertSkillPercent(10000 - percent))
-	end
-	return realValue, tooltip, color
+	return describeWithProgress(player:getMagicLevel(), player:getBaseMagicLevel(), player:getMagicLoyalty(), player:getMagicLevelPercent())
 end
 
 function Character.onCyclopediaBaseInformation(playerName, vocation, level, outfit, currentTitle)

@@ -25,6 +25,7 @@
 
 #include "declarations.h"
 #include <framework/luaengine/luaobject.h>
+#include <framework/util/itemid.h>
 
 // @bindclass
 class InputMessage : public LuaObject
@@ -45,6 +46,7 @@ public:
     void setReadPos(uint32 readPos);
     uint8 getU8();
     uint16 getU16();
+    uint32 getItemId() { return readItemId(*this); }
     uint32 getU32();
     uint64 getU64();
     std::string getString();

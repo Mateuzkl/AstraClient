@@ -74,7 +74,7 @@ public:
     void setKnown(bool known) { m_known = known; }
     void setPendingGame(bool pending) { m_pending = pending; }
     void setInventoryItem(Otc::InventorySlot inventory, const ItemPtr& item);
-    void setInventoryCountCache(std::map<std::pair<uint16_t, uint8_t>, uint32_t> counts);
+    void setInventoryCountCache(std::map<std::pair<uint32_t, uint8_t>, uint32_t> counts);
     void invalidateInventoryCountCache(const ItemPtr& item);
     void setVocation(int vocation);
     void setPremium(bool premium);
@@ -119,14 +119,16 @@ public:
     int getBlessings() { return m_blessings; }
     int getTaints() { return m_taints; }
     int getGroupType() { return m_groupType; }
+    // Levels that loyalty adds; the skill and magic levels already include them.
+    void setLoyalty(int magic, const std::vector<int>& skills);
     int getMagicLoyalty() { return m_magicLoyalty; }
     int getSkillLoyalty(uint8_t skill) { return skill < m_skillsLoyalty.size() ? m_skillsLoyalty[skill] : 0; }
     int getMonkPassive() { return m_monkPassive; }
     void setMonkPassive(int monkPassive) { m_monkPassive = monkPassive; }
     std::map<int, int> getMagicBoosts() { return m_magicBoosts; }
     void setMagicBoost(int combatType, int value) { m_magicBoosts[combatType] = value; }
-    uint32_t getInventoryCount(uint16_t itemId, uint8_t upgradeTier = 0);
-    bool hasEquippedItemId(uint16_t itemId, uint8_t upgradeTier = 0);
+    uint32_t getInventoryCount(uint32_t itemId, uint8_t upgradeTier = 0);
+    bool hasEquippedItemId(uint32_t itemId, uint8_t upgradeTier = 0);
     uint64 getResourceValue(int resource);
     uint64 getResourceBalance(int resource) { return getResourceValue(resource); }
     int getBaseExpRate() { return getExperienceRate(Otc::EXP_BASE, 100); }
@@ -222,7 +224,7 @@ private:
     bool m_inMarket = false;
 
     ItemPtr m_inventoryItems[Otc::LastInventorySlot];
-    std::map<std::pair<uint16_t, uint8_t>, uint32_t> m_inventoryCountCache;
+    std::map<std::pair<uint32_t, uint8_t>, uint32_t> m_inventoryCountCache;
     Timer m_idleTimer;
 
     std::vector<int> m_skillsLevel;

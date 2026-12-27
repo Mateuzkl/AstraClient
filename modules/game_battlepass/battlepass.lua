@@ -1020,7 +1020,7 @@ local function readThingValues(msg)
     local count = msg:getU16()
     for i = 1, count do
         values[#values + 1] = {
-            thingId = msg:getU16(),
+            thingId = msg:getItemId(),
             thingName = msg:getString(),
         }
     end
@@ -1050,7 +1050,7 @@ local function readRewardItems(msg)
     local count = msg:getU16()
     for i = 1, count do
         items[#items + 1] = {
-            itemId = msg:getU16(),
+            itemId = msg:getItemId(),
             count = msg:getU16(),
             stuck = readBool(msg),
         }
@@ -1078,7 +1078,7 @@ local function readRewardSteps(msg)
                 rewardId = msg:getU32(),
                 rewardType = msg:getU8(),
                 freeReward = readBool(msg),
-                itemId = msg:getU16(),
+                itemId = msg:getItemId(),
                 count = msg:getU16(),
                 charges = msg:getU16(),
                 stuck = readBool(msg),
@@ -1160,7 +1160,7 @@ local function parseBattlePassShop(msg)
             previewType = msg:getU8(),
             repeatable = readBool(msg),
             purchased = readBool(msg),
-            itemId = msg:getU16(),
+            itemId = msg:getItemId(),
             lookType = msg:getU16(),
             addons = msg:getU8(),
         })

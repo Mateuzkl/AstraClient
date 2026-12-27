@@ -344,26 +344,26 @@ public:
     void applyImbuement(uint8_t slot, uint32_t imbuementId, bool protectionCharm);
     void clearImbuement(uint8_t slot);
     void closeImbuingWindow();
-    void selectImbuementItem(uint16_t itemId, const Position& position, uint8_t stackPos);
+    void selectImbuementItem(uint32_t itemId, const Position& position, uint8_t stackPos);
     void selectImbuementScroll();
     void imbuementDurations(const bool isOpen = false);
 
     // weapon proficiency related
-    void sendWeaponProficiencyAction(uint8_t actionType, uint16_t itemId = 0);
-    void sendWeaponProficiencyApply(uint16_t itemId, const std::vector<uint8_t>& levels, const std::vector<uint8_t>& perkPositions);
-    void sendWeaponProficiencyModifierAction(uint8_t actionType, uint16_t itemId, uint8_t level, uint8_t perkPosition, int8_t offerIndex = -1);
+    void sendWeaponProficiencyAction(uint8_t actionType, uint32_t itemId = 0);
+    void sendWeaponProficiencyApply(uint32_t itemId, const std::vector<uint8_t>& levels, const std::vector<uint8_t>& perkPositions);
+    void sendWeaponProficiencyModifierAction(uint8_t actionType, uint32_t itemId, uint8_t level, uint8_t perkPosition, int8_t offerIndex = -1);
 
     // boss difficulty related
     void sendBossDifficultyAction(uint8_t action, uint16_t difficulty = 0);
 
     // quickloot related
     void sendQuickLoot(uint8_t variant, const ItemPtr& item);
-    void quickLoot(const Position& pos, uint16_t itemId, uint8_t stackpos, bool lootAllCorpses);
+    void quickLoot(const Position& pos, uint32_t itemId, uint8_t stackpos, bool lootAllCorpses);
     void quickLootArea();
-    void requestQuickLootBlackWhiteList(uint8_t filter, uint16_t size, const std::vector<uint16_t>& listedItems);
-    void updateLootWhiteList(bool useWhitelist, const std::vector<uint16_t>& listedItems);
-    void openContainerQuickLoot(uint8_t action, uint8_t category, const Position& pos, uint16_t itemId, uint8_t stackpos, bool useMainAsFallback);
-    void updateLootContainer(uint8_t action, uint8_t category, const Position& pos, uint16_t itemId, uint8_t stackpos);
+    void requestQuickLootBlackWhiteList(uint8_t filter, uint16_t size, const std::vector<uint32_t>& listedItems);
+    void updateLootWhiteList(bool useWhitelist, const std::vector<uint32_t>& listedItems);
+    void openContainerQuickLoot(uint8_t action, uint8_t category, const Position& pos, uint32_t itemId, uint8_t stackpos, bool useMainAsFallback);
+    void updateLootContainer(uint8_t action, uint8_t category, const Position& pos, uint32_t itemId, uint8_t stackpos);
     void removeLootContainer(uint8_t category);
     void removeObtainContainer(uint8_t category);
 

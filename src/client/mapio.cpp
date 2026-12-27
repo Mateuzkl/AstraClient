@@ -21,6 +21,7 @@
  */
 
 #include "map.h"
+#include <framework/util/itemid.h>
 #include "tile.h"
 #include "game.h"
 #include "gameconfig.h"
@@ -145,7 +146,7 @@ void Map::loadOtbm(const std::string& fileName)
                                 break;
                             }
                             case OTBM_ATTR_ITEM: {
-                                addThing(Item::createFromOtb(nodeTile->getU16()), pos);
+                                addThing(Item::createFromOtb(readItemId(*nodeTile)), pos);
                                 break;
                             }
                             default: {
@@ -159,7 +160,7 @@ void Map::loadOtbm(const std::string& fileName)
                         if(unlikely(nodeItem->getU8() != OTBM_ITEM))
                             stdext::throw_exception("invalid item node");
 
-                        ItemPtr item = Item::createFromOtb(nodeItem->getU16());
+                        ItemPtr item = Item::createFromOtb(readItemId(*nodeItem));
                         item->unserializeItem(nodeItem);
 
                         if(item->isContainer()) {
@@ -167,7 +168,7 @@ void Map::loadOtbm(const std::string& fileName)
                                 if(containerItem->getU8() != OTBM_ITEM)
                                     stdext::throw_exception("invalid container item node");
 
-                                ItemPtr cItem = Item::createFromOtb(containerItem->getU16());
+                                ItemPtr cItem = Item::createFromOtb(readItemId(*containerItem));
                                 cItem->unserializeItem(containerItem);
                                 item->addContainerItem(cItem);
                             }
@@ -343,7 +344,7 @@ void Map::saveOtbm(const std::string& fileName)
                                 if(!ground->isContainer() && !ground->isDepot()
                                         && !ground->isDoor() && !ground->isTeleport()) {
                                     root->addU8(OTBM_ATTR_ITEM);
-                                    root->addU16(ground->getServerId());
+                                    writeItemId(*root, ground->getServerId());
                                 } else
                                     ground->serializeItem(root);
                             }
@@ -445,7 +446,7 @@ bool Map::loadOtcm(const std::string& fileName)
 
             int stackPos = 0;
             while(true) {
-                int id = fin->getU16();
+                int id = readItemId(*fin);
 
                 // end of tile
                 if(id == 0xFFFF)
@@ -516,7 +517,7 @@ void Map::saveOtcm(const std::string& fileName)
                     for(const ThingPtr& thing : tile->getThings()) {
                         if(thing->isItem()) {
                             ItemPtr item = thing->static_self_cast<Item>();
-                            fin->addU16(item->getId());
+                            writeItemId(*fin, item->getId());
                             fin->addU8(item->getCountOrSubType());
                         }
                     }
