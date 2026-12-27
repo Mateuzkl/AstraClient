@@ -48,7 +48,8 @@ g_game = {
   closeNpcChannel = function() sent = sent + 1 end
 }
 g_map = { getSpectators = function() return {} end }
-g_clock = { millis = function() return 0 end }
+local now = 0
+g_clock = { millis = function() return now end }
 m_settings = { getOption = function() return false end }
 modules = { game_console = {
   isChatEnabled = function() return true end,
@@ -156,8 +157,33 @@ assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'W
 assert(dialog.visible, 'local greeting did not rearm a dismissed NPC')
 closeNpcDialog()
 onNpcPlayerTalk('hello')
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'Farewell!'))
+assert(not dialog.visible, 'a farewell that crossed the greeting reopened the dialog')
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
 assert(dialog.visible, 'NPC-channel greeting did not rearm a dismissed NPC')
+
+-- Greeting one NPC must not let the late farewell of another one through.
+for _, mode in ipairs({ MessageModes.NpcFrom, MessageModes.NpcFromStartBlock }) do
+  closeNpcDialog()
+  onNpcConversationAttempt('hi')
+  assert(tryHandleNpcDialogMessage('Captain', 0, MessageModes.NpcFrom, 'Welcome!'))
+  local lines = dialog.npcDialogBuffer:getChildCount()
+  assert(tryHandleNpcDialogMessage('Banker', 0, mode, 'Farewell!'))
+  assert(dialog.visible and dialog.npcDialogBuffer:getChildCount() == lines,
+         'greeting an NPC let the farewell of another one replace it')
+  closeNpcDialog()
+  assert(tryHandleNpcDialogMessage('Captain', 0, mode, 'Good bye.'))
+  onNpcConversationAttempt('hi')
+  assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
+  assert(dialog.visible, 'only one farewell may be consumed')
+end
+
+-- An NPC that never says goodbye must still answer a later greeting.
+closeNpcDialog()
+onNpcConversationAttempt('hi')
+now = now + 2000
+assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
+assert(dialog.visible, 'a farewell that never came swallowed a later greeting')
 closeNpcDialog()
 onNpcDialogGameEnd()
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFromStartBlock, 'Welcome!'))

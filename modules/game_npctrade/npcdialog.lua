@@ -15,6 +15,9 @@ local npcDialogPendingMessages = {}
 -- A late 8.60 farewell can use the same mode as a server greeting.
 -- Remember the sender until the player greets again or reconnects.
 local closedNpcDialogs = {}
+-- "hi" does not say which NPC it is for. A farewell still on its way may be
+-- consumed after the greeting, once and only for this long.
+local FAREWELL_WAIT_MS = 2000
 local npcDialogPositioning = false
 local npcDialogFailureRegistered = false
 local npcConversationEndRegistered = false
@@ -629,7 +632,7 @@ function endNpcConversation(farewellAlreadySent)
   npcConversationActive = false
   npcFarewellSent = true
   if npcDialogName then
-    closedNpcDialogs[npcDialogName:lower()] = 'player'
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'player', farewellUntil = g_clock.millis() + FAREWELL_WAIT_MS }
   end
   if not farewellAlreadySent and g_game.isOnline() and modules.game_console and modules.game_console.sendNpcMessage then
     modules.game_console.sendNpcMessage('bye', true)
@@ -650,7 +653,7 @@ local function finishNpcConversationLocally()
   npcConversationActive = false
   npcFarewellSent = true
   if npcDialogName then
-    closedNpcDialogs[npcDialogName:lower()] = 'server'
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'server' }
   end
   hide()
   hideNpcDialog()
@@ -699,7 +702,14 @@ function onNpcDialogTradeClosed()
 end
 
 local function beginNpcConversation()
-  closedNpcDialogs = {}
+  local now, awaiting = g_clock.millis(), {}
+  for name, closed in pairs(closedNpcDialogs) do
+    if closed.farewellUntil and now < closed.farewellUntil then
+      closed.greeted = true
+      awaiting[name] = closed
+    end
+  end
+  closedNpcDialogs = awaiting
   npcConversationActive = true
   npcFarewellSent = false
 end
@@ -753,11 +763,19 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
     return false
   end
 
-  local closedBy = closedNpcDialogs[name:lower()]
-  if closedBy then
+  local closed = closedNpcDialogs[name:lower()]
+  if closed and closed.greeted then
+    closedNpcDialogs[name:lower()] = nil
+    if g_clock.millis() < closed.farewellUntil then
+      return true
+    end
+    closed = nil
+  end
+  if closed then
+    closed.farewellUntil = nil
     -- Consume dismissed replies so Chat:onTalk cannot select the NPC tab.
     -- Keep the normal console fallback for travel and timeout notifications.
-    return closedBy == 'player' or serverStartedConversation
+    return closed.by == 'player' or serverStartedConversation
   end
   if not npcConversationActive and not serverStartedConversation then
     return false

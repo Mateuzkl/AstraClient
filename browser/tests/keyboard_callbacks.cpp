@@ -29,12 +29,25 @@ int main()
     auto keys = astra_browser::createKeyMap();
     const char* navigation[] = {"Insert", "End", "ArrowDown", "PageDown", "ArrowLeft",
                                 "Clear", "ArrowRight", "Home", "ArrowUp", "PageUp"};
+    // The same function that BrowserWindow uses for a key press.
+    const auto press = [](Fw::Key code, const std::string& key, bool repeat = false, bool modified = false) {
+        std::string log;
+        astra_browser::handleKeyDown(code, key, repeat, modified, [&](Fw::Key) { log += "down "; },
+                                     [&](Fw::Key) { log += "up "; }, [&](const std::string& text) { log += text; });
+        return log;
+    };
     for (int i = 0; i <= 9; ++i) {
         const auto digit = std::to_string(i);
         const auto keypad = keys.at("Numpad" + digit);
         assert(astra_browser::isNumpadDigit(keypad, digit));
         assert(!astra_browser::isNumpadDigit(keypad, navigation[i]));
         assert(!astra_browser::isNumpadDigit(keys.at("Digit" + digit), digit));
+        for (const bool repeat : {false, true}) {
+            assert(press(keypad, digit, repeat) == "up " + digit);  // Num Lock on: text, no walking or hotkey.
+            assert(press(keypad, digit, repeat, true) == "up ");
+            assert(press(keypad, navigation[i], repeat) == (repeat ? "" : "down ")); // Num Lock off: as before.
+        }
+        assert(press(keys.at("Digit" + digit), digit) == "down " + digit);
     }
     assert(!astra_browser::isNumpadDigit(keys.at("NumpadEnter"), "Enter"));
     assert(!astra_browser::isNumpadDigit(keys.at("ArrowUp"), "ArrowUp"));
