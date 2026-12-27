@@ -16,10 +16,12 @@ local npcDialogPendingMessages = {}
 -- Remember the sender until the player greets again or reconnects.
 local closedNpcDialogs = {}
 -- "hi" does not say which NPC it is for, so a farewell may still be on its way
--- for this long. The first reply of a closed NPC then waits a moment: another
--- reply, the end of that conversation or another NPC prove it was the farewell.
-local FAREWELL_WAIT_MS = 2000
-local FIRST_REPLY_HOLD_MS = 500
+-- for this long (the server speaks about a second after the "bye").
+local FAREWELL_WAIT_MS = 3000
+-- A farewell comes before the new greeting, as far apart as the "bye" and the
+-- "hi" were. The first reply of a closed NPC waits that long plus this slack:
+-- if nothing follows it, it was the greeting.
+local FIRST_REPLY_SLACK_MS = 500
 local npcDialogPositioning = false
 local npcDialogFailureRegistered = false
 local npcConversationEndRegistered = false
@@ -634,7 +636,7 @@ function endNpcConversation(farewellAlreadySent)
   npcConversationActive = false
   npcFarewellSent = true
   if npcDialogName then
-    closedNpcDialogs[npcDialogName:lower()] = { by = 'player', farewellUntil = g_clock.millis() + FAREWELL_WAIT_MS }
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'player', since = g_clock.millis(), farewellPending = true }
   end
   if not farewellAlreadySent and g_game.isOnline() and modules.game_console and modules.game_console.sendNpcMessage then
     modules.game_console.sendNpcMessage('bye', true)
@@ -655,7 +657,7 @@ local function finishNpcConversationLocally()
   npcConversationActive = false
   npcFarewellSent = true
   if npcDialogName then
-    closedNpcDialogs[npcDialogName:lower()] = { by = 'server', farewellUntil = g_clock.millis() + FAREWELL_WAIT_MS }
+    closedNpcDialogs[npcDialogName:lower()] = { by = 'server', since = g_clock.millis(), farewellPending = true }
   end
   hide()
   hideNpcDialog()
@@ -710,8 +712,8 @@ end
 local function beginNpcConversation()
   local now, awaiting = g_clock.millis(), {}
   for name, closed in pairs(closedNpcDialogs) do
-    if closed.farewellUntil and now < closed.farewellUntil then
-      closed.greeted = true
+    if closed.farewellPending and now < closed.since + FAREWELL_WAIT_MS then
+      closed.greetedAt = closed.greetedAt or now
       awaiting[name] = closed
     end
   end
@@ -771,9 +773,9 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
 
   local key = name:lower()
   local closed = closedNpcDialogs[key]
-  if closed and closed.greeted then
-    if not closed.held and g_clock.millis() < closed.farewellUntil then
-      closed.held = true
+  if closed and closed.greetedAt then
+    if not closed.held and g_clock.millis() < closed.since + FAREWELL_WAIT_MS then
+      closed.held = { mode = mode, text = text }
       scheduleEvent(function()
         if closedNpcDialogs[key] ~= closed then
           return
@@ -782,14 +784,18 @@ function tryHandleNpcDialogMessage(name, _, mode, text)
         if npcConversationActive and (not npcDialogName or npcDialogName:lower() == key) then
           tryHandleNpcDialogMessage(name, nil, mode, text)
         end
-      end, FIRST_REPLY_HOLD_MS)
+      end, closed.greetedAt - closed.since + FIRST_REPLY_SLACK_MS)
       return true
     end
     closedNpcDialogs[key] = nil
+    -- It may also be the first line of a longer greeting: never lose it.
+    if closed.held and npcConversationActive and (not npcDialogName or npcDialogName:lower() == key) then
+      tryHandleNpcDialogMessage(name, nil, closed.held.mode, closed.held.text)
+    end
     closed = nil
   end
   if closed then
-    closed.farewellUntil = nil
+    closed.farewellPending = nil
     -- Consume dismissed replies so Chat:onTalk cannot select the NPC tab.
     -- Keep the normal console fallback for travel and timeout notifications.
     return closed.by == 'player' or serverStartedConversation

@@ -1,7 +1,7 @@
 local dialogScript = assert(arg[1], 'missing npcdialog.lua')
 local events, cancelled = {}, {}
-local function schedule(callback)
-  local event = { callback = callback }
+local function schedule(callback, delay)
+  local event = { callback = callback, delay = delay }
   events[#events + 1] = event
   return event
 end
@@ -169,8 +169,9 @@ local function runEvents()
   end
 end
 local shown = dialog.npcDialogBuffer:getChildCount()
+assert(shown >= 2, 'the first of two quick replies was lost')
 runEvents()
-assert(dialog.npcDialogBuffer:getChildCount() == shown, 'a held farewell was shown after the greeting')
+assert(dialog.npcDialogBuffer:getChildCount() == shown, 'a held reply was shown twice')
 
 -- Greeting one NPC must not let the late farewell of another one through.
 for _, mode in ipairs({ MessageModes.NpcFrom, MessageModes.NpcFromStartBlock }) do
@@ -193,14 +194,16 @@ end
 -- An NPC that never says goodbye must still answer a later greeting.
 closeNpcDialog()
 onNpcConversationAttempt('hi')
-now = now + 2000
+now = now + 3000
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
 assert(dialog.visible, 'a farewell that never came swallowed a later greeting')
 
 -- Even right after closing, the only reply is the greeting and must be shown.
 closeNpcDialog()
+now = now + 800
 onNpcConversationAttempt('hi')
 assert(tryHandleNpcDialogMessage('Banker', 0, MessageModes.NpcFrom, 'Hello!'))
+assert(not dialog.visible and events[#events].delay == 1300, 'the first reply must wait for the gap between bye and hi')
 runEvents()
 assert(dialog.visible, 'a quick greeting stayed hidden')
 
