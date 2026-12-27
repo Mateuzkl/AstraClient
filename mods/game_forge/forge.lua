@@ -266,12 +266,12 @@ local function parseForgeFusion(msg)
   ForgeSystem.onForgeFusion(
     msg:getU8() ~= 0,
     msg:getU8() ~= 0,
-    msg:getU16(),
+    msg:getItemId(),
     msg:getU8(),
-    msg:getU16(),
+    msg:getItemId(),
     msg:getU8(),
     msg:getU8(),
-    msg:getU16(),
+    msg:getItemId(),
     msg:getU8(),
     msg:getU16()
   )
@@ -282,9 +282,9 @@ local function parseForgeTransfer(msg)
   ForgeSystem.onForgeTransfer(
     msg:getU8() ~= 0,
     msg:getU8() ~= 0,
-    msg:getU16(),
+    msg:getItemId(),
     msg:getU8(),
-    msg:getU16(),
+    msg:getItemId(),
     msg:getU8()
   )
 end
