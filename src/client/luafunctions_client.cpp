@@ -975,6 +975,7 @@ void Client::registerLuaFunctions()
     g_lua.bindClassMemberFunction<LocalPlayer>("getBlessings", &LocalPlayer::getBlessings);
     g_lua.bindClassMemberFunction<LocalPlayer>("getTaints", &LocalPlayer::getTaints);
     g_lua.bindClassMemberFunction<LocalPlayer>("getGroupType", &LocalPlayer::getGroupType);
+    g_lua.bindClassMemberFunction<LocalPlayer>("setLoyalty", &LocalPlayer::setLoyalty);
     g_lua.bindClassMemberFunction<LocalPlayer>("getMagicLoyalty", &LocalPlayer::getMagicLoyalty);
     g_lua.bindClassMemberFunction<LocalPlayer>("getSkillLoyalty", &LocalPlayer::getSkillLoyalty);
     g_lua.bindClassMemberFunction<LocalPlayer>("getMonkPassive", &LocalPlayer::getMonkPassive);

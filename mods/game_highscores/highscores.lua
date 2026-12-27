@@ -178,7 +178,11 @@ function onHighscores(worlds, selectedWorld, vocations, selectedVocation, catego
     local color = "#c0c0c0"
     if character then
       widget.rank:setText(character[1])
-      widget.name:setText(character[2])
+      -- Only the loyalty category sends a title.
+      local title = character[8]
+      local name = title and title ~= "" and string.format("%s (%s)", character[2], title) or character[2]
+      widget.name:setText(name)
+      widget.name:setTooltip(name ~= character[2] and name or nil)
       widget.vocation:setText(g_game.getVocationName(character[3]))
       widget.gameworld:setText(short_text(character[4], 8))
       widget.level:setText(character[5])
@@ -189,6 +193,7 @@ function onHighscores(worlds, selectedWorld, vocations, selectedVocation, catego
     else
       widget.rank:setText("")
       widget.name:setText("")
+      widget.name:setTooltip(nil)
       widget.vocation:setText("")
       widget.gameworld:setText("")
       widget.level:setText("")

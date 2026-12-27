@@ -235,6 +235,7 @@ function init()
     onTemporaryBonusChange = onTemporaryBonusChange,
     onBattlePassBonusChange = onBattlePassBonusChange,
     onMagicBoostChange = onMagicBoostChange,
+    onLoyaltyChange = onLoyaltyChange
   })
   connect(g_game, {
     onGameStart = onGameStart,
@@ -317,6 +318,7 @@ function terminate()
     onTemporaryBonusChange = onTemporaryBonusChange,
     onBattlePassBonusChange = onBattlePassBonusChange,
     onMagicBoostChange = onMagicBoostChange,
+    onLoyaltyChange = onLoyaltyChange
   })
   disconnect(g_game, {
     onGameStart = onGameStart,
@@ -557,48 +559,19 @@ function setSkillBase(id, value, baseValue, loyalty)
     end
   end
 
-  if baseValue <= 0 or value < 0 or (baseValue == value) then
-    if percentWidget then
-      local tooltip = ''
-      if loyalty > 0 then
-        tooltip = tr("%s = %s (+%s Loyalty)\n", (baseValue + loyalty), baseValue, loyalty)
-      end
-      local percent = tr('%sYou have %s percent to go%s', tooltip, convertSkillPercent(10000 - (percentWidget:getPercent() * 100), false), additionalTooltip)
-      percentWidget:setTooltip(percent)
-      skill:setTooltip(percent)
-    end
-    return
+  local tooltip = ''
+  if value >= 0 and (baseValue > 0 or loyalty > 0) then
+    local color
+    tooltip, color = Loyalty.describeLevel(value, baseValue, loyalty)
+    widget:setColor(color)
   end
-
-  local realBase = baseValue + loyalty
-  local realValue = value + loyalty
-
-  if value > baseValue or (realBase > baseValue) then
-	  local tooltip = tr("%s = %s", realValue, baseValue)
-	  if value > baseValue then
-		  tooltip = tr("%s +%s", tooltip, (value - baseValue))
-		  widget:setColor('#44ad25') -- green
-	  end
-
-	  if loyalty > 0 then
-		  tooltip = tr("%s (+%s Loyalty)", tooltip, loyalty)
-	  end
-
-    local percentWidget = skill:getChildById('percent')
-    if percentWidget then
-      local percent = tr('You have %s percent to go', convertSkillPercent(10000 - (percentWidget:getPercent() * 100), false))
-      tooltip = tooltip .. '\n' .. percent
-      percentWidget:setTooltip(tooltip .. additionalTooltip)
-    end
-
-    tooltip = tooltip .. additionalTooltip
-    skill:setTooltip(tooltip)
-  elseif value < baseValue then
-    widget:setColor('#c00000') -- red
-    skill:setTooltip(baseValue .. ' ' .. (value - baseValue))
-  else
-    widget:setColor('#bbbbbb') -- default
-    skill:removeTooltip()
+  if percentWidget then
+    local percent = tr('You have %s percent to go', convertSkillPercent(10000 - (percentWidget:getPercent() * 100), false))
+    tooltip = #tooltip > 0 and (tooltip .. '\n' .. percent) or percent
+    percentWidget:setTooltip(tooltip .. additionalTooltip)
+  end
+  if #tooltip > 0 then
+    skill:setTooltip(tooltip .. additionalTooltip)
   end
 end
 
@@ -750,6 +723,7 @@ function refresh()
 
   onExperienceChange(player, player:getExperience())
   onLevelChange(player, player:getLevel(), player:getLevelPercent())
+  onLoyaltyChange(player)
   onHealthChange(player, player:getHealth(), player:getMaxHealth())
   onManaChange(player, player:getMana(), player:getMaxMana())
   onSoulChange(player, player:getSoul())
@@ -999,7 +973,7 @@ function onBaseSpeedChange(localPlayer, baseSpeed)
 end
 
 function onMagicLevelChange(localPlayer, magiclevel, percent)
-  setSkillValue('magiclevel', magiclevel + localPlayer:getMagicLoyalty())
+  setSkillValue('magiclevel', magiclevel)
   if percent ~= nil and type(percent) == 'number' then
     setSkillPercent('magiclevel', percent)
   end
@@ -1011,7 +985,7 @@ function onBaseMagicLevelChange(localPlayer, baseMagicLevel)
 end
 
 function onSkillChange(localPlayer, id, level, percent)
-  setSkillValue('skillId' .. id, (level + localPlayer:getSkillLoyalty(id)))
+  setSkillValue('skillId' .. id, level)
   if percent ~= nil and type(percent) == 'number' then
     setSkillPercent('skillId' .. id, percent)
   end
@@ -1020,6 +994,23 @@ end
 
 function onBaseSkillChange(localPlayer, id, baseLevel)
   setSkillBase('skillId'..id, localPlayer:getSkillLevel(id), baseLevel, localPlayer:getSkillLoyalty(id))
+end
+
+function onLoyaltyChange(localPlayer)
+  local details = Loyalty.get()
+  local widget = skillsWindow:recursiveGetChildById('loyalty')
+  if widget:isExplicitlyVisible() ~= (details ~= nil) then
+    toggleSkill('loyalty', details ~= nil)
+  end
+  if details then
+    setSkillValue('loyalty', comma_value(details.points))
+    widget:setTooltip(Loyalty.describe(details))
+  end
+
+  onBaseMagicLevelChange(localPlayer, localPlayer:getBaseMagicLevel())
+  for id = Skill.Fist, Skill.Fishing do
+    onBaseSkillChange(localPlayer, id, localPlayer:getSkillBaseLevel(id))
+  end
 end
 
 function onExpBoostChange(localPlayer, time, canBuy)

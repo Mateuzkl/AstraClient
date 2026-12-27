@@ -119,6 +119,8 @@ public:
     int getBlessings() { return m_blessings; }
     int getTaints() { return m_taints; }
     int getGroupType() { return m_groupType; }
+    // Levels that loyalty adds; the skill and magic levels already include them.
+    void setLoyalty(int magic, const std::vector<int>& skills);
     int getMagicLoyalty() { return m_magicLoyalty; }
     int getSkillLoyalty(uint8_t skill) { return skill < m_skillsLoyalty.size() ? m_skillsLoyalty[skill] : 0; }
     int getMonkPassive() { return m_monkPassive; }
