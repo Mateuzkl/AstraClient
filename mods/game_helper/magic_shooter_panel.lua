@@ -1989,9 +1989,9 @@ local advancedTargetingShown = false
 -- list on top of that.
 -- All three grew by one 22px row when Follow Friend (checkbox + name field) was
 -- added between Always Chase Opponent and Enable Shooter.
-local TARGETING_HEIGHT_SIMPLE = 204
-local TARGETING_HEIGHT_ADVANCED = 262
-local TARGETING_HEIGHT_ADVANCED_PRIORITY = 302
+local TARGETING_HEIGHT_SIMPLE = 208
+local TARGETING_HEIGHT_ADVANCED = 266
+local TARGETING_HEIGHT_ADVANCED_PRIORITY = 306
 
 local function getAutoTargetModeKey()
   if not magicShooterPanel then getMagicShooterPanel() end
@@ -2130,7 +2130,7 @@ end
 -- nil == attack all monsters.
 function magicShooter.getTargetMonsterTable()
   local helperConfig = _Helper and _Helper.getHelperConfig and _Helper.getHelperConfig()
-  if not helperConfig then return nil end
+  if not helperConfig or helperConfig.attackAllMonsters then return nil end
   return magicShooter.parseTargetMonsterList(helperConfig.targetMonsterList)
 end
 
@@ -2155,6 +2155,55 @@ function magicShooter.loadTargetMonsterList()
     loadedText = helperConfig.targetMonsterList
   end
   targetMonsterInput:setText(loadedText)
+  magicShooter.refreshAttackAll()
+end
+
+-- Shows the saved choice. The list stays written, only locked, while Attack All is on.
+function magicShooter.refreshAttackAll()
+  local helperConfig = _Helper and _Helper.getHelperConfig and _Helper.getHelperConfig()
+  local attackAll = helperConfig ~= nil and helperConfig.attackAllMonsters == true
+  local checkbox = magicShooterPanel:recursiveGetChildById('attackAllMonsters')
+  if checkbox then checkbox:setChecked(attackAll) end
+  for _, id in ipairs({ 'targetMonsterInput', 'applyTargetButton' }) do
+    local widget = magicShooterPanel:recursiveGetChildById(id)
+    if widget then widget:setEnabled(not attackAll) end
+  end
+end
+
+-- Drops the current target when the list no longer allows it.
+local function dropDisallowedTarget()
+  local targetTable = magicShooter.getTargetMonsterTable()
+  local attacking = g_game.getAttackingCreature()
+  if not targetTable or not attacking then return end
+  local rawName = attacking:getName()
+  local strip = _Helper and _Helper.AutoTarget and _Helper.AutoTarget.stripCreatureLevel
+  local name = strip and strip(rawName) or rawName
+  if name and not targetTable[name:lower()] then
+    g_game.cancelAttack()
+    local helperConfig = _Helper and _Helper.getHelperConfig and _Helper.getHelperConfig()
+    if helperConfig then
+      helperConfig.currentLockedTargetId = 0
+    end
+  end
+end
+
+function magicShooter.toggleAttackAll(attackAll)
+  local helperConfig = _Helper and _Helper.getHelperConfig and _Helper.getHelperConfig()
+  -- Also called while the saved choice is being shown.
+  if not magicShooterPanel or not helperConfig or helperConfig.attackAllMonsters == attackAll then return end
+
+  helperConfig.attackAllMonsters = attackAll
+  saveSettings()
+  magicShooter.refreshAttackAll()
+  dropDisallowedTarget()
+
+  if magicShooter.getTargetMonsterTable() then
+    modules.game_textmessage.displayGameMessage("Now attacking only the monsters of your list.")
+  elseif attackAll then
+    modules.game_textmessage.displayGameMessage("Now attacking all monsters.")
+  else
+    modules.game_textmessage.displayGameMessage("Type the monsters to attack and press Apply. With * every monster is attacked.")
+  end
 end
 
 -- Applies whatever is typed in the target input and drops the current target if
@@ -2173,23 +2222,9 @@ function magicShooter.applyTargetMonsterList()
   end
 
   magicShooter.saveTargetMonsterList(text)
+  dropDisallowedTarget()
 
-  local targetTable = magicShooter.parseTargetMonsterList(text)
-  local attacking = g_game.getAttackingCreature()
-  if targetTable and attacking then
-    local rawName = attacking:getName()
-    local strip = _Helper and _Helper.AutoTarget and _Helper.AutoTarget.stripCreatureLevel
-    local name = strip and strip(rawName) or rawName
-    if name and not targetTable[name:lower()] then
-      g_game.cancelAttack()
-      local helperConfig = _Helper and _Helper.getHelperConfig and _Helper.getHelperConfig()
-      if helperConfig then
-        helperConfig.currentLockedTargetId = 0
-      end
-    end
-  end
-
-  if targetTable then
+  if magicShooter.getTargetMonsterTable() then
     modules.game_textmessage.displayGameMessage("Target list applied.")
   else
     modules.game_textmessage.displayGameMessage("Now attacking all monsters.")

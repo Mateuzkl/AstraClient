@@ -76,8 +76,8 @@ LowSupplyAlarmWindow < MainWindow
     !text: tr('Alert In Protect Zone')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
-    width: 160
+    text-offset: 18 0
+    width: 167
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color

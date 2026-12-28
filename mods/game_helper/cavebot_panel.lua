@@ -995,6 +995,12 @@ end
 -- UI Widgets
 local ui = {}
 
+local function updateRecordButton(recording)
+  if not ui.recordButton then return end
+  ui.recordButton:setText(recording and tr('Auto Record: ON') or tr('Auto Record: OFF'))
+  ui.recordButton:setImageSource(recording and '/images/ui/buttons-green' or '/images/ui/buttons-blue')
+end
+
 -- Public state accessors. Other scripts (and the test suite) inspect cavebot
 -- state via these instead of reaching into file-local variables.
 function cavebot.getWaypoints() return waypoints end
@@ -1339,9 +1345,7 @@ function onGameEnd()
   lastRecordPos = nil
   clearWaypointHighlights()
   if ui.recordButton then
-    ui.recordButton:setText(tr('Not Recording'))
-    ui.recordButton:setColor('$var-text-cip-color-white')
-    ui.recordButton:setBackgroundColor('#AA3333')
+    updateRecordButton(false)
   end
   cavebot.refreshSessionList()
 end
@@ -1373,12 +1377,7 @@ function cavebot.stopRecording()
     removeEvent(recordingEvent)
     recordingEvent = nil
     lastRecordPos = nil
-    local btn = ui.recordButton
-    if btn then
-      btn:setText(tr('Not Recording'))
-      btn:setColor('$var-text-cip-color-white')
-      btn:setBackgroundColor('#AA3333')
-    end
+    updateRecordButton(false)
     modules.game_textmessage.displayStatusMessage(tr('Cavebot recording stopped.'))
     cavebot.updateMinimapProgress()
     local player = g_game.getLocalPlayer()
@@ -1391,18 +1390,13 @@ function cavebot.isRecording()
 end
 
 function cavebot.toggleRecording()
-  local btn = ui.recordButton
   if recordingEvent then
     cavebot.stopRecording()
   else
     -- A new recording session must start from the player's current position,
     -- not from the final position retained by a previous session.
     lastRecordPos = nil
-    if btn then
-      btn:setText(tr('Recording'))
-      btn:setColor('$var-text-cip-color-white')
-      btn:setBackgroundColor('#33AA33')
-    end
+    updateRecordButton(true)
     modules.game_textmessage.displayStatusMessage(tr('Cavebot recording started.'))
     cavebot.autoRecord()
   end
@@ -3121,13 +3115,8 @@ function cavebot.doToggle(state)
     btn = helperWindow:recursiveGetChildById('cavebotToggleButton')
   end
   if btn then
-    if MACHINE_STATE.isRunning then
-      btn:setText(tr('On'))
-      btn:setColor('#AAFFAA') -- Greenish
-    else
-      btn:setText(tr('Off'))
-      btn:setColor('#FFAAAA') -- Reddish
-    end
+    btn:setText(MACHINE_STATE.isRunning and tr('On') or tr('Off'))
+    btn:setImageSource(MACHINE_STATE.isRunning and '/images/ui/buttons-green' or '/images/ui/buttons-red')
   end
 
   -- Sincronizar com shortcut panel
@@ -3856,6 +3845,14 @@ function cavebot.walkerTick()
     MACHINE_STATE.lastStatus = 'Player nearby - skipping fight'
   elseif defaultConfig.dynamicLure and lureSuppressed then
     MACHINE_STATE.lastStatus = string.format('Dynamic lure %d/%d', MACHINE_UTILS.monsterCount, lureTarget)
+  end
+  -- The Auto Loot finishes the corpses around before the route goes on. This wait is not
+  -- a freeze, so the stuck recovery must not count it.
+  if _Helper.AutoLoot and _Helper.AutoLoot.isHolding() then
+    MACHINE_STATE.lastFreeze = 0
+    MACHINE_STATE.lastStatus = 'Looting'
+    updateDebugHud(playerPos)
+    return
   end
   updateDebugHud(playerPos)
 

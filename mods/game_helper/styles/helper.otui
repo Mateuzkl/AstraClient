@@ -295,7 +295,7 @@ HealingPanel < Panel
         anchors.left: parent.left
         !text: tr('Spell Healing')
         font: $var-main-font
-        color: $var-text-color
+        color: #d7b46a
         text-auto-resize: true
 
       UIButton
@@ -534,7 +534,7 @@ HealingPanel < Panel
         anchors.left: parent.left
         !text: tr('Potion Healing')
         font: $var-main-font
-        color: $var-text-color
+        color: #d7b46a
         text-auto-resize: true
 
       UIButton
@@ -772,7 +772,7 @@ HealingPanel < Panel
       margin-top: 5
       !text: tr('Mana Training')
       font: $var-main-font
-      color: $var-text-color
+      color: #d7b46a
       text-auto-resize: true
     UIButton
       id: spellTrainingButton0
@@ -785,14 +785,14 @@ HealingPanel < Panel
       !tooltip: tr('Click to select a Spell')
     CheckBox
       id: enableTraining0
-      width: 60
+      width: 67
       anchors.top: prev.top
       anchors.left: spellTrainingButton0.right
       !text: tr('Enable')
       margin-left: 5
       font: $var-main-font
       color: $var-text-color
-      text-offset: 13 0
+      text-offset: 18 0
       change-cursor-image: false
       $hover !disabled:
         color: $var-text-cip-color
@@ -844,7 +844,7 @@ HealingPanel < Panel
 
     CheckBox
       id: enableNamedSio
-      width: 185
+      width: 192
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 6
@@ -852,7 +852,7 @@ HealingPanel < Panel
       !text: tr('Auto Heal Friend')
       font: $var-main-font
       color: $var-text-color
-      text-offset: 13 0
+      text-offset: 18 0
       change-cursor-image: false
       @onCheckChange: modules.game_helper.onNamedSioEnabled(self:isChecked())
       $hover !disabled:
@@ -999,14 +999,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableFriendKnight
-        width: 110
+        width: 117
         anchors.top: headerVoc.bottom
         anchors.left: parent.left
         margin-top: 8
         !text: tr('Knight')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocFriend('knight', self:isChecked())
       ComboBox
@@ -1039,14 +1039,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableFriendPaladin
-        width: 110
+        width: 117
         anchors.top: enableFriendKnight.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Paladin')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocFriend('paladin', self:isChecked())
       ComboBox
@@ -1079,14 +1079,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableFriendSorcerer
-        width: 110
+        width: 117
         anchors.top: enableFriendPaladin.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Sorcerer')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocFriend('sorcerer', self:isChecked())
       ComboBox
@@ -1119,14 +1119,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableFriendDruid
-        width: 110
+        width: 117
         anchors.top: enableFriendSorcerer.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Druid')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocFriend('druid', self:isChecked())
       ComboBox
@@ -1159,14 +1159,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableFriendMonk
-        width: 110
+        width: 117
         anchors.top: enableFriendDruid.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Monk')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocFriend('monk', self:isChecked())
       ComboBox
@@ -1257,14 +1257,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableGranSioKnight
-        width: 110
+        width: 117
         anchors.top: headerVoc.bottom
         anchors.left: parent.left
         margin-top: 8
         !text: tr('Knight')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocGranSio('knight', self:isChecked())
       ComboBox
@@ -1297,14 +1297,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableGranSioPaladin
-        width: 110
+        width: 117
         anchors.top: enableGranSioKnight.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Paladin')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocGranSio('paladin', self:isChecked())
       ComboBox
@@ -1337,14 +1337,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableGranSioSorcerer
-        width: 110
+        width: 117
         anchors.top: enableGranSioPaladin.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Sorcerer')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocGranSio('sorcerer', self:isChecked())
       ComboBox
@@ -1377,14 +1377,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableGranSioDruid
-        width: 110
+        width: 117
         anchors.top: enableGranSioSorcerer.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Druid')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocGranSio('druid', self:isChecked())
       ComboBox
@@ -1417,14 +1417,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableGranSioMonk
-        width: 110
+        width: 117
         anchors.top: enableGranSioDruid.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Monk')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocGranSio('monk', self:isChecked())
       ComboBox
@@ -1515,14 +1515,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableMasResKnight
-        width: 110
+        width: 117
         anchors.top: headerVoc.bottom
         anchors.left: parent.left
         margin-top: 8
         !text: tr('Knight')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocMasRes('knight', self:isChecked())
       ComboBox
@@ -1555,14 +1555,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableMasResPaladin
-        width: 110
+        width: 117
         anchors.top: enableMasResKnight.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Paladin')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocMasRes('paladin', self:isChecked())
       ComboBox
@@ -1595,14 +1595,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableMasResSorcerer
-        width: 110
+        width: 117
         anchors.top: enableMasResPaladin.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Sorcerer')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocMasRes('sorcerer', self:isChecked())
       ComboBox
@@ -1635,14 +1635,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableMasResDruid
-        width: 110
+        width: 117
         anchors.top: enableMasResSorcerer.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Druid')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocMasRes('druid', self:isChecked())
       ComboBox
@@ -1675,14 +1675,14 @@ HealingPanel < Panel
 
       CheckBox
         id: enableMasResMonk
-        width: 110
+        width: 117
         anchors.top: enableMasResDruid.bottom
         anchors.left: parent.left
         margin-top: 9
         !text: tr('Monk')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         @onCheckChange: modules.game_helper.onEnableVocMasRes('monk', self:isChecked())
       ComboBox
@@ -1715,14 +1715,14 @@ HealingPanel < Panel
 
       CheckBox
         id: masResExtended
-        width: 200
+        width: 207
         anchors.top: enableMasResMonk.bottom
         anchors.left: parent.left
         margin-top: 12
         !text: tr('Extended Area (4x4)')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         change-cursor-image: false
         !tooltip: tr('Enable if your spell has an enlarged area (4x4 instead of 3x3)')
         @onCheckChange: modules.game_helper.onMasResExtendedChange(self:isChecked())

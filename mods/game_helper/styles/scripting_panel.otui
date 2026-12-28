@@ -83,6 +83,8 @@ ScriptingSlotRow < Panel
     margin-left: 10
     margin-right: 12
     height: 22
+    padding-top: 4
+    padding-left: 5
     max-length: 40
     font: $var-main-font
     color: $var-text-color

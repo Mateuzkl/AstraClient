@@ -227,7 +227,7 @@ CavebotPanel < Panel
           !text: tr('Scripts')
           anchors.top: parent.top
           anchors.horizontalCenter: parent.horizontalCenter
-          color: #AAAAAA
+          color: #d7b46a
 
         Panel
           id: sessionsBorder
@@ -243,7 +243,7 @@ CavebotPanel < Panel
             id: sessionsList
             anchors.fill: parent
             margin: 2
-            margin-bottom: 109
+            margin-bottom: 111
             vertical-scrollbar: sessionsScrollBar
             focusable: false
 
@@ -329,9 +329,12 @@ CavebotPanel < Panel
             height: 20
             @onClick: modules.game_helper.cavebot.openSettings()
 
-          QtButton
+          Button
             id: recordButton
-            !text: tr('Not Recording')
+            !text: tr('Auto Record: OFF')
+            font: $var-main-font
+            color: $var-text-color
+            image-source: /images/ui/buttons-blue
             !tooltip: tr('Toggles automatic recording of movements and actions.')
             anchors.bottom: parent.bottom
             anchors.left: parent.left
@@ -339,7 +342,7 @@ CavebotPanel < Panel
             margin-left: 2
             margin-right: 2
             margin-bottom: 2
-            height: 20
+            height: 22
             @onClick: modules.game_helper.cavebot.toggleRecording()
 
       Panel
@@ -355,7 +358,7 @@ CavebotPanel < Panel
           !text: tr('Waypoints')
           anchors.top: parent.top
           anchors.horizontalCenter: parent.horizontalCenter
-          color: #AAAAAA
+          color: #d7b46a
 
         Panel
           id: configBorder

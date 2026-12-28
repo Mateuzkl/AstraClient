@@ -370,6 +370,30 @@ local HOTKEY_DEFS = {
       end
     end,
   },
+  {
+    type = "Enable/Disable Auto Loot",
+    codeKey = "autoLootHotkeyCode",
+    funcKey = "autoLootHotkeyFunc",
+    makeToggle = function()
+      return function()
+        if not canExecuteHelperHotkey() then return end
+        _Helper.AutoLoot.setEnabled(not _Helper.AutoLoot.isEnabled())
+      end
+    end,
+  },
+  {
+    type = "Change Looting Preset",
+    codeKey = "lootPresetHotkeyCode",
+    funcKey = "lootPresetHotkeyFunc",
+    makeToggle = function()
+      return function()
+        if not canExecuteHelperHotkey() then return end
+        local pm = modules.game_helper and modules.game_helper.presetManager
+        local ctx = pm and pm.getLootContext()
+        if ctx then pm.togglePreset(ctx, nil, false) end
+      end
+    end,
+  },
 }
 
 hotkeyManager.HOTKEY_DEFS = HOTKEY_DEFS

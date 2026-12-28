@@ -150,6 +150,7 @@ local namedSioPanel = nil
 local equipPanelContainer = nil
 local cavebotPanel = nil
 local timerPanelContainer = nil
+local lootingPanelContainer = nil
 local scriptingPanel = nil
 local settingsPanel = nil
 local mouseGrabberWidget = nil
@@ -951,7 +952,21 @@ local function applyMobileHelperCleanLayout()
 end
 
 -- Same size as in helper_window.otui
-local HELPER_WIDTH, HELPER_HEIGHT = 760, 480
+local HELPER_WIDTH, HELPER_HEIGHT = 850, 480
+
+-- Every tab gets the room of its own text plus the same margin, so the gaps are equal.
+local function fitTabs(bar, available)
+  local buttons = bar:getChildren()
+  if #buttons == 0 then return end
+  local widths, used = {}, #buttons
+  for index, button in ipairs(buttons) do
+    local label = button:getFirstChild()
+    widths[index] = label and label:getMarginLeft() + label:getTextSize().width or button:getWidth()
+    used = used + widths[index]
+  end
+  local extra = math.max(0, math.floor((available - used) / #buttons))
+  for index, button in ipairs(buttons) do button:setWidth(widths[index] + extra) end
+end
 
 local function fitHelperWindow()
   if not helper then return end
@@ -959,17 +974,14 @@ local function fitHelperWindow()
   if root:getWidth() <= 0 or root:getHeight() <= 0 then return end
   if isMobileWebHelper() then
     applyMobileHelperCleanLayout()
-    -- Keep the full native desktop layout so ALL 8 tabs (including Shooter & Scripts) have ZERO overlap!
+    -- Keep the full native desktop layout so ALL tabs (including Shooter & Scripts) have ZERO overlap!
     -- The proportional WebGL modal viewport scales it cleanly to fit any phone screen 100% centered.
     local targetW, targetH = HELPER_WIDTH, HELPER_HEIGHT
     helper:setSize({ width = targetW, height = targetH })
     local bar = helper:recursiveGetChildById('optionsTabBar')
     if bar and #bar:getChildren() > 0 then
       local barW = math.max(200, targetW - 24)
-      local width = math.floor((barW - 2) / #bar:getChildren()) - 1
-      for _, button in ipairs(bar:getChildren()) do
-        button:setWidth(width)
-      end
+      fitTabs(bar, barW - 2)
     end
     if modules.client_mobile and modules.client_mobile.syncModalViewport then
       modules.client_mobile.syncModalViewport()
@@ -986,8 +998,7 @@ local function fitHelperWindow()
     y = math.max(34, math.floor((root:getHeight() - helper:getHeight()) / 2)) })
   local bar = helper:recursiveGetChildById('optionsTabBar')
   if bar then
-    local width = math.floor((bar:getWidth() - 1) / #bar:getChildren()) - 1
-    for _, button in ipairs(bar:getChildren()) do button:setWidth(width) end
+    fitTabs(bar, bar:getWidth() - 1)
   end
   helper:bindRectToParent()
 end
@@ -1065,6 +1076,7 @@ function init()
     g_ui.importStyle('styles/timer_panel')
     g_ui.importStyle('styles/cavebot_panel')
     g_ui.importStyle('styles/cavebot_settings')
+    g_ui.importStyle('styles/looting_panel')
     g_ui.importStyle('styles/scripting_panel')
     g_ui.importStyle('styles/scripting_modal')
     helper = g_ui.loadUI('helper_window', g_ui.getRootWidget())
@@ -1159,6 +1171,10 @@ function init()
           modules.game_helper.timerPanel.init(timerPanelContainer)
         end
       end
+    end
+    lootingPanelContainer = helperContentPanel:recursiveGetChildById('lootingPanelContainer')
+    if lootingPanelContainer then
+      modules.game_helper.lootingPanel.init(lootingPanelContainer)
     end
     scriptingPanel = helperContentPanel:getChildById('scriptingPanel') or helperContentPanel:recursiveGetChildById('scriptingPanel')
     if scriptingPanel and modules.game_helper and modules.game_helper.scripting then
@@ -1308,6 +1324,10 @@ function terminate()
   player = nil
   lastPlayerName = nil
   activeOnlinePlayerName = nil
+
+  _Helper.AutoLoot.onLogout()
+  modules.game_helper.lootingPanel.terminate()
+  lootingPanelContainer = nil
 
   if modules.game_helper and modules.game_helper.scripting then
     modules.game_helper.scripting.terminate()
@@ -1497,6 +1517,7 @@ local helperMenuIds = {
   'equipMenu',
   'cavebotMenu',
   'timerMenu',
+  'lootingMenu',
   'scriptingMenu',
   'settingsFolderMenu',
 }
@@ -1909,7 +1930,8 @@ function helperCycleEvent()
   -- there is no target to chase in the first place.
   if helperConfig and helperConfig.alwaysChaseOpponent and g_game.isOnline() then
     local cavebot = modules.game_helper and modules.game_helper.cavebot
-    local suppressed = cavebot and cavebot.isCombatSuppressed and cavebot.isCombatSuppressed()
+    local suppressed = _Helper.AutoLoot.isBusy() or
+      (cavebot and cavebot.isCombatSuppressed and cavebot.isCombatSuppressed())
     -- Spelled out rather than `suppressed and DontChase or ChaseOpponent`:
     -- DontChase is 0, and that idiom only happens to work because Lua counts 0
     -- as truthy. Not worth leaving as a trap.
@@ -2127,6 +2149,8 @@ function offline()
     helperEvents.helperCycleEvent = nil
   end
 
+  _Helper.AutoLoot.onLogout()
+
   -- Parar cycle event do Auto Haste
   if _Helper.AutoHaste and _Helper.AutoHaste.onLogout then
     _Helper.AutoHaste.onLogout()
@@ -2249,6 +2273,7 @@ _Helper.setHelperAutomaticFunctionsEnabled = function(value)
     helperConfig.helperAutomaticFunctionsEnabled = helperAutomaticFunctionsEnabled
   end
   helperDebug("helper state set enabled=" .. tostring(helperAutomaticFunctionsEnabled))
+  _Helper.AutoLoot.refresh()
 end
 
 -- NOTA: _Helper.saveSettings é definido APÓS a função saveSettings() (linha ~4755)
@@ -2581,6 +2606,7 @@ function loadMenu(menuId)
     equipMenu = "equipMenu",
     cavebotMenu = 'cavebotMenu',
     timerMenu = "timerMenu",
+    lootingMenu = "lootingMenu",
     scriptingMenu = "scriptingMenu",
     settingsFolderMenu = "settingsFolderMenu",
   }
@@ -2622,6 +2648,7 @@ function loadMenu(menuId)
   if equipPanelContainer then equipPanelContainer:hide() end
   if cavebotPanel then cavebotPanel:hide() end
   if timerPanelContainer then timerPanelContainer:hide() end
+  if lootingPanelContainer then lootingPanelContainer:hide() end
   if scriptingPanel then scriptingPanel:hide() end
   if settingsPanel then settingsPanel:hide() end
 
@@ -2853,6 +2880,11 @@ function loadMenu(menuId)
     if cavebotPanel then cavebotPanel:hide() end
     if timerPanelContainer then timerPanelContainer:show(true) end
     if settingsPanel then settingsPanel:hide() end
+  elseif menuId == 'lootingMenu' then
+    if lootingPanelContainer then
+      lootingPanelContainer:show(true)
+      modules.game_helper.lootingPanel.refresh()
+    end
   elseif menuId == 'scriptingMenu' then
     if scriptingPanel then scriptingPanel:show(true) end
   elseif menuId == 'settingsFolderMenu' then
@@ -5122,6 +5154,8 @@ end
 eventTable.checkAutoTarget.action = checkAutoTarget
 
 function checkFollowFriend()
+  -- Both move the character: the corpses first, then back to the friend.
+  if _Helper.AutoLoot.isHolding() then return end
   _Helper.FollowFriend.check()
 end
 
@@ -5892,6 +5926,10 @@ function onLoadHelperData()
     helperConfig.scriptingScripts = modules.game_helper.scripting.getConfig()
   end
 
+  modules.game_helper.lootingPanel.loadPresets()
+  modules.game_helper.lootingPanel.refresh()
+  _Helper.AutoLoot.refresh()
+
   -- Sincronizar shortcut panel com os dados carregados
   _Helper.Shortcut.syncPanelState()
 
@@ -6080,6 +6118,7 @@ function loadSettings()
       ignoreMonsterList      = "",
       priorityMonsterList    = "",
       targetMonsterList      = "*",
+      attackAllMonsters      = true,
       scriptingScripts      = {},
     }
     _Helper.HotkeyManager.restoreAll(savedHotkeys)
@@ -6376,9 +6415,15 @@ function loadSettings()
   if helperConfig.targetMonsterList == nil or helperConfig.targetMonsterList == "" then
     helperConfig.targetMonsterList = "*"
   end
+  -- Profiles from before the Attack All checkbox: "*" was the only way to say it.
+  if type(helperConfig.attackAllMonsters) ~= "boolean" then
+    helperConfig.attackAllMonsters = modules.game_helper.magicShooter.parseTargetMonsterList(helperConfig.targetMonsterList) == nil
+  end
   if helperConfig.priorityMonsterList == nil then
     helperConfig.priorityMonsterList = ""
   end
+
+  _Helper.AutoLoot.ensureConfig(helperConfig)
 
   -- Initialize quiverRefill defaults if not present
   if not helperConfig.quiverRefill then
@@ -6937,6 +6982,7 @@ local function setHelperEnabled(enabled, source, loadConfig)
   if helperConfig then
     helperConfig.helperAutomaticFunctionsEnabled = helperAutomaticFunctionsEnabled
   end
+  _Helper.AutoLoot.refresh()
 
   if helper then
     botStatus()
@@ -7003,7 +7049,7 @@ function botStatus()
     helperStatusLabel:setColor("#3acb3a")
     if setKeyButton then
       setKeyButton:setText("On")
-      setKeyButton:setColor("#3acb3a")
+      setKeyButton:setImageSource("/images/ui/buttons-green")
     end
   else
     if helperStatus then
@@ -7014,7 +7060,7 @@ function botStatus()
     helperStatusLabel:setColor("#d94a3a")
     if setKeyButton then
       setKeyButton:setText("Off")
-      setKeyButton:setColor("#d94a3a")
+      setKeyButton:setImageSource("/images/ui/buttons-red")
     end
   end
 
@@ -7035,6 +7081,7 @@ function toggleNextWindow()
     "equipMenu",
     "cavebotMenu",
     "timerMenu",
+    "lootingMenu",
   }
 
   local selectedIndex = nil

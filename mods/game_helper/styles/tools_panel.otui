@@ -41,11 +41,11 @@ ToolsPanel < Panel
       anchors.top: staminaFoodButton0.top
       anchors.left: staminaFoodButton0.right
       margin-left: 5
-      width: 60
+      width: 67
       !text: tr('Enable')
       color: $var-text-color
       font: $var-main-font
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: toggleAutoStamina(self:isChecked())
     Label
       id: staminaThresholdLabel
@@ -97,11 +97,11 @@ ToolsPanel < Panel
       anchors.top: paralyzeCureButton0.top
       anchors.left: paralyzeCureButton0.right
       margin-left: 5
-      width: 60
+      width: 67
       !text: tr('Enable')
       color: $var-text-color
       font: $var-main-font
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: toggleParalyzeCure(self:isChecked())
 
   Panel
@@ -132,23 +132,23 @@ ToolsPanel < Panel
       margin: 7 8 7 8
       CheckBox
         id: autoPartyInvite
-        width: 145
+        width: 152
         anchors.top: parent.top
         anchors.left: parent.left
         !text: tr('Party Invite')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleAutoPartyInvite(self:isChecked())
       CheckBox
         id: autoPartyAccept
-        width: 125
+        width: 132
         anchors.top: parent.top
         anchors.left: parent.horizontalCenter
         !text: tr('Party Accept')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleAutoPartyAccept(self:isChecked())
       Label
         anchors.top: autoPartyInvite.bottom
@@ -194,14 +194,14 @@ ToolsPanel < Panel
         @onTextChange: modules.game_helper.tools.updateAutoPartySettings()
       CheckBox
         id: antiIdle
-        width: 125
+        width: 132
         anchors.verticalCenter: autoPartyPlayer2.verticalCenter
         anchors.left: parent.horizontalCenter
         !text: tr('Anti Idle')
         !tooltip: tr('After 5 minutes without moving or turning, rotates the character every 15 seconds.')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleAntiIdle(self:isChecked())
       TextEdit
         id: autoPartyPlayer3
@@ -223,14 +223,14 @@ ToolsPanel < Panel
         @onTextChange: modules.game_helper.tools.updateAutoPartySettings()
       CheckBox
         id: showLookItemId
-        width: 125
+        width: 132
         anchors.verticalCenter: autoPartyPlayer4.verticalCenter
         anchors.left: parent.horizontalCenter
         !text: tr('Look Item ID')
         !tooltip: tr('Adds a separate Item ID message to Server Log whenever you look at an item.')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleShowLookItemId(self:isChecked())
 
   Panel
@@ -257,9 +257,9 @@ ToolsPanel < Panel
       anchors.left: parent.left
       margin-top: 8
       margin-left: 10
-      width: 120
+      width: 127
       !text: tr('Show Bot HUD')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     Label
       id: botHudSizeLabel
@@ -286,9 +286,9 @@ ToolsPanel < Panel
       anchors.left: parent.left
       margin-top: 8
       margin-left: 10
-      width: 120
+      width: 127
       !text: tr('Cavebot')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowTargeting
@@ -296,9 +296,9 @@ ToolsPanel < Panel
       anchors.left: parent.horizontalCenter
       margin-left: -10
       margin-top: 8
-      width: 120
+      width: 127
       !text: tr('Targeting')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowEquipment
@@ -306,9 +306,9 @@ ToolsPanel < Panel
       anchors.left: parent.left
       margin-top: 6
       margin-left: 10
-      width: 120
+      width: 127
       !text: tr('Equipment')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowTimers
@@ -316,9 +316,9 @@ ToolsPanel < Panel
       anchors.left: parent.horizontalCenter
       margin-left: -10
       margin-top: 6
-      width: 120
+      width: 127
       !text: tr('Timers')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowHaste
@@ -326,9 +326,9 @@ ToolsPanel < Panel
       anchors.left: parent.left
       margin-top: 6
       margin-left: 10
-      width: 130
+      width: 137
       !text: tr('Haste / Mana')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowPlayer
@@ -336,9 +336,9 @@ ToolsPanel < Panel
       anchors.left: parent.horizontalCenter
       margin-left: -10
       margin-top: 6
-      width: 120
+      width: 127
       !text: tr('Player Stats')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowAutomation
@@ -346,9 +346,9 @@ ToolsPanel < Panel
       anchors.left: parent.left
       margin-top: 6
       margin-left: 10
-      width: 120
+      width: 127
       !text: tr('Automation')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
     CheckBox
       id: hudShowWaypoints
@@ -356,9 +356,9 @@ ToolsPanel < Panel
       anchors.left: parent.horizontalCenter
       margin-left: -10
       margin-top: 6
-      width: 145
+      width: 152
       !text: tr('Waypoint Markers')
-      text-offset: 13 0
+      text-offset: 18 0
       @onCheckChange: modules.game_helper.tools.updateBotHudSettings()
 
   // Third Panel - Paladin Only (Quiver Refill)
@@ -444,14 +444,14 @@ ToolsPanel < Panel
         text-align: center
       CheckBox
         id: enableQuiverRefill
-        width: 100
+        width: 107
         anchors.top: quiverAmmoItem.bottom
         anchors.left: parent.left
         !text: tr('Enable')
         margin-top: 8
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleQuiverRefill(self:isChecked())
         change-cursor-image: false
         $hover !disabled:
@@ -495,14 +495,14 @@ ToolsPanel < Panel
       // Utamo Vita Row
       CheckBox
         id: enableUtamoVita
-        width: 140
+        width: 147
         anchors.top: parent.top
         anchors.left: parent.left
         margin-top: 3
         !text: tr('Utamo Vita HP <')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleUtamoVita(self:isChecked())
         change-cursor-image: false
         $hover !disabled:
@@ -527,14 +527,14 @@ ToolsPanel < Panel
       // Exana Vita Row
       CheckBox
         id: enableExanaVita
-        width: 140
+        width: 147
         anchors.top: enableUtamoVita.bottom
         anchors.left: parent.left
         margin-top: 8
         !text: tr('Exana Vita HP >')
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: modules.game_helper.tools.toggleExanaVita(self:isChecked())
         change-cursor-image: false
         $hover !disabled:

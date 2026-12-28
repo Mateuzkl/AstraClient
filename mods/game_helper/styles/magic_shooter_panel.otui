@@ -30,7 +30,7 @@ ConditionSettingsWindow < MainWindow
         text: Cast If Trapped
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         anchors.left: parent.left
         anchors.right: castIfTrappedHelp.left
         anchors.verticalCenter: parent.verticalCenter
@@ -51,7 +51,7 @@ ConditionSettingsWindow < MainWindow
         text: Cast If Count Lower Than
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         anchors.left: parent.left
         anchors.right: countLowerThanHelp.left
         anchors.verticalCenter: parent.verticalCenter
@@ -72,7 +72,7 @@ ConditionSettingsWindow < MainWindow
         text: Cast On Foot
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         anchors.left: parent.left
         anchors.right: selfCastHelp.left
         anchors.verticalCenter: parent.verticalCenter
@@ -93,7 +93,7 @@ ConditionSettingsWindow < MainWindow
         text: Extended Area
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         anchors.left: parent.left
         anchors.right: extendedAreaHelp.left
         anchors.verticalCenter: parent.verticalCenter
@@ -114,7 +114,7 @@ ConditionSettingsWindow < MainWindow
         text: Extended Area 2
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         anchors.left: parent.left
         anchors.right: extendedArea2Help.left
         anchors.verticalCenter: parent.verticalCenter
@@ -135,7 +135,7 @@ ConditionSettingsWindow < MainWindow
         text: Force Spell On Target
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         anchors.left: parent.left
         anchors.right: forceOnTargetHelp.left
         anchors.verticalCenter: parent.verticalCenter
@@ -170,7 +170,7 @@ MagicShooterPanel < Panel
       anchors.top: parent.top
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 1
-      !text: tr('TARGETING & SPELL RULES')
+      !text: tr('Targeting & Spell Rules')
       font: $var-main-font
       color: #d7b46a
       text-auto-resize: true
@@ -201,7 +201,7 @@ MagicShooterPanel < Panel
         anchors.top: parent.top
         anchors.left: parent.left
         margin-top: 3
-        text: ACTION
+        text: Action
         font: $var-main-font
         color: #c8c8c8
 
@@ -221,7 +221,7 @@ MagicShooterPanel < Panel
         margin-top: 1
         text: Spell
         font: $var-main-font
-        color: #666666
+        color: #aaaaaa
         text-auto-resize: true
 
       UIButton
@@ -240,7 +240,7 @@ MagicShooterPanel < Panel
         margin-top: 1
         text: Rune
         font: $var-main-font
-        color: #666666
+        color: #aaaaaa
         text-auto-resize: true
 
       Label
@@ -297,7 +297,7 @@ MagicShooterPanel < Panel
           anchors.top: parent.top
           margin-top: 15
           margin-left: 7
-          !text: tr('MONSTERS')
+          !text: tr('Monsters')
           width: 70
           font: $var-main-font
           color: #d0d0d0
@@ -308,7 +308,7 @@ MagicShooterPanel < Panel
           anchors.left: creaturesCombo.left
           anchors.bottom: creaturesCombo.top
           margin-bottom: 2
-          !text: tr('COUNT')
+          !text: tr('Count')
           font: $var-main-font
           color: #d0d0d0
           !tooltip: tr('Monster threshold: N+ means at least N; N- means at most N.')
@@ -362,7 +362,7 @@ MagicShooterPanel < Panel
           anchors.left: hpMinInput.left
           anchors.bottom: hpMinInput.top
           margin-bottom: 2
-          !text: tr('HP MIN %%')
+          !text: tr('HP min %%')
           font: $var-main-font
           color: #d0d0d0
           !tooltip: tr('Minimum MONSTER health percentage.')
@@ -385,7 +385,7 @@ MagicShooterPanel < Panel
           anchors.left: hpMaxInput.left
           anchors.bottom: hpMaxInput.top
           margin-bottom: 2
-          !text: tr('HP MAX %%')
+          !text: tr('HP max %%')
           font: $var-main-font
           color: #d0d0d0
           !tooltip: tr('Maximum MONSTER health percentage.')
@@ -397,7 +397,7 @@ MagicShooterPanel < Panel
           anchors.bottom: parent.bottom
           margin-left: 7
           margin-bottom: 15
-          !text: tr('PLAYER')
+          !text: tr('Player')
           width: 70
           font: $var-main-font
           color: #d0d0d0
@@ -421,7 +421,7 @@ MagicShooterPanel < Panel
           anchors.left: manaPercentInput.left
           anchors.bottom: manaPercentInput.top
           margin-bottom: 2
-          text: MANA MIN
+          text: Mana min
           font: $var-main-font
           color: #d0d0d0
 
@@ -443,7 +443,7 @@ MagicShooterPanel < Panel
           anchors.left: healthPercentInput.left
           anchors.bottom: healthPercentInput.top
           margin-bottom: 2
-          text: HP MIN
+          text: HP min
           font: $var-main-font
           color: #d0d0d0
 
@@ -465,7 +465,7 @@ MagicShooterPanel < Panel
           anchors.left: harmonyInput.left
           anchors.bottom: harmonyInput.top
           margin-bottom: 2
-          text: HARMONY
+          text: Harmony
           font: $var-main-font
           color: #aaaaaa
           visible: false
@@ -487,7 +487,7 @@ MagicShooterPanel < Panel
           anchors.left: delayInput.left
           anchors.bottom: delayInput.top
           margin-bottom: 2
-          text: DELAY MS
+          text: Delay ms
           font: $var-main-font
           color: #d0d0d0
           !tooltip: tr('Additional delay after using this rule, in milliseconds.')
@@ -534,7 +534,7 @@ MagicShooterPanel < Panel
     // Enable Buttons Panel (at bottom)
     Panel
       id: enableButtonsPanel
-      width: 220
+      width: 244
       // Collapsed content measures ~204px (label+input+advanced button, three
       // checkboxes, the Follow Friend row, the Set Key bar and the protect-zone
       // box, plus 7px padding top and bottom). 165 clipped the last rows off the
@@ -553,9 +553,25 @@ MagicShooterPanel < Panel
         anchors.top: parent.top
         anchors.left: parent.left
         margin-top: 3
-        text: TARGET MONSTERS
+        text: Target Monsters
         font: $var-main-font
-        color: #d0d0d0
+        color: #d7b46a
+
+      CheckBox
+        id: attackAllMonsters
+        width: 92
+        anchors.verticalCenter: targetMonsterLabel.verticalCenter
+        anchors.right: parent.right
+        !text: tr('Attack All')
+        font: $var-main-font
+        color: $var-text-color
+        text-offset: 18 0
+        checked: true
+        !tooltip: tr('Attacks every monster, without typing * in the list.\nTurn it off to attack only the monsters of your list.\nThe Ignore Monster List is always respected.')
+        @onCheckChange: modules.game_helper.magicShooter.toggleAttackAll(self:isChecked())
+        change-cursor-image: false
+        $hover !disabled:
+          color: $var-text-cip-color
 
       Button
         id: applyTargetButton
@@ -579,6 +595,9 @@ MagicShooterPanel < Panel
         placeholder-color: #666666
         color: $var-text-color
         !tooltip: tr('Which monsters to attack.\n*  = every monster\nOr a list of names separated by comma: dragon, dragon lord\nThe bot sticks to one monster until it dies, then picks the next.')
+        $disabled:
+          color: #909090
+          opacity: 0.8
 
       Button
         id: toggleAdvancedTargetButton
@@ -661,7 +680,7 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: enableAutoTarget
-        width: 97
+        width: 104
         // Anchored for the COLLAPSED state, to match `height: 182` above and
         // the advanced widgets shipping `visible: false`. The style used to
         // anchor this to ignoreMonsterInput -- the advanced position -- so the
@@ -674,7 +693,7 @@ MagicShooterPanel < Panel
         margin-top: 5
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: toggleAutoTarget(self)
         change-cursor-image: false
         $hover !disabled:
@@ -723,14 +742,14 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: alwaysChaseOpponent
-        width: 190
+        width: 197
         anchors.top: enableAutoTarget.bottom
         anchors.left: parent.left
         !text: tr('Always Chase Opponent')
         margin-top: 5
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         !tooltip: tr('Keeps Chase Opponent enabled while this option is checked.')
         @onCheckChange: toggleAlwaysChaseOpponent(self:isChecked())
         change-cursor-image: false
@@ -739,14 +758,14 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: enableFollowFriend
-        width: 105
+        width: 112
         anchors.top: alwaysChaseOpponent.bottom
         anchors.left: parent.left
         !text: tr('Follow Friend')
         margin-top: 5
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         !tooltip: tr('Keeps walking after the named player and re-follows whenever the server drops it.\nSpells and healing keep working while following.\nAuto Target is held while this is on: attacking and following cannot both be active.')
         @onCheckChange: toggleFollowFriend(self)
         change-cursor-image: false
@@ -768,14 +787,14 @@ MagicShooterPanel < Panel
 
       CheckBox
         id: enableMagicShooter
-        width: 150
+        width: 157
         anchors.top: enableFollowFriend.bottom
         anchors.left: parent.left
         !text: tr('Enable Shooter')
         margin-top: 5
         font: $var-main-font
         color: $var-text-color
-        text-offset: 13 0
+        text-offset: 18 0
         @onCheckChange: toggleMagicShooter(self)
         change-cursor-image: false
         $hover !disabled:
@@ -791,14 +810,15 @@ MagicShooterPanel < Panel
 
       Button
         id: setKeyDisableButton
-        height: 17
+        height: 20
         anchors.top: enableMagicShooter.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 5
         image-source: /images/ui/buttons-blue
         !text: tr('Set Key (Target/Shooter)')
-        color: $var-text-cip-color-white
+        font: $var-main-font
+        color: $var-text-color
         @onClick: manageHotkeys("Enable/Disable Target and Magic Shooter")
 
       CheckBox
@@ -812,7 +832,7 @@ MagicShooterPanel < Panel
         anchors.left: parent.left
         anchors.right: parent.right
         !text: tr('Disable in Protect Zone')
-        text-offset: 13 0
+        text-offset: 18 0
         margin-top: 10
         font: $var-main-font
         color: $var-text-color

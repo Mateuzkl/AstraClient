@@ -373,7 +373,7 @@ RemoveButton < UIButton
   image-color: #c0c0c0
   font: $var-main-font
   color: #c0c0c0
-  text: ✕
+  text: X
   text-align: center
   $hover:
     color: #ff6666
