@@ -591,6 +591,7 @@ following = true
 kill(101, { Item(3264) })
 advance(250)
 equal(following, false, 'follow suspended even for a nearby corpse')
+equal(AutoLoot.isWalkingToCorpse(), false, 'a nearby open does not own movement')
 play(1500)
 equal(AutoLoot.isHolding(), false, 'follow can resume')
 
@@ -621,7 +622,9 @@ advance(250)
 attacking = { getPosition = function() return { x = 101, y = 101, z = 7 } end }
 signal('game.onAttackingCreatureChange', attacking)
 equal(AutoLoot.isBusy(), true, 'combat does not interrupt an allowed walk')
+equal(AutoLoot.isWalkingToCorpse(), true, 'preserve an active loot walk')
 walk(player, goal)
+equal(AutoLoot.isWalkingToCorpse(), false, 'release movement on arrival')
 play(3000)
 equal(log(), 'open 5964 | move 3264x1 | close', 'walk in combat allowed')
 
@@ -760,6 +763,27 @@ reply()
 play(2000)
 equal(log(), 'open 2854 | open 5964 | move 3264x1 | close', 'late trusted reply wakes queued loot')
 
+-- Only an exact pending backpack reply belongs to the disabled worker.
+for _, delay in ipairs({250, 2200}) do
+  for _, manual in ipairs({false, true}) do
+    start({ lootAll = true })
+    containers[0] = nil
+    kill(101, { Item(3264) })
+    advance(delay)
+    automatic = false
+    AutoLoot.refresh()
+    if manual then
+      env.answer = nil
+      containers[0] = Container(0, Item(2854), {})
+      signal('onOpen', containers[0], nil, Item(2854))
+    else
+      reply()
+    end
+    equal(containers[0] ~= nil, manual, 'cancel only our backpack at ' .. delay)
+    equal(eventCount(), 0, 'no scheduled work after cancelling backpack')
+  end
+end
+
 -- Losing the first open wakes the queue after backoff without holding the route.
 start({ lootAll = true })
 containers[0] = nil
@@ -818,6 +842,23 @@ table.remove(containers[0].items)
 signal('onRemoveItem', containers[0])
 play(3000)
 equal(log(), 'open 5964 | move 3264x1 | close', 'room again')
+
+-- Capacity can drop below the threshold after the first move.
+start({ lootAll = true, minCapacity = 500 })
+kill(101, { Item(3264), Item(3031, 5) })
+corpse.item.highlight = true
+advance(250) reply() advance(300) reply()
+player.capacity = 400
+corpse.item.highlight = false
+play(2000)
+equal(log(), 'open 5964 | move 3264x1 | close', 'stop at the capacity threshold')
+equal(AutoLoot.getQueueSize(), 1, 'remember remaining loot')
+equal(AutoLoot.isHolding(), false, 'capacity wait releases route')
+equal(eventCount(), 0, 'wait for capacity without polling')
+player.capacity = 600
+signal('onFreeCapacityChange')
+play(3000)
+equal(log(), 'open 5964 | move 3264x1 | close | open 5964 | move 3031x5 | close', 'resume unfinished loot')
 
 -- Capacity below the minimum.
 start({ lootAll = true, minCapacity = 500 })

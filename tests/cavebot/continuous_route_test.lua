@@ -10,12 +10,15 @@ end
 local function run(mode, scenario)
   local clock, tiles, movement, log, failures = 10000, {}, {}, {}, {}
   local restarts, holds, attack, moves, invalidPaths = 0, false, false, 0, 0
-  local queuedStep, queueDue, busy
+  local queuedStep, queueDue, busy, lootWalking
   local player = {position = pos(100, 7)}
   local watchdog, walkerStarts = nil, 0
   local env = setmetatable({
     modules = {game_helper = {}, game_textmessage = {displayFailureMessage = function(message) failures[#failures + 1] = message end}},
-    _Helper = {AutoLoot = {isHolding = function() return holds end, isBusy = function() return busy end}},
+    _Helper = {AutoLoot = {
+      isHolding = function() return holds end, isBusy = function() return busy end,
+      isWalkingToCorpse = function() return lootWalking end,
+    }},
     North = 0, East = 1, South = 2, West = 3, NorthEast = 4, SouthEast = 5, SouthWest = 6, NorthWest = 7,
     g_clock = {millis = function() return clock end},
     os = {clock = function() return clock/1000 end, time = function() return math.floor(clock/1000) end},
@@ -351,6 +354,20 @@ local function run(mode, scenario)
     tick()
     if scenario=='reconnect return' then assert(bot.getStatus()=='Returning to start') end
     cycles(3)
+  elseif scenario=='loot during leg' or scenario=='loot walking' then
+    start(route)
+    for _ = 1, 150 do
+      tick()
+      if bot.getStatus()=='Returning to start' and #movement >= 2 then break end
+    end
+    assert(#movement >= 2 and bot.getStatus()=='Returning to start')
+    holds, busy, lootWalking = true, true, scenario=='loot walking'
+    if lootWalking then movement = {env.West} end
+    bot.walkerTick()
+    assert(#movement == (lootWalking and 1 or 0), 'wrong movement stopped during ' .. scenario)
+    tick()
+    holds, busy, lootWalking = false, false, false
+    cycles(3)
   elseif scenario=='pause' then
     start(route)
     for _ = 1, 150 do
@@ -437,6 +454,16 @@ local function run(mode, scenario)
   elseif scenario=='flat' then
     start({wp(100, 7), wp(104, 7)})
     cycles(10)
+  elseif scenario=='generic return' or scenario=='ambiguous return' then
+    tile(pos(105, 8, 101), 50000, pos(104, 7))
+    if scenario=='ambiguous return' then tile(pos(105, 8, 99), 50001, pos(105, 9)) end
+    start(route)
+    if scenario=='ambiguous return' then
+      waiting('No confirmed reverse')
+      assert(#log == 1, 'ambiguous floor change must not be guessed')
+    else
+      cycles(5)
+    end
   elseif scenario=='one way' then
     tile(pos(105, 8, 101))
     start(route)
@@ -551,10 +578,13 @@ for _, mode in ipairs({'Map Click','Keyboard'}) do
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
       'unconfigured stairs','manual stop','first Walk','first Stand','first Node','first Use','manual retry',
       'resume waypoint','resume other floor','reconnect return','player while waiting','distant next waypoint',
-      'resume on return stair','failed return stair','early manual retry','late landing'}) do
+      'resume on return stair','failed return stair','early manual retry','late landing',
+      'generic return','ambiguous return'}) do
     run(mode, scenario)
   end
 end
+run('Map Click','loot during leg')
+run('Map Click','loot walking')
 run('Keyboard','queued')
 run('Keyboard','rejected')
 run('Keyboard','queued loot')

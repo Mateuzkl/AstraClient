@@ -3927,7 +3927,7 @@ function cavebot.walkerTick()
   -- a freeze, so the stuck recovery must not count it.
   if _Helper.AutoLoot and _Helper.AutoLoot.isHolding() then
     MACHINE_STATE.lastFreeze = 0
-    pauseRouteLeg(playerPos, _Helper.AutoLoot.isBusy())
+    pauseRouteLeg(playerPos, _Helper.AutoLoot.isWalkingToCorpse())
     MACHINE_STATE.lastStatus = 'Looting'
     updateDebugHud(playerPos)
     return

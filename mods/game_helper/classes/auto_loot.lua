@@ -27,6 +27,7 @@ local CORPSE_WAIT = 200       -- ms for the corpse to reach the tile after the d
 local APPROACH = 5           -- squares walked at a time towards a corpse off the screen
 local OPEN_GAP = 350         -- ms between two openings; servers refuse them any closer
 local ANSWER_TIMEOUT = 1500   -- ms waiting for the server to answer one request
+local OPEN_RESERVATION = 5000 -- native ContainerOpens source lifetime
 local NAME_TIMEOUT = 1200     -- ms waiting for the server to tell an item name
 local NAME_RETRY = 30000     -- retry a missing name on a later lookup, never poll in place
 local CORPSE_TIME_LIMIT = 30000
@@ -447,7 +448,7 @@ local function stopWalking()
   if walking or (g_game.isFollowing and g_game.isFollowing()) then g_game.stop() end
 end
 
-local function closeCorpseWindow(window)
+local function closeOwnedWindow(window)
   if not window or not g_game.isOnline() or g_game.isDead() then return end
   if g_game.getContainer(window:getId()) == window and not g_game.isContainerPending(window:getId()) then
     act(function() g_game.close(window) end)
@@ -463,42 +464,51 @@ local function closeCancelledOpen(window, previous, source)
   if not request then return end
   cancelledOpens[cid] = nil
   if previous == request.previous and source == request.item and now() < request.expires then
-    closeCorpseWindow(window)
+    closeOwnedWindow(window)
   end
 end
 
-local function cancelCorpseOpen()
-  if not g_game.isOnline() or g_game.isDead() then return end
+local function cancelOpen(cid, item, openedAt, previous)
+  local expires = openedAt + OPEN_RESERVATION
+  if now() >= expires or not g_game.isOnline() or g_game.isDead() then return end
   if not cancelledOpens then
     cancelledOpens = {}
     connect(Container, { onOpen = closeCancelledOpen })
   end
-  cancelledOpens[current.cid] = {
-    item = current.expectedSource or current.corpse, previous = current.window, expires = current.openedAt + 5000,
-  }
+  cancelledOpens[cid] = { item = item, previous = previous, expires = expires }
+end
+
+local function cancelBackpackOpens()
+  if pendingBackpack then
+    cancelOpen(pendingBackpack.cid, pendingBackpack.item, pendingBackpack.openedAt)
+    pendingBackpack = nil
+  end
+  for cid, request in pairs(lateBackpacks) do
+    cancelOpen(cid, request.item, request.openedAt)
+  end
+  lateBackpacks = {}
 end
 
 -- Forgets everything in progress. Used on logout, death, disable and preset change.
 function AutoLoot.reset()
   cancelStep()
+  cancelBackpackOpens()
   if current and current.cid and (current.phase == 'open' or
       (current.phase == 'bag' and g_game.isContainerPending(current.cid))) then
-    cancelCorpseOpen()
+    cancelOpen(current.cid, current.expectedSource or current.corpse, current.openedAt, current.window)
   end
   local walking = current and current.phase == 'walk'
   local window = current and current.window
   queue = {}
   current = nil
   holding = false
-  pendingBackpack = nil
-  lateBackpacks = {}
   ownedBackpacks = {}
   backpackRetryAt = nil
   backpackTries = {}
   noRoom = {}
   requestedNames = {}
   blockedReason = nil
-  closeCorpseWindow(window)
+  closeOwnedWindow(window)
   if walking and g_game.isOnline() then stopWalking() end
   restoreChase()
   setStatus('Idle')
@@ -514,6 +524,11 @@ end
 local function playerPosition()
   local player = g_game.getLocalPlayer()
   return player and player:getPosition() or nil
+end
+
+function AutoLoot.isWalkingToCorpse()
+  return current ~= nil and current.phase == 'walk' and current.goal ~= nil
+      and distance(playerPosition(), current.entry.pos) > 1
 end
 
 local function isFighting()
@@ -712,7 +727,10 @@ local function openBackpack(item, key, parent)
     return false
   end
   lateBackpacks[cid] = nil
-  pendingBackpack = { cid = cid, item = item, key = key, parent = parent, deadline = now() + ANSWER_TIMEOUT }
+  if cancelledOpens then cancelledOpens[cid] = nil end
+  pendingBackpack = {
+    cid = cid, item = item, key = key, parent = parent, openedAt = lastOpenAt, deadline = now() + ANSWER_TIMEOUT,
+  }
   setStatus('Opening backpack')
   schedule(ANSWER_TIMEOUT)
   return true
@@ -817,6 +835,7 @@ local function openCorpse()
     retryCorpse(1000)
     return
   end
+  lateBackpacks[current.cid] = nil
   if cancelledOpens then cancelledOpens[current.cid] = nil end
   setStatus('Opening corpse')
   schedule(ANSWER_TIMEOUT)
@@ -880,7 +899,7 @@ local function continueWalk(profile)
 end
 
 local function closeCorpse()
-  closeCorpseWindow(current.window)
+  closeOwnedWindow(current.window)
   if current.full then
     current.entry.needsSpace = true
     current.entry.remainingCorpseId = current.corpseId
@@ -957,6 +976,7 @@ local function lootContainer(profile)
         waitName = true
       elseif wanted then
         if not hasCapacity(profile) then
+          current.full = true
           closeCorpse()
           return
         end
@@ -1066,14 +1086,14 @@ step = function()
     elseif current.phase == 'loot' then
       lootContainer(profile)
     elseif current.phase == 'open' then
-      cancelCorpseOpen()
+      cancelOpen(current.cid, current.corpse, current.openedAt)
       if current.ownershipDenied then finishCorpse() else retryCorpse(300) end
     elseif current.phase == 'bag' and g_game.isContainerPending(current.cid) then
       schedule(150)
     else
       -- A dropped nested open leaves the previous level on screen. Only
       -- close it if the server has not replaced it with a different window.
-      if current.phase == 'bag' then closeCorpseWindow(current.window) end
+      if current.phase == 'bag' then closeOwnedWindow(current.window) end
       retryCorpse(300)
     end
     return
@@ -1326,8 +1346,7 @@ end
 local function onInventoryChange(player, slot)
   if slot == InventorySlotBack and player == g_game.getLocalPlayer() then
     ownedBackpacks, backpackTries, noRoom = {}, {}, {}
-    lateBackpacks = {}
-    pendingBackpack = nil
+    cancelBackpackOpens()
     AutoLoot.wake()
   end
 end

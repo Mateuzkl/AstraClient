@@ -100,15 +100,22 @@ end
 
 -- Only investigate the landing and its immediate surroundings. Never use a
 -- random nearby object or assume that Use, Rope or Shovel is its own inverse.
-local function findExitNear(landing, previous, walkOnly)
+local function findExitNear(landing, previous, walkOnly, confirmedLanding)
   local best, score, ambiguous
+  local generic, multiple
   for dx = -2, 2 do
     for dy = -2, 2 do
       local p = {x = landing.x + dx, y = landing.y + dy, z = landing.z}
       local action, dz = exitAt(p)
       local offset = distance(p, previous)
-      if action and (not walkOnly or action == 'Walk') and offset <= 2 and (dz == previous.z - landing.z or
-          (walkOnly and not dz and offset <= 1 and math.abs(previous.z - landing.z) == 1)) then
+      local nearbyWalk = action == 'Walk' and not dz and offset <= 1 and math.abs(previous.z - landing.z) == 1
+      if nearbyWalk and confirmedLanding and distance(p, landing) <= 1 then
+        -- A generic floor flag has no direction. On return require a unique
+        -- candidate beside both the observed landing and its recorded source.
+        if generic then multiple = true end
+        generic = {pos = p, action = action}
+      elseif action and (not walkOnly or action == 'Walk') and offset <= 2 and
+          (dz == previous.z - landing.z or (walkOnly and nearbyWalk)) then
         local cost = offset + distance(p, landing) + (dz and 0 or 5)
         if not score or cost < score then
           best, score, ambiguous = {pos = p, action = action}, cost, false
@@ -118,7 +125,9 @@ local function findExitNear(landing, previous, walkOnly)
       end
     end
   end
-  if not ambiguous then return best end
+  if ambiguous then return end
+  if best then return best end
+  if not multiple then return generic end
 end
 
 -- An explicitly configured final stair/action can close a loop by itself.
@@ -204,13 +213,12 @@ function Route:returnPath(pos, config)
     self:watch(start)
     self:watch(start - 1)
     local observed, previous = landings[anchor], points[start - 1]
-    if observed and observed.pos.z == anchor.z and observed.from.z == previous.z
-        and observed.from.action == previous.action and distance(observed.from, previous) == 0 then
-      anchor = observed.pos
-    end
+    local confirmed = observed and observed.pos.z == anchor.z and observed.from.z == previous.z
+        and observed.from.action == previous.action and distance(observed.from, previous) == 0
+    if confirmed then anchor = observed.pos end
     if distance(pos, anchor) <= 3 then
       self.landing = points[start - 1]
-      self.exit = findExitNear(anchor, self.landing)
+      self.exit = findExitNear(anchor, self.landing, false, confirmed)
       if not self.exit then return nil, 'No confirmed reverse stairs, ladder or hole' end
       self.index = start - 1
       return self:exitPath(pos)
