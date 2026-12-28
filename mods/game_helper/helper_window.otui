@@ -313,13 +313,14 @@ NewHeadlessWindow
       image-source: /images/ui/t2pixel-up-frame-borderimage
       image-border: 18
 
+      // Leave 8 px below the 17 px header strip baked into the sidebar frame.
       Panel
         id: helperProfile
         height: 80
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        margin: 12 8 0 8
+        margin: 25 8 0 8
 
         Label
           id: profileName
