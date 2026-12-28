@@ -4,6 +4,7 @@ local clock, events, eventId = 0, {}, 0
 local env = setmetatable({}, { __index = _G })
 local signals, containers, sent = {}, {}, {}
 local names, wantHeavy = {}, {}
+local following, requests, opened, actionTimes
 local config, automatic, online, player, corpse, corpseContainer
 
 local function signal(name, ...)
@@ -44,6 +45,7 @@ local function Container(cid, item, items, capacity)
   local c = { cid = cid, item = item, items = items, capacity = capacity or 20 }
   function c:getId() return self.cid end
   function c:getContainerItem() return self.item end
+  function c:getName() return self.title or '' end
   function c:getItems() return self.items end
   function c:getItemsCount() return #self.items end
   function c:getCapacity() return self.capacity end
@@ -84,14 +86,25 @@ env.g_game = {
   getChaseMode = function() return chaseMode end,
   setChaseMode = function(mode) chaseMode = mode end,
   isQuickLootEnabled = function() return false end,
-  stop = function() end,
+  isFollowing = function() return following end,
+  stop = function() following = false end,
+  getProtocolGame = function()
+    if not env.details then return nil end
+    return { send = function(_, msg)
+      assert(msg.op == 0xC7)
+      requests[#requests + 1] = msg.itemId
+    end }
+  end,
   getPing = function() return 50 end,
   open = function(item, previous)
     table.insert(sent, 'open ' .. item.id)
+    opened[#opened + 1] = item
+    actionTimes[#actionTimes + 1] = clock
     local cid = previous and previous.cid
     if not cid then cid = 0 while containers[cid] do cid = cid + 1 end end
     env.answer = function()
-      containers[cid] = item.id == 5964 and Container(cid, item, corpseContainer) or Container(cid, item, item.inside or {}, item.capacity)
+      -- Container replies carry a new descriptor, not the source item.
+      containers[cid] = Container(cid, Item(item.id), item.id == 5964 and corpseContainer or item.inside or {}, item.capacity)
       if item ~= player.back and item.id ~= 5964 then containers[cid].parent = true end
       signal('onOpen', containers[cid])
     end
@@ -99,6 +112,7 @@ env.g_game = {
   end,
   close = function(container)
     table.insert(sent, 'close')
+    actionTimes[#actionTimes + 1] = clock
     containers[container.cid] = nil
     signal('onClose', container)
   end,
@@ -106,20 +120,32 @@ env.g_game = {
     table.insert(sent, 'move ' .. item.id .. 'x' .. count)
     env.answer = function()
       if wantHeavy[item.id] then signal('game.onTextMessage', 0, 'This object is too heavy for you to carry.') return end
-      for index, other in ipairs(corpseContainer) do if other == item then table.remove(corpseContainer, index) end end
       local target = containers[position.y - 64]
-      table.insert(target.items, 1, item)
+      local existing = target.items[position.z + 1]
+      if existing and existing.id == item.id and item:isStackable() then
+        existing.count = existing.count + count
+      else
+        table.insert(target.items, 1, item)
+      end
+      if count == item.count then
+        for index, other in ipairs(corpseContainer) do if other == item then table.remove(corpseContainer, index) end end
+      else
+        item.count = item.count - count
+      end
       signal('onAddItem', target)
       for _, container in pairs(containers) do if container.items == corpseContainer then signal('onRemoveItem', container) end end
     end
   end,
 }
+env.OutputMessage = { create = function()
+  return { addU8 = function(self, op) self.op = op end, addItemId = function(self, id) self.itemId = id end }
+end }
 env.g_map = {
   getTile = function(pos)
     if env.sight and math.abs(pos.x - player:getPosition().x) > env.sight then return nil end
     local here = corpse and pos.x == corpse.x and pos.y == corpse.y
     return {
-      getItems = function() return here and { corpse.item } or {} end,
+      getItems = function() return here and (corpse.stack or { corpse.item }) or {} end,
       isWalkable = function() return not env.blocked end,
       hasFloorChange = function() return false end,
     }
@@ -162,7 +188,8 @@ local function start(profile)
   clock, events, sent, containers = clock + 100000, {}, {}, {}
   config = { autoLootEnabled = true, lootProfiles = { Default = profile } }
   automatic, online, attacking, chaseMode, env.blocked, env.answer = true, true, nil, 1, false, nil
-  wantHeavy = {}
+  wantHeavy, names, env.details = {}, { [3031] = 'gold coin' }, false
+  following, requests, opened, actionTimes = false, {}, {}, {}
   local position = { x = 100, y = 100, z = 7 }
   player = {
     back = Item(2854), walked = 0,
@@ -198,7 +225,21 @@ equal(#containers[0].items, 1, 'selective backpack')
 equal(eventCount(), 0, 'nothing scheduled after the work')
 equal(AutoLoot.isHolding(), false, 'not holding after the work')
 
--- Without an answer nothing else is sent before the timeout.
+-- Withhold the server reply across the 1500 ms open timeout and retry delay.
+start({ lootAll = true })
+kill(101, { Item(3264) })
+advance(200)
+advance(1499)
+equal(log(), 'open 5964', 'no duplicate while awaiting the reply')
+advance(1)
+equal(log(), 'open 5964', 'no duplicate at timeout')
+advance(500)
+equal(log(), 'open 5964 | open 5964', 'a timed out corpse is retried')
+advance(8000)
+equal(#opened, 3, 'bounded open retries')
+equal(eventCount(), 0, 'open timeout releases the queue')
+
+-- A successful open starts a move, with no second move before its reply.
 start({ lootAll = true })
 kill(101, { Item(3264), Item(3031, 50) })
 advance(250) reply() advance(400)
@@ -211,6 +252,16 @@ names[3264] = 'Sword'
 kill(101, { Item(3264), Item(3031, 50) })
 play(3000)
 equal(log(), 'open 5964 | move 3031x50 | close', 'ignored by name')
+
+-- Exclusions fail closed when item names are unavailable or unanswered.
+for _, available in ipairs({ false, true }) do
+  start({ lootAll = true, ignored = { { name = 'sword' } } })
+  env.details = available
+  kill(101, { Item(3264), Item(3031, 3) })
+  play(4000)
+  equal(#requests, available and 1 or 0, 'unknown name requested at most once')
+  equal(log(), 'open 5964 | move 3031x3 | close', 'unresolved exclusion')
+end
 
 -- A corpse of somebody else is dropped at the first refusal.
 start({ lootAll = true })
@@ -269,6 +320,68 @@ attacking = nil
 play(3000)
 equal(log(), 'open 5964 | move 3264x1 | close', 'after the fight')
 
+-- An active server follow is independent of local autowalk.
+start({ lootAll = true })
+following = true
+kill(101, { Item(3264) })
+advance(250)
+equal(following, false, 'follow suspended even for a nearby corpse')
+play(1500)
+equal(AutoLoot.isHolding(), false, 'follow can resume')
+
+-- Combat starts during the approach. Defer without consuming a retry.
+start({ lootAll = true })
+local walk = player.autoWalk
+player.autoWalk = function(self) self.walking = true end
+player.isAutoWalking = function(self) return self.walking end
+player.stopAutoWalk = function(self) self.walking = false end
+kill(105, { Item(3264) })
+advance(250)
+attacking = { getPosition = function() return { x = 101, y = 101, z = 7 } end }
+signal('game.onAttackingCreatureChange', attacking)
+equal(player.walking, false, 'combat stops an active approach')
+play(3500)
+equal(log(), '', 'did not loot during combat')
+equal(AutoLoot.getQueueSize(), 1, 'walking entry preserved')
+player.autoWalk, attacking = walk, nil
+play(2000)
+equal(log(), 'open 5964 | move 3264x1 | close', 'resumed after combat')
+
+start({ lootAll = true, walkInCombat = true })
+local goal
+walk = player.autoWalk
+player.autoWalk = function(_, pos) goal = pos end
+kill(105, { Item(3264) })
+advance(250)
+attacking = { getPosition = function() return { x = 101, y = 101, z = 7 } end }
+signal('game.onAttackingCreatureChange', attacking)
+equal(AutoLoot.isBusy(), true, 'combat does not interrupt an allowed walk')
+walk(player, goal)
+play(3000)
+equal(log(), 'open 5964 | move 3264x1 | close', 'walk in combat allowed')
+
+-- Another death on the same tile while approaching changes the active index.
+start({ lootAll = true, delay = 600 })
+kill(105, {})
+local first = corpse.item
+advance(205)
+kill(105, {})
+corpse.stack = { corpse.item, first }
+play(5000)
+equal(opened[1], first, 'first corpse shifted down')
+equal(opened[2], corpse.item, 'second corpse opened once')
+equal(#opened, 2, 'only two corpses')
+assert(actionTimes[3] - actionTimes[2] >= 600, 'configured delay after close')
+
+-- A new kill during the cooldown must not bring the next action forward.
+start({ lootAll = true, delay = 1000 })
+kill(101, {})
+play(1260)
+equal(log(), 'open 5964 | close', 'first corpse closed')
+kill(101, {})
+play(1500)
+assert(actionTimes[3] - actionTimes[2] >= 1000, 'death during cooldown respects close delay')
+
 -- Full backpack: opens the one inside and goes on.
 start({ lootAll = true })
 local inner = Item(2854)
@@ -277,6 +390,113 @@ containers[0].items[1] = inner
 kill(101, { Item(3264) })
 play(4000)
 equal(log(), 'open 2854 | open 5964 | move 3264x1 | close', 'nested backpack')
+
+-- A matching type id is not evidence of ownership, even in the first window.
+start({ lootAll = true })
+local equipped = containers[0]
+equipped.cid = 1
+containers[1] = equipped
+containers[0] = Container(0, Item(2854), {})
+kill(101, { Item(3264) })
+play(3000)
+equal(#containers[0].items, 0, 'no loot to ground backpack')
+equal(#equipped.items, 1, 'loot to equipped backpack')
+
+-- With no trusted open window, open the actual inventory item first.
+start({ lootAll = true })
+containers[0] = Container(0, Item(2854), {})
+kill(101, { Item(3264) })
+play(3000)
+equal(opened[1], player.back, 'opened the equipped item')
+equal(#containers[0].items, 0, 'untrusted window untouched')
+equal(#containers[1].items, 1, 'confirmed new backpack window')
+containers[1] = Container(1, Item(2854), {})
+signal('onOpen', containers[1])
+kill(101, { Item(3264) })
+play(3000)
+equal(#containers[1].items, 0, 'reused window loses ownership')
+
+-- Using a manually opened inventory backpack closes its existing window first.
+start({ lootAll = true })
+containers[0] = Container(0, Item(2854), {})
+kill(101, { Item(3264) })
+advance(200)
+local manual = containers[0]
+containers[0], env.answer = nil, nil
+signal('onClose', manual)
+play(3000)
+equal(log(), 'open 2854 | open 2854 | open 5964 | move 3264x1 | close', 'manual window re-open')
+equal(#containers[0].items, 1, 'loot after confirming inventory origin')
+
+-- A name-only destination can use the open title or asynchronous item details.
+start({ lootAll = true, containers = { { name = 'backpack' } } })
+containers[0].title = 'Backpack'
+kill(101, { Item(3264) })
+play(2500)
+equal(#containers[0].items, 1, 'open title without quick loot')
+start({ lootAll = true, containers = { { name = 'bag' } } })
+env.details = true
+names[2854] = 'backpack'
+containers[0].items = { Item(2853) }
+kill(101, { Item(3264) })
+advance(300)
+equal(requests[1], 2853, 'asked for nested destination name')
+equal(log(), '', 'no premature open')
+names[2853] = 'Bag'
+signal('game.onItemDetails', 2853)
+play(3000)
+equal(log(), 'open 2853 | open 5964 | move 3264x1 | close', 'destination wakes on details')
+equal(#containers[1].items, 1, 'nested destination received item')
+containers[0].items = {}
+signal('onRemoveItem', containers[0])
+kill(101, { Item(3264) })
+play(2000)
+equal(#containers[1].items, 1, 'detached bag never used again')
+
+-- Losing the first open wakes the queue after backoff without holding the route.
+start({ lootAll = true })
+containers[0] = nil
+kill(101, { Item(3264) })
+advance(200)
+env.answer = nil
+advance(29999)
+equal(log(), 'open 2854', 'backoff before retry')
+equal(AutoLoot.isHolding(), false, 'backoff releases route')
+advance(1)
+equal(log(), 'open 2854 | open 2854', 'automatic retry')
+play(3000)
+equal(#containers[0].items, 1, 'automatic retry succeeded')
+start({ lootAll = true })
+containers[0] = nil
+kill(101, { Item(3264) })
+advance(210000)
+equal(eventCount(), 0, 'backoff expires')
+equal(AutoLoot.getQueueSize(), 0, 'stale corpses discarded')
+
+-- A partial stack only makes room for the same item. Do not walk on speculation.
+start({ lootAll = true })
+containers[0] = Container(0, player.back, { Item(3031, 98) }, 1)
+kill(105, { Item(3264) })
+play(2000)
+equal(player.walked, 0, 'partial stack cannot justify a walk')
+equal(AutoLoot.getStatus(), 'Backpacks full', 'full despite unrelated stack')
+player:autoWalk({ x = 104, y = 100, z = 7 })
+play(2000)
+equal(log(), 'open 5964 | close', 'inspect once when adjacent')
+equal(eventCount(), 0, 'unrelated stack does not cause a loop')
+start({ lootAll = true })
+containers[0] = Container(0, player.back, { Item(3031, 98) }, 1)
+kill(101, { Item(3264), Item(3031, 6) })
+corpse.item.highlight = true
+play(3000)
+corpse.item.highlight = false -- opening a corpse can remove its marker
+equal(log(), 'open 5964 | move 3031x2 | close', 'only compatible amount moves')
+equal(AutoLoot.getStatus(), 'Backpacks full', 'full after partial merge')
+equal(eventCount(), 0, 'no empty retries')
+containers[0].items, containers[0].capacity = {}, 2
+signal('onRemoveItem', containers[0])
+play(3000)
+equal(#containers[0].items, 2, 'leftover items resume after room appears')
 
 -- Everything full: no request, no hold, and room wakes it up.
 start({ lootAll = true })

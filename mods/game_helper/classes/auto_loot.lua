@@ -44,7 +44,9 @@ local lastOpenAt = 0
 local chaseSuspended = false
 local chaseLostBy = nil       -- character that left the game with the chase suspended
 local highlightSeen = false   -- this server marks the corpses that have loot
-local pendingBackpack = nil   -- { cid, deadline }
+local pendingBackpack = nil
+local ownedBackpacks = {}     -- confirm origins, never infer them from a type id
+local backpackRetryAt = nil
 local backpackTries = {}
 local noRoom = {}             -- [container id] = items count when the server refused
 local requestedNames = {}
@@ -210,10 +212,6 @@ function AutoLoot.findIdByName(name)
   return found
 end
 
-local function canAskNames()
-  return g_game.isQuickLootEnabled and g_game.isQuickLootEnabled() and g_game.getProtocolGame() ~= nil
-end
-
 -- Asks the name of one more item of the lists. The answer comes as onItemDetails.
 function AutoLoot.askNextName()
   local profile = AutoLoot.getProfile()
@@ -232,12 +230,14 @@ end
 askName = function(itemId)
   local asked = requestedNames[itemId]
   if asked then return now() - asked < NAME_TIMEOUT end
-  if not canAskNames() then return false end
+  -- Item details use the same independent request as the Cyclopedia.
+  local protocol = g_game.getProtocolGame and g_game.getProtocolGame()
+  if not protocol or not OutputMessage then return false end
   requestedNames[itemId] = now()
   local message = OutputMessage.create()
   message:addU8(0xC7) -- item details, answered by g_game.onItemDetails
   message:addItemId(itemId)
-  g_game.getProtocolGame():send(message)
+  protocol:send(message)
   return true
 end
 
@@ -249,8 +249,7 @@ local function listHas(index, itemId)
   return index.names[name] == true
 end
 
--- true, false, or nil when only the unknown name of the item can decide. With 'final'
--- the name will not come, so the entries by name do not match.
+-- nil means the decision needs a name. Never bypass an unresolved exclusion.
 function AutoLoot.isWanted(item, final)
   local index, profile = getIndex()
   if not index then return false end
@@ -261,8 +260,11 @@ function AutoLoot.isWanted(item, final)
   if not listed and profile.lootAll then
     listed = item:isPickupable()
   end
-  if not listed and (listed == false or final) then return false end
-  if listed == nil or (ignored == nil and not final) then return nil end
+  if listed == false then return false end
+  if listed == nil or ignored == nil then
+    if final then return false end
+    return nil
+  end
   return true
 end
 
@@ -381,15 +383,16 @@ local function schedule(delay)
 end
 
 -- Next action, never sooner than the configured delay after the last one.
-local function scheduleAction()
+local function scheduleAction(minDelay)
   local _, profile = getIndex()
   local delay = profile and profile.delay or LIMITS.delay.default
-  schedule(lastActionAt + delay - now())
+  schedule(math.max(minDelay or 0, lastActionAt + delay - now()))
 end
 
 function AutoLoot.wake()
   blockedReason = nil
-  if not current and #queue > 0 and isActive() then schedule(10) end
+  for _, entry in ipairs(queue) do entry.needsSpace = nil end
+  if not current and not pendingBackpack and #queue > 0 and isActive() then scheduleAction() end
 end
 
 local function act(callback)
@@ -433,10 +436,9 @@ end
 
 local function stopWalking()
   local player = g_game.getLocalPlayer()
-  if player and player:isAutoWalking() then
-    player:stopAutoWalk()
-    g_game.stop()
-  end
+  local walking = player and player:isAutoWalking()
+  if walking then player:stopAutoWalk() end
+  if walking or (g_game.isFollowing and g_game.isFollowing()) then g_game.stop() end
 end
 
 -- Forgets everything in progress. Used on logout, death, disable and preset change.
@@ -447,6 +449,8 @@ function AutoLoot.reset()
   current = nil
   holding = false
   pendingBackpack = nil
+  ownedBackpacks = {}
+  backpackRetryAt = nil
   backpackTries = {}
   noRoom = {}
   requestedNames = {}
@@ -496,7 +500,10 @@ local function findCorpse(entry)
       corpses[#corpses + 1] = item
     end
   end
-  return corpses[entry.above + 1] or corpses[#corpses], highlightSeen
+  local corpse = corpses[entry.above + 1] or corpses[#corpses]
+  -- Opening a marked corpse can clear its marker even if items did not fit.
+  if corpse and corpse:getId() == entry.remainingCorpseId then return corpse, false end
+  return corpse, highlightSeen
 end
 
 local AROUND = {
@@ -555,31 +562,56 @@ local function mainBackpackItem()
   return player and player:getInventoryItem(InventorySlotBack) or nil
 end
 
-local function isDestinationId(itemId)
+-- An open window has no location in the 8.60 reply. Only trust an exact
+-- inventory item or a window we opened from a still-verifiable inventory path.
+-- Checking each link also invalidates bags moved out of a parent or a reused cid.
+local function isOwned(container, main)
+  if not main then return false end
+  while container and g_game.getContainer(container:getId()) == container do
+    if container:getContainerItem() == main then return true end
+    local origin = ownedBackpacks[container:getId()]
+    if not origin or origin.window ~= container then return false end
+    if not origin.parent then return origin.item == main end
+    local present = false
+    for _, item in ipairs(origin.parent:getItems()) do
+      if item == origin.item then present = true break end
+    end
+    if not present then return false end
+    container = origin.parent
+  end
+  return false
+end
+
+local function ownedContainers()
+  local result = {}
+  local main = mainBackpackItem()
+  for _, container in pairs(g_game.getContainers()) do
+    if isOwned(container, main) then result[#result + 1] = container end
+  end
+  table.sort(result, function(a, b) return a:getId() < b:getId() end)
+  return result
+end
+
+local function isDestination(itemId, container)
   local index = getIndex()
   if not index then return false end
   if index.containers.empty then
     local main = mainBackpackItem()
     return main ~= nil and main:getId() == itemId
   end
-  return listHas(index.containers, itemId) == true
-end
-
-local function sortedContainers()
-  local result = {}
-  for _, container in pairs(g_game.getContainers()) do
-    if not (current and current.cid == container:getId() and current.phase ~= 'walk') then
-      result[#result + 1] = container
-    end
+  local match = listHas(index.containers, itemId)
+  if match ~= nil then return match end
+  -- The open-container packet already includes the title, even without Quick Loot.
+  if container and container.getName and index.containers.names[normalizeName(container:getName())] then
+    return true
   end
-  table.sort(result, function(a, b) return a:getId() < b:getId() end)
-  return result
+  return nil
 end
 
 local function getDestinations()
   local result = {}
-  for _, container in ipairs(sortedContainers()) do
-    if isDestinationId(containerItemId(container)) then result[#result + 1] = container end
+  for _, container in ipairs(ownedContainers()) do
+    if isDestination(containerItemId(container), container) then result[#result + 1] = container end
   end
   return result
 end
@@ -611,62 +643,62 @@ local function findPlace(item)
   return nil
 end
 
-local function openBackpack(item, key, previous)
+local function openBackpack(item, key, parent)
+  local tried = backpackTries[key]
+  if tried and now() < tried + BACKPACK_RETRY then
+    backpackRetryAt = math.min(backpackRetryAt or math.huge, tried + BACKPACK_RETRY)
+    return false
+  end
   if mustWaitToOpen() then return true end
   backpackTries[key] = now()
-  local cid = openContainer(item, previous)
-  if not cid or cid < 0 then return false end
-  pendingBackpack = { cid = cid, deadline = now() + ANSWER_TIMEOUT }
+  -- Keep the parent open so a later move can still verify the source item.
+  local cid = openContainer(item)
+  if not cid or cid < 0 then
+    backpackRetryAt = math.min(backpackRetryAt or math.huge, now() + BACKPACK_RETRY)
+    return false
+  end
+  pendingBackpack = { cid = cid, item = item, key = key, parent = parent, deadline = now() + ANSWER_TIMEOUT }
   setStatus('Opening backpack')
   schedule(ANSWER_TIMEOUT)
   return true
 end
 
-local function canTry(key)
-  local tried = backpackTries[key]
-  return not tried or now() - tried >= BACKPACK_RETRY
+local function waitForName(itemId)
+  if not askName(itemId) then return false end
+  setStatus('Checking backpack')
+  schedule(requestedNames[itemId] + NAME_TIMEOUT - now())
+  return true
 end
 
--- Opens one more backpack: the main one, a chosen one that is closed, or the next one
--- inside a full one. Returns true when a request was sent.
 local function openNextBackpack()
   local main = mainBackpackItem()
-  local containers = sortedContainers()
-  local own, nested = {}, 0
+  if not main or not main:isContainer() then return false end
+  local containers = ownedContainers()
+  if #containers == 0 then return openBackpack(main, 'main') end
+
+  local openItems = {}
   for _, container in ipairs(containers) do
+    local origin = ownedBackpacks[container:getId()]
+    if origin then openItems[#openItems + 1] = origin.item end
     local id = containerItemId(container)
-    if isDestinationId(id) or (main and main:getId() == id) then
-      own[#own + 1] = container
-      if container:hasParent() then nested = nested + 1 end
-    end
+    if isDestination(id, container) == nil and waitForName(id) then return true end
   end
 
-  local mainOpen = false
-  for _, container in ipairs(own) do
-    if main and not container:hasParent() and containerItemId(container) == main:getId() then mainOpen = true end
-  end
-  if main and main:isContainer() and not mainOpen and canTry('main') then
-    return openBackpack(main, 'main', nil)
-  end
-
-  -- The deepest ones first: they are where the chain of full backpacks goes on.
-  table.sort(own, function(a, b)
-    if a:hasParent() ~= b:hasParent() then return a:hasParent() end
-    return a:getId() < b:getId()
-  end)
-  for _, container in ipairs(own) do
-    -- Opening an open backpack closes it. The windows do not say which slot they came
-    -- from, so as many as the other open ones are taken as already open.
-    local alreadyOpen = nested - (container:hasParent() and 1 or 0)
+  -- An item id describes a type, not a specific bag. Compare the open sources
+  -- themselves, including siblings of the same type in a full backpack.
+  for _, container in ipairs(containers) do
     for slot, item in ipairs(container:getItems()) do
-      if item:isContainer() and isDestinationId(item:getId()) then
-        if alreadyOpen > 0 then
-          alreadyOpen = alreadyOpen - 1
-        else
-          local key = string.format('%d:%d:%d', container:getId(), slot, item:getId())
-          if canTry(key) then
-            local reuse = container:hasParent() and isDestinationId(containerItemId(container))
-            return openBackpack(item, key, reuse and container or nil)
+      if item:isContainer() then
+        local alreadyOpen = false
+        for _, source in ipairs(openItems) do
+          if source == item then alreadyOpen = true break end
+        end
+        if not alreadyOpen then
+          local match = isDestination(item:getId())
+          if match == nil and waitForName(item:getId()) then return true end
+          if match then
+            local key = string.format('%d:%d:%d', container:getId(), slot, item:getId())
+            if openBackpack(item, key, container) then return true end
           end
         end
       end
@@ -675,18 +707,19 @@ local function openNextBackpack()
   return false
 end
 
-local function hasAnyRoom()
-  local index = getIndex()
+-- Partial stacks can only accept matching items. Contents are unknown before
+-- opening a corpse, so inspect adjacent ones but never walk on this basis alone.
+local function availableRoom()
+  local partial = false
   for _, container in ipairs(getDestinations()) do
-    if hasFreeSlot(container) then return true end
+    if hasFreeSlot(container) then return true, false end
     for _, item in ipairs(container:getItems()) do
-      if item:isStackable() and item:getCount() < STACK_LIMIT and
-          AutoLoot.isWanted(item) and not index.ignored.ids[item:getId()] then
-        return true
+      if item:isStackable() and item:getCount() < STACK_LIMIT and AutoLoot.isWanted(item) ~= false then
+        partial = true
       end
     end
   end
-  return false
+  return false, partial
 end
 
 local function hasCapacity(profile)
@@ -697,7 +730,7 @@ end
 
 local function finishCorpse()
   current = nil
-  schedule(10)
+  scheduleAction()
 end
 
 -- The corpse goes back to the queue, unless it already had its chances.
@@ -760,7 +793,20 @@ local function walkToCorpse(profile)
   schedule(1000)
 end
 
+local function deferWalkForCombat()
+  if not current or current.phase ~= 'walk' or distance(playerPosition(), current.entry.pos) <= 1 then return false end
+  local profile = AutoLoot.getProfile()
+  if not profile or profile.walkInCombat or not isFighting() then return false end
+  queue[#queue + 1] = current.entry
+  current = nil
+  stopWalking()
+  restoreChase()
+  schedule(CORPSE_WAIT)
+  return true
+end
+
 local function continueWalk(profile)
+  if deferWalkForCombat() then return end
   local position = playerPosition()
   if distance(position, current.entry.pos) <= 1 then
     openCorpse()
@@ -778,6 +824,11 @@ end
 local function closeCorpse()
   local container = current.cid and g_game.getContainer(current.cid)
   if container then act(function() g_game.close(container) end) end
+  if current.full then
+    current.entry.needsSpace = true
+    current.entry.remainingCorpseId = current.corpseId
+    queue[#queue + 1] = current.entry
+  end
   finishCorpse()
 end
 
@@ -785,6 +836,7 @@ local function moveItem(item)
   local container, position, count = findPlace(item)
   if not container then
     if openNextBackpack() then return true end
+    current.full = true
     return false
   end
   current.pending = { id = item:getId(), count = item:getCount(), dest = container:getId(), destCount = container:getItemsCount() }
@@ -871,14 +923,14 @@ local function pruneQueue()
 end
 
 -- Closest corpse that can be looted now. Second result: some corpse only has to wait.
-local function takeNext(profile)
+local function takeNext(profile, stackOnly)
   local position = playerPosition()
   local fighting = isFighting() and not profile.walkInCombat
   local best, bestDistance, waiting = nil, math.huge, false
   for index, entry in ipairs(queue) do
     local away = distance(position, entry.pos)
     -- Looting the others takes the character away from it: one more length to come back.
-    if away <= profile.maxDistance * 2 then
+    if away <= profile.maxDistance * 2 and not (stackOnly and (away > 1 or entry.needsSpace)) then
       if now() < entry.notBefore or (fighting and away > 1) then
         waiting = true
       elseif away < bestDistance then
@@ -919,15 +971,15 @@ step = function()
 
   pruneQueue()
   local entry, waiting = nil, false
+  blockedReason, backpackRetryAt = nil, nil
   if #queue > 0 then
     if not hasCapacity(profile) then
       blockedReason = 'Low capacity'
-    elseif not hasAnyRoom() then
-      if openNextBackpack() then return end
-      blockedReason = 'Backpacks full'
     else
-      blockedReason = nil
-      entry, waiting = takeNext(profile)
+      local free, partial = availableRoom()
+      if not free and openNextBackpack() then return end
+      if free or partial then entry, waiting = takeNext(profile, not free) end
+      if not free and not entry and not waiting then blockedReason = 'Backpacks full' end
     end
   end
 
@@ -961,8 +1013,10 @@ step = function()
     setStatus('Waiting')
     schedule(CORPSE_WAIT)
   elseif blockedReason and #queue > 0 then
-    -- The container and capacity events wake it up.
+    -- A refused or lost open has no container event to wake it. Retry only
+    -- after the backoff, and never beyond the queued corpses' lifetime.
     setStatus(blockedReason)
+    if backpackRetryAt then schedule(backpackRetryAt - now()) end
   else
     setStatus('Idle')
     -- Corpses too far away are kept in case the character comes back.
@@ -979,6 +1033,9 @@ local function onCreatureDeath(creature)
   if not profile or distance(playerPosition(), pos) > profile.maxDistance then return end
   if not profile.lootAll and #profile.items == 0 then return end
 
+  if current and distance(current.entry.pos, pos) == 0 then
+    current.entry.above = current.entry.above + 1
+  end
   for _, entry in ipairs(queue) do
     if distance(entry.pos, pos) == 0 then entry.above = entry.above + 1 end
   end
@@ -988,23 +1045,31 @@ local function onCreatureDeath(creature)
     above = 0, tries = 0, addedAt = now(), notBefore = now() + CORPSE_WAIT,
   }
 
-  if blockedReason then return end
+  if blockedReason then
+    if blockedReason == 'Backpacks full' and distance(playerPosition(), pos) <= 1 then scheduleAction(CORPSE_WAIT) end
+    return
+  end
   if not holding then
     holding = true
     -- Keeps the Cavebot from leaving before the corpse is even there.
     local cavebot = modules.game_helper.cavebot
-    if cavebot and cavebot.isEnabled() then stopWalking() end
+    if (cavebot and cavebot.isEnabled()) or (g_game.isFollowing and g_game.isFollowing()) then stopWalking() end
   end
-  if not current and not pendingBackpack then schedule(CORPSE_WAIT) end
+  if not current and not pendingBackpack then scheduleAction(CORPSE_WAIT) end
 end
 
 local function onContainerOpen(container)
   local cid = container:getId()
   noRoom[cid] = nil
+  ownedBackpacks[cid] = nil
   if pendingBackpack and pendingBackpack.cid == cid then
+    local request = pendingBackpack
     pendingBackpack = nil
-    -- It worked, so it can be opened again as soon as the player closes it.
-    backpackTries.main = nil
+    if now() <= request.deadline and containerItemId(container) == request.item:getId()
+        and container:hasParent() == (request.parent ~= nil) then
+      ownedBackpacks[cid] = { window = container, item = request.item, parent = request.parent }
+      backpackTries[request.key] = nil
+    end
     scheduleAction()
     return
   end
@@ -1022,7 +1087,11 @@ local function onContainerClose(container)
   local cid = container:getId()
   if g_game.getContainer(cid) then return end -- only replaced by another one
   noRoom[cid] = nil
-  if pendingBackpack and pendingBackpack.cid == cid then
+  ownedBackpacks[cid] = nil
+  -- Using an already-open bag toggles its old window closed. The next
+  -- request can then open it with a known origin and a different cid.
+  if pendingBackpack and containerItemId(container) == pendingBackpack.item:getId() then
+    backpackTries[pendingBackpack.key] = nil
     pendingBackpack = nil
     scheduleAction()
   elseif current and current.cid == cid and current.phase ~= 'open' then
@@ -1043,8 +1112,18 @@ local function onContainerChange(container)
 end
 
 local function onPlayerMove(player, newPos)
-  if not current or current.phase ~= 'walk' or player ~= g_game.getLocalPlayer() then return end
-  if distance(newPos, current.entry.pos) <= 1 then schedule(10) end
+  if player ~= g_game.getLocalPlayer() then return end
+  if current and current.phase == 'walk' then
+    if distance(newPos, current.entry.pos) <= 1 then schedule(10) end
+  elseif blockedReason == 'Backpacks full' then
+    -- A partial stack may be useful once the player approaches on their own.
+    for _, entry in ipairs(queue) do
+      if not entry.needsSpace and distance(newPos, entry.pos) <= 1 then
+        scheduleAction()
+        break
+      end
+    end
+  end
 end
 
 local function onAutoWalkFail()
@@ -1085,8 +1164,21 @@ local function onTextMessage(_, text)
   scheduleAction()
 end
 
-local function onItemDetails()
-  if current and current.phase == 'loot' and not current.pending then scheduleAction() end
+local function onItemDetails(itemId)
+  if pendingBackpack or not requestedNames[itemId] then return end
+  if current and current.phase == 'loot' and not current.pending then
+    scheduleAction()
+  elseif not current and #queue > 0 then
+    AutoLoot.wake()
+  end
+end
+
+local function onInventoryChange(player, slot)
+  if slot == InventorySlotBack and player == g_game.getLocalPlayer() then
+    ownedBackpacks, backpackTries, noRoom = {}, {}, {}
+    pendingBackpack = nil
+    AutoLoot.wake()
+  end
 end
 
 local EVENTS = {
@@ -1096,9 +1188,11 @@ local EVENTS = {
     onUpdateItem = onContainerChange, onRemoveItem = onContainerChange,
   } },
   { function() return LocalPlayer end, {
+    onInventoryChange = onInventoryChange,
     onPositionChange = onPlayerMove, onAutoWalkFail = onAutoWalkFail, onFreeCapacityChange = onFreeCapacity,
   } },
   { function() return g_game end, {
+    onAttackingCreatureChange = function() deferWalkForCombat() end,
     onTextMessage = onTextMessage, onItemDetails = onItemDetails, onDeath = function() AutoLoot.reset() end,
   } },
 }

@@ -44,6 +44,7 @@ TimerRuleItem < UIWidget
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 18
+    color: #d94a3a
     !tooltip: tr('Remove rule')
 
 TimerPanel < Panel

@@ -1504,6 +1504,7 @@ local function refreshHelperPanelRefs()
   equipPanelContainer = equipPanelContainer or contentPanel:getChildById('equipPanelContainer') or contentPanel:recursiveGetChildById('equipPanelContainer')
   cavebotPanel = cavebotPanel or contentPanel:getChildById('cavebotPanel') or contentPanel:recursiveGetChildById('cavebotPanel')
   timerPanelContainer = timerPanelContainer or contentPanel:getChildById('timerPanelContainer') or contentPanel:recursiveGetChildById('timerPanelContainer')
+  lootingPanelContainer = lootingPanelContainer or contentPanel:getChildById('lootingPanelContainer')
   scriptingPanel = scriptingPanel or contentPanel:getChildById('scriptingPanel') or contentPanel:recursiveGetChildById('scriptingPanel')
   settingsPanel = settingsPanel or contentPanel:getChildById('settingsPanel') or contentPanel:recursiveGetChildById('settingsPanel')
 
@@ -1808,6 +1809,9 @@ local function showFallbackHelperMenu()
   if timerPanelContainer then
     timerPanelContainer:hide()
   end
+  if lootingPanelContainer then
+    lootingPanelContainer:hide()
+  end
   if scriptingPanel then
     scriptingPanel:hide()
   end
@@ -1826,11 +1830,12 @@ local function hasVisibleHelperMenu()
     equipPanelContainer,
     cavebotPanel,
     timerPanelContainer,
+    lootingPanelContainer,
     scriptingPanel,
     settingsPanel,
   }
 
-  for _, panel in ipairs(panels) do
+  for _, panel in pairs(panels) do
     local ok, visible = pcall(function()
       return panel and panel:isVisible()
     end)
@@ -6121,6 +6126,7 @@ function loadSettings()
       attackAllMonsters      = true,
       scriptingScripts      = {},
     }
+    _Helper.AutoLoot.ensureConfig(helperConfig)
     _Helper.HotkeyManager.restoreAll(savedHotkeys)
     if modules.game_helper and modules.game_helper.scripting then
       modules.game_helper.scripting.loadConfig(helperConfig.scriptingScripts)
@@ -6142,7 +6148,7 @@ function loadSettings()
     return json.decode(rawConfig)
   end)
 
-  if not status or not result then
+  if not status or type(result) ~= 'table' then
     resetToDefaults()
     return false
   end
