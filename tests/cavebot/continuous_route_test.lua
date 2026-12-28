@@ -344,7 +344,7 @@ local function run(mode, scenario)
   elseif scenario=='wrong floor' then
     tile(pos(105, 8, 101), 1947, pos(105, 9))
     start(route)
-    waiting('Unexpected floor')
+    waiting('Unexpected floor landing')
   elseif scenario=='denied use' then
     tile(pos(105, 8, 101), 1948, pos(104, 7),'Use').refuse = true
     start(route)

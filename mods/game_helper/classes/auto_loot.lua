@@ -44,6 +44,7 @@ local lastOpenAt = 0
 local chaseSuspendedBy = nil  -- keep the owner across death and logout
 local highlightSeen = false   -- this server marks the corpses that have loot
 local pendingBackpack = nil
+local lateBackpacks = {}     -- timed-out requests, bounded by native window ids
 local ownedBackpacks = {}     -- confirm origins, never infer them from a type id
 local backpackRetryAt = nil
 local backpackTries = {}
@@ -458,6 +459,7 @@ function AutoLoot.reset()
   current = nil
   holding = false
   pendingBackpack = nil
+  lateBackpacks = {}
   ownedBackpacks = {}
   backpackRetryAt = nil
   backpackTries = {}
@@ -667,6 +669,7 @@ local function openBackpack(item, key, parent)
     backpackRetryAt = math.min(backpackRetryAt or math.huge, now() + BACKPACK_RETRY)
     return false
   end
+  lateBackpacks[cid] = nil
   pendingBackpack = { cid = cid, item = item, key = key, parent = parent, deadline = now() + ANSWER_TIMEOUT }
   setStatus('Opening backpack')
   schedule(ANSWER_TIMEOUT)
@@ -842,14 +845,14 @@ local function closeCorpse()
   finishCorpse()
 end
 
-local function moveItem(item)
+local function moveItem(item, bagIndex)
   local container, position, count = findPlace(item)
   if not container then
     if openNextBackpack() then return true end
     current.full = true
     return false
   end
-  current.pending = { id = item:getId(), count = item:getCount(), dest = container:getId(), destCount = container:getItemsCount() }
+  current.pending = { item = item, id = item:getId(), bagIndex = bagIndex, dest = container:getId(), destCount = container:getItemsCount() }
   setStatus('Looting')
   act(function() g_game.move(item, position, count) end)
   -- The server drops a move now and then; how long to wait for it depends on the ping.
@@ -877,10 +880,18 @@ local function lootContainer(profile)
   end
 
   local waitName = false
+  local depth = #current.bags
+  local inspected = current.bags[depth]
   local bags = 0
   for _, item in ipairs(container:getItems()) do
     local id = item:getId()
-    if not current.skip[id] then
+    -- Moving a whole bag first would also take any ignored items in it.
+    local bagIndex
+    if item:isContainer() then
+      bags = bags + 1
+      bagIndex = bags
+    end
+    if not current.skip[id] and (not bagIndex or inspected[bagIndex] == id) then
       local wanted = AutoLoot.isWanted(item)
       if wanted == nil and not askName(id) then wanted = AutoLoot.isWanted(item, true) end
       if wanted == nil then
@@ -890,7 +901,7 @@ local function lootContainer(profile)
           closeCorpse()
           return
         end
-        if moveItem(item) then return end
+        if moveItem(item, bagIndex) then return end
         current.skip[id] = true
       end
     end
@@ -900,15 +911,18 @@ local function lootContainer(profile)
     return
   end
 
-  local depth = #current.bags
+  bags = 0
   for _, item in ipairs(container:getItems()) do
     if item:isContainer() then
       bags = bags + 1
-      if bags > current.bags[depth] and depth < MAX_DEPTH then
+      if bags > #inspected and depth < MAX_DEPTH then
         if mustWaitToOpen() then return end
-        current.bags[depth] = bags
-        current.bags[depth + 1] = 0
+        -- Each entry counts a visited bag. Only an empty one becomes
+        -- eligible for pickup when we return to this level.
+        inspected[bags] = false
+        current.bags[depth + 1] = { parentId = containerItemId(container) }
         current.phase = 'bag'
+        current.expectedBagId = item:getId()
         openContainer(item, container)
         schedule(ANSWER_TIMEOUT)
         return
@@ -916,8 +930,13 @@ local function lootContainer(profile)
     end
   end
   if depth > 1 and container:hasParent() then
+    if container:getItemsCount() == 0 and not container:hasPages() then
+      local parent = current.bags[depth - 1]
+      parent[#parent] = containerItemId(container)
+    end
     current.bags[depth] = nil
     current.phase = 'bag'
+    current.expectedBagId = inspected.parentId
     act(function() g_game.openParent(container) end)
     schedule(ANSWER_TIMEOUT)
     return
@@ -968,6 +987,9 @@ step = function()
     -- An already-open backpack can toggle its old window closed instead
     -- of answering the new request. Only retry after ruling out a reply.
     if pendingBackpack.possibleToggle then backpackTries[pendingBackpack.key] = nil end
+    -- Release the walker now. A late response still needs the exact source
+    -- from the native reservation, which expires independently of this wait.
+    lateBackpacks[pendingBackpack.cid] = pendingBackpack
     pendingBackpack = nil
   end
 
@@ -1012,7 +1034,7 @@ step = function()
     end
     holding = true
     current = {
-      entry = entry, phase = 'walk', startedAt = now(), skip = {}, failures = {}, bags = { 0 },
+      entry = entry, phase = 'walk', startedAt = now(), skip = {}, failures = {}, bags = { {} },
       deadline = now() + ANSWER_TIMEOUT,
     }
     suspendChase()
@@ -1075,25 +1097,33 @@ local function onContainerOpen(container, previous, source)
   local cid = container:getId()
   noRoom[cid] = nil
   ownedBackpacks[cid] = nil
-  if pendingBackpack and pendingBackpack.cid == cid then
-    local request = pendingBackpack
-    pendingBackpack = nil
+  local waiting = pendingBackpack and pendingBackpack.cid == cid
+  local request = waiting and pendingBackpack or lateBackpacks[cid]
+  lateBackpacks[cid] = nil
+  if request and (waiting or source == request.item) then
     -- Only the client knows which item reserved this window. A matching
     -- descriptor can also belong to a manually opened backpack on the floor.
-    if not previous and source == request.item and now() <= request.deadline
+    if not previous and source == request.item
         and containerItemId(container) == request.item:getId()
         and container:hasParent() == (request.parent ~= nil) then
       ownedBackpacks[cid] = { window = container, item = request.item, parent = request.parent }
       backpackTries[request.key] = nil
     end
-    scheduleAction()
+    if waiting then
+      pendingBackpack = nil
+      scheduleAction()
+    else
+      AutoLoot.wake()
+    end
     return
   end
   if current and current.cid == cid then
     local corpse = current.phase == 'open' and not previous and source == current.corpse
         and containerItemId(container) == current.corpseId
-    if corpse or (current.phase == 'bag' and previous == current.window) then
+    local bag = current.phase == 'bag' and previous == current.window and containerItemId(container) == current.expectedBagId
+    if corpse or bag then
       current.window = container
+      current.expectedBagId = nil
       current.phase = 'loot'
       scheduleAction()
     end
@@ -1105,6 +1135,7 @@ end
 local function onContainerClose(container)
   local cid = container:getId()
   if g_game.getContainer(cid) then return end -- only replaced by another one
+  lateBackpacks[cid] = nil
   noRoom[cid] = nil
   ownedBackpacks[cid] = nil
   -- The old window can have another id. A type match alone is inconclusive.
@@ -1117,10 +1148,14 @@ local function onContainerClose(container)
   end
 end
 
-local function onContainerChange(container)
+local function onContainerChange(container, slot, item, oldItem)
   local cid = container:getId()
   if noRoom[cid] and noRoom[cid] ~= container:getItemsCount() then noRoom[cid] = nil end
-  if current and current.cid == cid and current.pending then
+  -- Removal carries the original item, a partial stack update carries it
+  -- as oldItem. Another change in this window cannot acknowledge our move.
+  local pending = current and current.pending
+  if pending and container == current.window and (oldItem or item) == pending.item then
+    if pending.bagIndex then table.remove(current.bags[#current.bags], pending.bagIndex) end
     current.pending = nil
     scheduleAction()
   elseif blockedReason then
@@ -1193,6 +1228,7 @@ end
 local function onInventoryChange(player, slot)
   if slot == InventorySlotBack and player == g_game.getLocalPlayer() then
     ownedBackpacks, backpackTries, noRoom = {}, {}, {}
+    lateBackpacks = {}
     pendingBackpack = nil
     AutoLoot.wake()
   end

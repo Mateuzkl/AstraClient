@@ -108,10 +108,19 @@ env.g_game = {
     env.answer = function()
       -- Container replies carry a new descriptor, not the source item.
       containers[cid] = Container(cid, Item(item.id), item.id == 5964 and corpseContainer or item.inside or {}, item.capacity)
-      if item ~= player.back and item.id ~= 5964 then containers[cid].parent = true end
+      if item ~= player.back and item.id ~= 5964 then containers[cid].parent = previous or true end
       signal('onOpen', containers[cid], previous, item)
     end
     return cid
+  end,
+  openParent = function(child)
+    table.insert(sent, 'parent')
+    env.answer = function()
+      local parent = child.parent
+      containers[child.cid] = Container(child.cid, parent.item, parent.items, parent.capacity)
+      containers[child.cid].parent = parent.parent
+      signal('onOpen', containers[child.cid], child, nil)
+    end
   end,
   close = function(container)
     table.insert(sent, 'close')
@@ -130,13 +139,24 @@ env.g_game = {
       else
         table.insert(target.items, 1, item)
       end
-      if count == item.count then
-        for index, other in ipairs(corpseContainer) do if other == item then table.remove(corpseContainer, index) end end
-      else
-        item.count = item.count - count
-      end
       signal('onAddItem', target)
-      for _, container in pairs(containers) do if container.items == corpseContainer then signal('onRemoveItem', container) end end
+      for _, container in pairs(containers) do
+        if container ~= target then
+          for index, other in ipairs(container.items) do
+            if other == item then
+              if count == item.count then
+                table.remove(container.items, index)
+                signal('onRemoveItem', container, index - 1, item)
+              else
+                container.items[index] = Item(item.id, item.count - count)
+                signal('onUpdateItem', container, index - 1, container.items[index], item)
+              end
+              return
+            end
+          end
+        end
+      end
+      error('source item missing')
     end
   end,
 }
@@ -249,6 +269,32 @@ kill(101, { Item(3264), Item(3031, 50) })
 advance(250) reply() advance(400)
 equal(log(), 'open 5964 | move 3264x1', 'one request at a time')
 equal(AutoLoot.isHolding(), true, 'holding during the work')
+signal('onRemoveItem', containers[1], 1, Item(3264))
+signal('onUpdateItem', containers[1], 1, Item(3031, 40), Item(3031, 50))
+advance(350)
+equal(log(), 'open 5964 | move 3264x1', 'unrelated changes cannot acknowledge a move')
+reply()
+play(2000)
+equal(log(), 'open 5964 | move 3264x1 | move 3031x50 | close', 'correct reply resumes moves')
+
+-- Take contents before the bag itself. Leave ignored items in the corpse.
+start({ lootAll = true, ignored = { { id = 3264 } } })
+local firstBag, secondBag = Item(2853), Item(2853)
+firstBag.inside, secondBag.inside = { Item(3031, 7) }, { Item(3264), Item(3031, 4) }
+kill(101, { firstBag, secondBag })
+play(6000)
+equal(log(), 'open 5964 | open 2853 | move 3031x7 | parent | move 2853x1 | open 2853 | move 3031x4 | parent | close',
+    'inspect sibling bags before pickup')
+equal(corpseContainer[1], secondBag, 'bag with exclusions stays behind')
+equal(secondBag.inside[1]:getId(), 3264, 'ignored item stays behind')
+
+start({ lootAll = true })
+local outer, innerBag = Item(2853), Item(2854)
+outer.inside, innerBag.inside = {innerBag}, {Item(3031, 2)}
+kill(101, {outer})
+play(6000)
+equal(log(), 'open 5964 | open 2853 | open 2854 | move 3031x2 | parent | move 2854x1 | parent | move 2853x1 | close',
+    'nested bags return through the correct parents')
 
 -- The ignore list wins over Loot All; names work once they are known.
 start({ lootAll = true, ignored = { { name = 'Sword ' } } })
@@ -488,6 +534,16 @@ signal('onRemoveItem', containers[0])
 kill(101, { Item(3264) })
 play(2000)
 equal(#containers[1].items, 1, 'detached bag never used again')
+
+-- The native source can still be confirmed after the walker's shorter wait.
+start({ lootAll = true })
+containers[0] = nil
+kill(101, { Item(3264) })
+advance(2200)
+equal(AutoLoot.isHolding(), false, 'late open does not hold movement')
+reply()
+play(2000)
+equal(log(), 'open 2854 | open 5964 | move 3264x1 | close', 'late trusted reply wakes queued loot')
 
 -- Losing the first open wakes the queue after backoff without holding the route.
 start({ lootAll = true })
