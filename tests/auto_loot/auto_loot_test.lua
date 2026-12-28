@@ -271,6 +271,7 @@ equal(log(), 'open 5964 | move 3264x1', 'one request at a time')
 equal(AutoLoot.isHolding(), true, 'holding during the work')
 signal('onRemoveItem', containers[1], 1, Item(3264))
 signal('onUpdateItem', containers[1], 1, Item(3031, 40), Item(3031, 50))
+signal('game.onTextMessage', 0, 'This object is too heavy for you to carry.')
 advance(350)
 equal(log(), 'open 5964 | move 3264x1', 'unrelated changes cannot acknowledge a move')
 reply()
@@ -313,7 +314,19 @@ for _, available in ipairs({ false, true }) do
   equal(log(), 'open 5964 | move 3031x3 | close', 'unresolved exclusion')
 end
 
--- A corpse of somebody else is dropped at the first refusal.
+-- Text from a manual action has no request id. A confirmed open wins.
+for _, message in ipairs({'You are not the owner.', 'There is no way.', 'Too far away.'}) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250)
+  signal('game.onTextMessage', 0, message)
+  advance(900)
+  reply()
+  play(3000)
+  equal(log(), 'open 5964 | move 3264x1 | close', 'unrelated message: ' .. message)
+end
+
+-- Without a matching open, an ownership refusal prevents another attempt.
 start({ lootAll = true })
 kill(101, { Item(3264) })
 advance(250)

@@ -872,11 +872,18 @@ local function lootContainer(profile)
     return
   end
   if current.pending then
-    -- No answer in time.
-    local id = current.pending.id
+    -- Only use an unaddressed refusal if the item itself never answered.
+    local pending = current.pending
     current.pending = nil
-    current.failures[id] = (current.failures[id] or 0) + 1
-    if current.failures[id] >= 2 then current.skip[id] = true end
+    local id = pending.id
+    if pending.noRoom and not noRoom[pending.dest] then
+      noRoom[pending.dest] = pending.destCount
+    elseif pending.noRoom or pending.refused then
+      current.skip[id] = true
+    else
+      current.failures[id] = (current.failures[id] or 0) + 1
+      if current.failures[id] >= 2 then current.skip[id] = true end
+    end
   end
 
   local waitName = false
@@ -998,6 +1005,8 @@ step = function()
       continueWalk(profile)
     elseif current.phase == 'loot' then
       lootContainer(profile)
+    elseif current.phase == 'open' and current.ownershipDenied then
+      finishCorpse()
     else
       retryCorpse(300) -- open or bag without an answer
     end
@@ -1186,34 +1195,23 @@ local function onFreeCapacity()
   if blockedReason then AutoLoot.wake() end
 end
 
--- The server refuses with a text. Without a known text the timeout does the same, slower.
+-- These messages can also belong to a manual action. Keep the request
+-- alive until the normal timeout so a confirmed reply takes precedence.
 local function onTextMessage(_, text)
   if not current or type(text) ~= 'string' then return end
   text = text:lower()
   if current.phase == 'open' then
-    if text:find('not the owner', 1, true) then
-      finishCorpse()
-    elseif text:find('there is no way', 1, true) or text:find('too far away', 1, true) then
-      retryCorpse(1000)
-    end
+    if text:find('not the owner', 1, true) then current.ownershipDenied = true end
     return
   end
   local pending = current.pending
   if not pending then return end
   if text:find('not enough room', 1, true) or text:find('put more objects', 1, true) then
-    if noRoom[pending.dest] then
-      current.skip[pending.id] = true
-    else
-      noRoom[pending.dest] = pending.destCount
-    end
+    pending.noRoom = true
   elseif text:find('too heavy', 1, true) or text:find('not possible', 1, true) or
       text:find('cannot take', 1, true) or text:find('cannot move', 1, true) then
-    current.skip[pending.id] = true
-  else
-    return
+    pending.refused = true
   end
-  current.pending = nil
-  scheduleAction()
 end
 
 local function onItemDetails(itemId)
