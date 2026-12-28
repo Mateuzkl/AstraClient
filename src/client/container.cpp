@@ -45,9 +45,9 @@ ItemPtr Container::getItem(int slot)
     return m_items[slot];
 }
 
-void Container::onOpen(const ContainerPtr& previousContainer)
+void Container::onOpen(const ContainerPtr& previousContainer, const ItemPtr& source)
 {
-    callLuaField("onOpen", previousContainer);
+    callLuaField("onOpen", previousContainer, source);
 }
 
 void Container::onClose()

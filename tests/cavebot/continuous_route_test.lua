@@ -92,6 +92,8 @@ local function run(mode, scenario)
     getAttackingCreature = function() return attack or nil end,
     cancelAttack = function() error('unexpected attack cancellation') end,
     walk = function(dir) send({dir},'Keyboard') end,
+    isWalkQueued = function(dir) return mode == 'Keyboard' and movement[1] == dir end,
+    cancelWalkQueue = function() if mode == 'Keyboard' then movement = {} end end,
     autoWalk = function(dirs, start) assert(key(start)==key(player.position)) send(dirs,'Map Click') end,
     stop = function() movement = {} end, use = function(t) action(t,'Use') end,
     useWith = function(tool, t) action(t, tool == rope and 'Rope' or 'Shovel') end,
@@ -134,13 +136,17 @@ local function run(mode, scenario)
         bot.getDistance(player.position, last)<=1 then reachedEnd = true end
     bot.walkerTick()
   end
-  local function stopped(reason)
-    for _ = 1, 420 do tick() end
-    assert(not bot.isRunning() and #failures == 1 and failures[1]:find(reason, 1, true),
+  local function waiting(reason)
+    for _ = 1, 900 do
+      tick()
+      assert(bot.isRunning(), scenario..': unexpectedly switched off')
+    end
+    assert(#failures == 1 and failures[1]:find(reason, 1, true),
       scenario..': '..bot.getStatus())
     assert(restarts == 0 and invalidPaths == 0)
     assert(not bot.isCombatSuppressed())
-    print(mode..' '..scenario..': stopped safely')
+    failures = {}
+    print(mode..' '..scenario..': stayed on')
   end
   local function cycles(n, check)
     local count, departed = 0, false
@@ -190,8 +196,32 @@ local function run(mode, scenario)
     assert(#log == 20)
   elseif scenario=='stairs' then
     start(route)
+    cycles(100)
+    assert(#log == 200)
+  elseif scenario=='first Walk' or scenario=='first Stand' then
+    player.position = pos(104, 7)
+    start({wp(105, 7, scenario:sub(7)), wp(105, 8, 'Node'), wp(111, 8)})
+    for _, center in ipairs({true, false}) do
+      bot.onSettingChange('tryWalkCenter', center)
+      local before = #log
+      for _ = 1, 800 do tick() end
+      assert(bot.isRunning() and #failures == 0 and #log >= before + 20, scenario..': '..bot.getStatus())
+    end
+  elseif scenario=='queued' or scenario=='rejected' then
+    local attempted = 0
+    env.g_game.walk = function(dir)
+      if player.position.z == 7 and player.position.x == 104 and dir == env.East then
+        attempted = attempted + 1
+        if scenario=='rejected' and attempted == 1 then return false end
+        send({dir}, 'Keyboard')
+        return false
+      end
+      send({dir}, 'Keyboard')
+      return true
+    end
+    start(route)
     cycles(10)
-    assert(#log == 20)
+    assert(attempted == (scenario=='queued' and 10 or 11))
   elseif scenario=='tools' then
     -- Use a grate going down, rope back up. At the next crossing, dig the
     -- hole and step into it, then use the ladder on the return journey.
@@ -285,8 +315,10 @@ local function run(mode, scenario)
     end
     assert(#log == 0)
     points[3].action = 'Walk'
-    stopped('Route edited')
+    waiting('Route edited')
     assert(#log == 0, 'stale Use was sent after editing')
+    tile(pos(105, 7), 428, pos(105, 8))
+    cycles(2)
   elseif scenario=='closed' then
     route[6], route[7], route[8] = wp(105, 8,'Stand', 101), wp(104, 7,'Node'), wp(100, 7)
     start(route)
@@ -298,40 +330,67 @@ local function run(mode, scenario)
   elseif scenario=='one way' then
     tile(pos(105, 8, 101))
     start(route)
-    stopped('No confirmed reverse')
+    waiting('No confirmed reverse')
+    tile(pos(105, 8, 101), 1947, pos(104, 7))
+    cycles(3)
   elseif scenario=='no rope' then
     tile(pos(105, 8, 101))
     tile(pos(105, 8), 386, pos(104, 7),'Rope')
     tools = {}
     start(route)
-    stopped('Missing Rope')
+    waiting('Missing Rope')
+    tools = {rope}
+    cycles(3)
   elseif scenario=='wrong floor' then
     tile(pos(105, 8, 101), 1947, pos(105, 9))
     start(route)
-    stopped('Unexpected floor')
+    waiting('Unexpected floor')
   elseif scenario=='denied use' then
     tile(pos(105, 8, 101), 1948, pos(104, 7),'Use').refuse = true
     start(route)
-    stopped('Waiting for Use')
+    waiting('Waiting for Use')
     assert(#log == 2,'retried an unconfirmed action')
+    player.position = pos(104, 7)
+    tile(pos(105, 8, 101), 1948, pos(104, 7),'Use')
+    cycles(2)
   elseif scenario=='blocked waypoint' then
+    tile(pos(105, 7))
     start({wp(100, 7), wp(107, 7)})
-    stopped('No progress after retry')
+    waiting('No progress toward waypoint')
+    corridor(7, 106, 107)
+    cycles(3)
+  elseif scenario=='unconfigured stairs' or scenario=='manual stop' then
+    local stair = tile(pos(102, 7), 428, pos(102, 8))
+    function stair:isPathable() return true end
+    start({wp(100, 7), wp(104, 7)})
+    waiting('Unconfigured floor change')
+    assert(moves == 0 and #log == 0)
+    tile(pos(102, 7))
+    if scenario=='manual stop' then
+      bot.doToggle(false)
+      for _ = 1, 100 do tick() end
+      assert(not bot.isRunning() and moves == 0)
+    else
+      cycles(3)
+    end
   elseif scenario=='wrong landing' then
     tile(pos(105, 8, 101), 1947, pos(150, 7))
     start(route)
-    stopped('Unexpected floor landing')
+    waiting('Unexpected floor landing')
   elseif scenario=='unsafe shortcut' then
     player.position = pos(104, 7)
     tile(pos(102, 7), 428, pos(102, 8))
     start({wp(100, 7), wp(104, 7)})
-    stopped('No safe return path')
+    waiting('No safe return path')
     assert(#log == 0 and moves == 0)
   end
 end
 for _, mode in ipairs({'Map Click','Keyboard'}) do
   for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
-      'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut'}) do
+      'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
+      'unconfigured stairs','manual stop','first Walk','first Stand'}) do
     run(mode, scenario)
   end
 end
+run('Keyboard','queued')
+run('Keyboard','rejected')

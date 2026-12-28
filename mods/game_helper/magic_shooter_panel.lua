@@ -2173,7 +2173,7 @@ end
 local function dropDisallowedTarget()
   local targetTable = magicShooter.getTargetMonsterTable()
   local attacking = g_game.getAttackingCreature()
-  if not targetTable or not attacking then return end
+  if not targetTable or not attacking or not attacking:isMonster() then return end
   local rawName = attacking:getName()
   local strip = _Helper and _Helper.AutoTarget and _Helper.AutoTarget.stripCreatureLevel
   local name = strip and strip(rawName) or rawName

@@ -5931,6 +5931,7 @@ function onLoadHelperData()
     helperConfig.scriptingScripts = modules.game_helper.scripting.getConfig()
   end
 
+  modules.game_helper.magicShooter.loadTargetMonsterList()
   modules.game_helper.lootingPanel.loadPresets()
   modules.game_helper.lootingPanel.refresh()
   _Helper.AutoLoot.refresh()

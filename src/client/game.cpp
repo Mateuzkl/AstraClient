@@ -197,6 +197,7 @@ void Game::resetGameStates()
     }
 
     m_containers.clear();
+    m_containerOpens.clear();
     m_vips.clear();
     m_gmActions.clear();
     g_map.resetAwareRange();
@@ -402,13 +403,14 @@ void Game::processTalk(const std::string& name, int level, Otc::MessageMode mode
 void Game::processOpenContainer(int containerId, const ItemPtr& containerItem, const std::string& name, int capacity, bool hasParent, const std::vector<ItemPtr>& items, bool isUnlocked, bool hasPages, int containerSize, int firstIndex, bool hasDepotSearch)
 {
     ContainerPtr previousContainer = getContainer(containerId);
+    const auto source = m_containerOpens.takeSource(containerId, g_clock.millis());
     const auto& container(ContainerPtr(new Container(containerId, capacity, name, containerItem, hasParent, isUnlocked, hasPages, containerSize, firstIndex, hasDepotSearch)));
     m_containers[containerId] = container;
     container->onAddItems(items);
 
     // we might want to close a container here
     enableBotCall();
-    container->onOpen(previousContainer);
+    container->onOpen(previousContainer, previousContainer ? nullptr : source);
     disableBotCall();
 
     if(previousContainer)
@@ -417,6 +419,7 @@ void Game::processOpenContainer(int containerId, const ItemPtr& containerItem, c
 
 void Game::processCloseContainer(int containerId)
 {
+    m_containerOpens.close(containerId);
     ContainerPtr container = getContainer(containerId);
     if(!container) {
         return;
@@ -1062,7 +1065,13 @@ void Game::use(const ThingPtr& thing)
 
     // some items, e.g. parcel, are not set as containers but they are.
     // always try to use these items in free container slots.
-    m_protocolGame->sendUseItem(pos, thing->getId(), thing->getStackPos(), findEmptyContainerId());
+    const int id = findEmptyContainerId();
+    if (thing->isContainer()) {
+        if (id < 0)
+            return;
+        m_containerOpens.reserve(id, nullptr, g_clock.millis());
+    }
+    m_protocolGame->sendUseItem(pos, thing->getId(), thing->getStackPos(), id < 0 ? 0 : id);
 
     g_lua.callGlobalField("g_game", "onUse", pos, thing->getId(), thing->getStackPos(), 0);
 }
@@ -1074,6 +1083,8 @@ void Game::useInventoryItem(int itemId, int subType)
 
     Position pos = Position(0xFFFF, 0, 0); // means that is a item in inventory
 
+    if (g_things.getThingType(itemId, ThingCategoryItem)->isContainer())
+        m_containerOpens.reserve(static_cast<uint8_t>(subType), nullptr, g_clock.millis());
     m_protocolGame->sendUseItem(pos, itemId, 0, subType);
 
     g_lua.callGlobalField("g_game", "onUse", pos, itemId, 0, subType);
@@ -1130,11 +1141,10 @@ int Game::open(const ItemPtr& item, const ContainerPtr& previousContainer)
     if(!canPerformGameAction() || !item)
         return -1;
 
-    int id = 0;
-    if(!previousContainer)
-        id = findEmptyContainerId();
-    else
-        id = previousContainer->getId();
+    const int id = previousContainer ? previousContainer->getId() : findEmptyContainerId();
+    if (id < 0)
+        return -1;
+    m_containerOpens.reserve(id, previousContainer ? nullptr : item, g_clock.millis());
 
     Position pos = item->getPosition();
     if(!pos.isValid())
@@ -2281,10 +2291,7 @@ std::string Game::formatCreatureName(const std::string& name)
 
 int Game::findEmptyContainerId()
 {
-    int id = 0;
-    while(m_containers[id] != nullptr)
-        id++;
-    return id;
+    return m_containerOpens.findFreeId(m_containers, m_protocolVersion == 860 ? 16 : 256, g_clock.millis());
 }
 
 int Game::getOs()

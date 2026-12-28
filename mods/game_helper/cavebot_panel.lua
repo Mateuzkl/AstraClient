@@ -93,16 +93,16 @@ local MACHINE_STATE = {
   isStuck = false,    -- Flag de stuck ativo
 
   -- Configurações de Timeout
-  stuckMaxTime = 15,  -- Segundos máximo parado antes de skip
-  freezeMaxTime = 30, -- Segundos máximo freeze antes de reset
+  stuckMaxTime = 15,  -- Segundos antes de recalcular a rota
+  freezeMaxTime = 30, -- Espera maior quando está cercado
 
   -- Contadores de Tentativas
   walkAttempts = {
     pathfind = 0, -- Tentativas de pathfinding
     autoWalk = 0, -- Tentativas de autoWalk
   },
-  lastRecoveryAttempt = 0, -- g_clock.millis() da ultima recuperacao real
-  recoveryIndex = nil, -- only one recovery until this waypoint succeeds
+  routeRetryAt = 0,
+  routeBlocked = false,
 
   -- Status para HUD
   lastStatus = "Idle",
@@ -118,7 +118,7 @@ local MACHINE_STATE = {
   -- trata pausedByMonsters como "esperando de propósito" e pula toda a
   -- recuperação de freeze enquanto ele for true - sem isto, um killing box
   -- que nunca resolve (monstro preso atrás de parede, char sem dano/mana)
-  -- prende o cavebot para sempre, já que nem o restart automático roda.
+  -- prende o cavebot para sempre.
   -- g_clock.millis(), não os.clock()/os.time(): ver o comentário sobre
   -- COMBAT_SUPPRESSION_TTL acima de isCombatSuppressed.
   pausedByMonstersSince = 0,    -- Timestamp (ms) de quando entrou no killing box
@@ -965,18 +965,31 @@ local function findUnexpectedFloorChange(startPos, path, targetPos)
   return nil
 end
 
-local function stopAtUnexpectedFloorChange(position)
-  local message = string.format(
-    'CaveBot stopped: route crosses an unconfigured floor change at %d, %d, %d.',
-    position.x, position.y, position.z)
-
-  -- A stair/teleport is safe only when its tile is the configured waypoint. Stop
-  -- persistently instead of entering another floor with an invalid route.
-  cavebot.toggle(false)
-  MACHINE_STATE.lastStatus = message
-  modules.game_textmessage.displayFailureMessage(message)
+-- Keep the current waypoint and the user's ON preference. The running walker
+-- owns the retry, so a manual stop cannot be undone by a delayed callback.
+local function waitForRoute(reason)
   local player = g_game.getLocalPlayer()
+  local walking = player and player:isAutoWalking()
+  if walking then player:stopAutoWalk() end
+  if not MACHINE_STATE.routeBlocked or walking or (routeLeg and routeLeg.walkEnd) then
+    g_game.cancelWalkQueue()
+    g_game.stop()
+  end
+  if routeLeg then routeLeg:pause() end
+  combatSuppressed = false
+  MACHINE_STATE.lastFreeze = 0
+  MACHINE_STATE.isStuck = false
+  MACHINE_STATE.routeRetryAt = g_clock.millis() + 1500
+  MACHINE_STATE.lastStatus = string.format('CaveBot waiting at #%d: %s. Retrying...', MACHINE_STATE.currentIndex, reason)
+  if not MACHINE_STATE.routeBlocked then
+    MACHINE_STATE.routeBlocked = true
+    modules.game_textmessage.displayFailureMessage(MACHINE_STATE.lastStatus)
+  end
   updateDebugHud(player and player:getPosition() or nil)
+end
+
+local function stopAtUnexpectedFloorChange(position)
+  waitForRoute(string.format('Unconfigured floor change at %d, %d, %d', position.x, position.y, position.z))
 end
 
 -- Verifica se um tile tem criaturas bloqueando (ignora local player e mortos)
@@ -3207,7 +3220,8 @@ function cavebot.resetState()
   MACHINE_STATE.lastMove = 0
   MACHINE_STATE.lastPosition = nil
   MACHINE_STATE.isStuck = false
-  MACHINE_STATE.recoveryIndex = nil
+  MACHINE_STATE.routeRetryAt = 0
+  MACHINE_STATE.routeBlocked = false
   MACHINE_STATE.lastStatus = "Starting"
   MACHINE_STATE.walkAttempts.pathfind = 0
   MACHINE_STATE.walkAttempts.autoWalk = 0
@@ -3439,8 +3453,7 @@ function cavebot.updateFreezeState(currentPos, targetPos)
   else
     -- Se não pode andar (trapado): só considera stuck após tempo muito maior
     -- Isso dá tempo para monstros saírem do caminho
-    if freezeTime >= 30 then
-      -- Após 30s trapado, força restart para tentar encontrar outro caminho
+    if freezeTime >= MACHINE_STATE.freezeMaxTime then
       MACHINE_STATE.isStuck = true
       return true, "trapped_timeout"
     end
@@ -3450,20 +3463,11 @@ function cavebot.updateFreezeState(currentPos, targetPos)
 end
 
 local function selectWalkTarget(index)
-  if MACHINE_STATE.recoveryIndex == MACHINE_STATE.currentIndex then
-    MACHINE_STATE.recoveryIndex = nil
-  end
+  MACHINE_STATE.routeBlocked = false
   MACHINE_STATE.currentIndex = index
   MACHINE_STATE.lastFreeze = 0
   cavebot.updateListColors()
   cavebot.scrollToWaypoint(index)
-end
-
-local function stopBlockedRoute(reason)
-  local message = string.format('CaveBot stopped at #%d: %s.', MACHINE_STATE.currentIndex, reason)
-  cavebot.toggle(false)
-  MACHINE_STATE.lastStatus = message
-  modules.game_textmessage.displayFailureMessage(message)
 end
 
 -- Called once updateFreezeState has confirmed that movement stalled.
@@ -3479,8 +3483,8 @@ function cavebot.handleStuck(freezeLevel)
     MACHINE_STATE.lastStatus = "Wrong floor, finding path..."
     return "retry"
   elseif freezeLevel == "wrong_floor" then
-    stopBlockedRoute('Unexpected floor')
-    return "restart"
+    waitForRoute('Unexpected floor')
+    return "blocked"
   end
 
   -- Nível 1 (2-5s): Incrementa tentativas
@@ -3497,18 +3501,9 @@ function cavebot.handleStuck(freezeLevel)
     return "alternate"
   end
 
-  -- Nível 3 (15s+): Reinicia script
-  if freezeLevel == "stuck" then
-    MACHINE_STATE.lastStatus = "Stuck! Restarting..."
-    cavebot.restartScript()
-    return "restart"
-  end
-
-  -- Timeout de trapado (30s+): Força restart
-  if freezeLevel == "trapped_timeout" then
-    MACHINE_STATE.lastStatus = "Trapped too long! Restarting..."
-    cavebot.restartScript()
-    return "restart"
+  if freezeLevel == "stuck" or freezeLevel == "trapped_timeout" then
+    waitForRoute('No progress toward waypoint')
+    return "blocked"
   end
 
   return "wait"
@@ -3545,24 +3540,6 @@ function cavebot.canPlayerMove(player)
   end
 
   return false
-end
-
--- Recovery stays inside the running walker. A delayed toggle used to turn the
--- bot back on after a manual stop, repeatedly selecting the same unreachable leg.
-function cavebot.restartScript()
-  if not MACHINE_STATE.isRunning then return end
-  if MACHINE_STATE.recoveryIndex then
-    stopBlockedRoute('No progress after retry')
-    return
-  end
-  local failed = MACHINE_STATE.currentIndex
-  local player = g_game.getLocalPlayer()
-  if player then player:stopAutoWalk() end
-  g_game.stop()
-  cavebot.resetState()
-  selectWalkTarget(cavebot.findNearestWaypoint())
-  MACHINE_STATE.recoveryIndex = failed
-  MACHINE_STATE.actionWaitUntil = os.clock() + 0.5
 end
 
 -- ============================================================================
@@ -3798,11 +3775,16 @@ local function startLeg(player, returning)
 end
 
 local function runRouteLeg(playerPos)
+  if not routeLeg:isCurrent() then
+    waitForRoute('Route edited during movement')
+    routeLeg = nil -- re-read the edited waypoint before issuing another action
+    return
+  end
   MACHINE_STATE.lastStatus = routeLeg.returning and 'Returning to start' or 'Changing floor'
   MACHINE_STATE.lastPosition = playerPos
   local arrived, problem = routeLeg:tick(playerPos, defaultConfig, MACHINE_UTILS.monsterCount)
   if problem then
-    stopBlockedRoute(problem)
+    waitForRoute(problem)
   elseif arrived then
     local index = routeLeg.returning and 1 or MACHINE_STATE.currentIndex + 1
     routeLeg = nil
@@ -3833,6 +3815,7 @@ function cavebot.walkerTick()
   -- Verificações básicas de estado
   if not MACHINE_STATE.isRunning then return end
   if #waypoints == 0 then return end
+  if g_clock.millis() < MACHINE_STATE.routeRetryAt then return end
 
   local player = g_game.getLocalPlayer()
   if not player then return end
@@ -3937,7 +3920,7 @@ function cavebot.walkerTick()
       selectWalkTarget(MACHINE_STATE.currentIndex + 1)
       MACHINE_STATE.lastPosition = playerPos
     else
-      stopBlockedRoute('Unexpected floor')
+      waitForRoute('Unexpected floor')
     end
     return
   end
@@ -3948,7 +3931,7 @@ function cavebot.walkerTick()
   -- ========================================================================
   if not routeLeg then
     local isFrozen, freezeLevel = cavebot.updateFreezeState(playerPos, target)
-    if isFrozen and cavebot.handleStuck(freezeLevel) == "restart" then return end
+    if isFrozen and cavebot.handleStuck(freezeLevel) == "blocked" then return end
   end
 
   -- ========================================================================
@@ -4481,6 +4464,9 @@ function cavebot.safeWalkerTick()
 end
 
 function cavebot.stopWalking()
+  MACHINE_STATE.routeRetryAt = 0
+  MACHINE_STATE.routeBlocked = false
+  g_game.cancelWalkQueue()
   if walkEvent then
     removeEvent(walkEvent)
     walkEvent = nil
@@ -4499,7 +4485,7 @@ function cavebot.stopWalking()
   MACHINE_STATE.lastStatus = "Stopped"
 
   -- Every stop funnels through here -- the Off button, onGameEnd (logout), clearing
-  -- the waypoint list, restartScript. Releasing combat here is what stops a stopped
+  -- the waypoint list. Releasing combat here is what stops a stopped
   -- Cavebot from holding Auto Target and the Magic Shooter down; isCombatSuppressed()
   -- also refuses to report a stale reading, so the two cover each other.
   combatSuppressed = false

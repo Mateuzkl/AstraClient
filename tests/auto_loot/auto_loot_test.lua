@@ -77,14 +77,17 @@ env.g_things = {
   getThingType = function(id) return { isContainer = function() return CONTAINER_IDS[id] == true end } end,
 }
 local chaseMode, attacking = 1, nil
+local dead, queuedWalk, refuseChase
 env.g_game = {
   isOnline = function() return online end,
+  isDead = function() return dead end,
   getLocalPlayer = function() return player end,
   getContainers = function() return containers end,
   getContainer = function(cid) return containers[cid] end,
   getAttackingCreature = function() return attacking end,
   getChaseMode = function() return chaseMode end,
-  setChaseMode = function(mode) chaseMode = mode end,
+  setChaseMode = function(mode) if online and not dead and not refuseChase then chaseMode = mode end end,
+  cancelWalkQueue = function() queuedWalk = nil end,
   isQuickLootEnabled = function() return false end,
   isFollowing = function() return following end,
   stop = function() following = false end,
@@ -106,7 +109,7 @@ env.g_game = {
       -- Container replies carry a new descriptor, not the source item.
       containers[cid] = Container(cid, Item(item.id), item.id == 5964 and corpseContainer or item.inside or {}, item.capacity)
       if item ~= player.back and item.id ~= 5964 then containers[cid].parent = true end
-      signal('onOpen', containers[cid])
+      signal('onOpen', containers[cid], previous, item)
     end
     return cid
   end,
@@ -188,6 +191,7 @@ local function start(profile)
   clock, events, sent, containers = clock + 100000, {}, {}, {}
   config = { autoLootEnabled = true, lootProfiles = { Default = profile } }
   automatic, online, attacking, chaseMode, env.blocked, env.answer = true, true, nil, 1, false, nil
+  dead, queuedWalk, refuseChase = false, nil, false
   wantHeavy, names, env.details = {}, { [3031] = 'gold coin' }, false
   following, requests, opened, actionTimes = false, {}, {}, {}
   local position = { x = 100, y = 100, z = 7 }
@@ -416,6 +420,25 @@ kill(101, { Item(3264) })
 play(3000)
 equal(#containers[1].items, 0, 'reused window loses ownership')
 
+-- A matching descriptor and window number alone cannot identify a destination.
+for _, origin in ipairs({'manual', 'unknown', 'replaced'}) do
+  start({ lootAll = true })
+  containers[0] = nil
+  kill(101, { Item(3264) })
+  advance(200)
+  equal(log(), 'open 2854', 'waiting for inventory backpack')
+  env.answer = nil
+  local ground = Container(0, Item(2854), {})
+  containers[0] = ground
+  local source, previous
+  if origin == 'manual' then source = Item(2854) end
+  if origin == 'replaced' then source, previous = player.back, Container(0, Item(2854), {}) end
+  signal('onOpen', ground, previous, source)
+  play(2500)
+  equal(#ground.items, 0, origin .. ' backpack must not receive loot')
+  equal(log(), 'open 2854', origin .. ' backpack does not establish ownership')
+end
+
 -- Using a manually opened inventory backpack closes its existing window first.
 start({ lootAll = true })
 containers[0] = Container(0, Item(2854), {})
@@ -523,10 +546,18 @@ signal('onFreeCapacityChange')
 play(3000)
 equal(log(), 'open 5964 | move 3264x1 | close', 'capacity again')
 
+-- A keyboard step can be queued while the player is neither following nor auto walking.
+start({ lootAll = true })
+env.modules.game_helper.cavebot = {isEnabled = function() return true end}
+queuedWalk = env.East
+kill(101, { Item(3264) })
+equal(queuedWalk, nil, 'cancel pending Cavebot step before loot')
+env.modules.game_helper.cavebot = nil
+
 -- Disable, death and logout leave nothing behind.
 for name, stop in pairs({
   disable = function() automatic = false AutoLoot.refresh() end,
-  death = function() signal('game.onDeath') end,
+  death = function() dead = true signal('game.onDeath') end,
   logout = function() online = false AutoLoot.onLogout() end,
 }) do
   start({ lootAll = true })
@@ -538,9 +569,30 @@ for name, stop in pairs({
   play(5000)
   equal(log(), before, name .. ' sends nothing')
   equal(eventCount(), 0, name .. ' events')
-  automatic, online = true, true
+  if name == 'death' then
+    equal(chaseMode, 0, 'cannot restore while dead')
+    online = false
+    AutoLoot.onLogout()
+  end
+  automatic, online, dead = true, true, false
   AutoLoot.refresh()
   equal(chaseMode, 1, name .. ' chase')
+end
+for _, samePlayer in ipairs({true, false}) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250)
+  equal(chaseMode, 0, 'suspended before death')
+  dead = true
+  signal('game.onDeath')
+  online = false
+  AutoLoot.onLogout()
+  if not samePlayer then player.getName = function() return 'Other' end end
+  dead, online, refuseChase = false, true, true
+  AutoLoot.refresh()
+  refuseChase = false
+  signal('onHealthChange', player, 100)
+  equal(chaseMode, samePlayer and 1 or 0, 'restore chase only for original player after login')
 end
 AutoLoot.onLogout()
 for name, slots in pairs(signals) do equal(#slots, 0, 'still connected after logout: ' .. name) end

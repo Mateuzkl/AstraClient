@@ -41,8 +41,7 @@ local connected = false
 local holding = false
 local lastActionAt = 0
 local lastOpenAt = 0
-local chaseSuspended = false
-local chaseLostBy = nil       -- character that left the game with the chase suspended
+local chaseSuspendedBy = nil  -- keep the owner across death and logout
 local highlightSeen = false   -- this server marks the corpses that have loot
 local pendingBackpack = nil
 local ownedBackpacks = {}     -- confirm origins, never infer them from a type id
@@ -417,24 +416,26 @@ local function openContainer(item, previous)
 end
 
 local function suspendChase()
-  if not chaseSuspended and g_game.getChaseMode() == ChaseOpponent then
-    chaseSuspended = true
+  if not chaseSuspendedBy and g_game.getChaseMode() == ChaseOpponent then
+    chaseSuspendedBy = g_game.getLocalPlayer():getName()
     g_game.setChaseMode(DontChase)
   end
 end
 
 local function restoreChase()
-  if not chaseSuspended then return end
-  chaseSuspended = false
-  if not g_game.isOnline() then
-    local player = g_game.getLocalPlayer()
-    chaseLostBy = player and player:getName() or nil
-  elseif g_game.getChaseMode() == DontChase then
+  if not chaseSuspendedBy or not g_game.isOnline() then return end
+  local player = g_game.getLocalPlayer()
+  if not player or player:getHealth() <= 0 or g_game.isDead() then return end
+  if player:getName() == chaseSuspendedBy and g_game.getChaseMode() == DontChase then
     g_game.setChaseMode(ChaseOpponent)
+    -- A connected client can still refuse actions during the login transition.
+    if g_game.getChaseMode() == DontChase then return end
   end
+  chaseSuspendedBy = nil
 end
 
 local function stopWalking()
+  g_game.cancelWalkQueue()
   local player = g_game.getLocalPlayer()
   local walking = player and player:isAutoWalking()
   if walking then player:stopAutoWalk() end
@@ -1058,14 +1059,17 @@ local function onCreatureDeath(creature)
   if not current and not pendingBackpack then scheduleAction(CORPSE_WAIT) end
 end
 
-local function onContainerOpen(container)
+local function onContainerOpen(container, previous, source)
   local cid = container:getId()
   noRoom[cid] = nil
   ownedBackpacks[cid] = nil
   if pendingBackpack and pendingBackpack.cid == cid then
     local request = pendingBackpack
     pendingBackpack = nil
-    if now() <= request.deadline and containerItemId(container) == request.item:getId()
+    -- Only the client knows which item reserved this window. A matching
+    -- descriptor can also belong to a manually opened backpack on the floor.
+    if not previous and source == request.item and now() <= request.deadline
+        and containerItemId(container) == request.item:getId()
         and container:hasParent() == (request.parent ~= nil) then
       ownedBackpacks[cid] = { window = container, item = request.item, parent = request.parent }
       backpackTries[request.key] = nil
@@ -1188,6 +1192,9 @@ local EVENTS = {
     onUpdateItem = onContainerChange, onRemoveItem = onContainerChange,
   } },
   { function() return LocalPlayer end, {
+    onHealthChange = function(_, health)
+      if health > 0 and chaseSuspendedBy and not current then restoreChase() end
+    end,
     onInventoryChange = onInventoryChange,
     onPositionChange = onPlayerMove, onAutoWalkFail = onAutoWalkFail, onFreeCapacityChange = onFreeCapacity,
   } },
@@ -1208,9 +1215,8 @@ function AutoLoot.refresh()
   end
   if not wanted then
     AutoLoot.reset()
-  elseif chaseLostBy then
-    if chaseLostBy == g_game.getLocalPlayer():getName() then g_game.setChaseMode(ChaseOpponent) end
-    chaseLostBy = nil
+  elseif not current then
+    restoreChase()
   end
 end
 

@@ -178,7 +178,12 @@ function Route:returnPath(pos, config)
   local first = points[1]
   if pos.z == first.z then
     local path
-    if interaction(first) and not config.tryWalkCenter then
+    -- Hand off before stepping on the first stair, even in center mode.
+    -- The forward leg owns the crossing and validates the landing.
+    local firstCrosses = points[2] and points[2].z ~= first.z
+    if firstCrosses and (first.action == 'Walk' or first.action == 'Stand') and floorTile(first) then
+      path = approach(pos, first)
+    elseif interaction(first) and not config.tryWalkCenter then
       path = approach(pos, first)
     else
       path = pathTo(pos, first, false)
@@ -256,16 +261,20 @@ function Route:exitPath(pos)
   return nil, 'Waiting for ' .. exit.action
 end
 
--- Returns true only after physical arrival. An empty or failed search cannot
--- advance the route or cause a restart at the same nearest waypoint.
-function Route:tick(pos, config, monsterCount)
-  if #self.points ~= self.count then return false, 'Route edited during movement' end
+function Route:isCurrent()
+  if #self.points ~= self.count then return false end
   for index, snapshot in pairs(self.watched) do
     local wp = self.points[index]
     if not wp or wp.action ~= snapshot.action or wp.z ~= snapshot.z or distance(wp, snapshot) ~= 0 then
-      return false, 'Route edited during movement'
+      return false
     end
   end
+  return true
+end
+
+-- Returns true only after physical arrival. An empty or failed search cannot
+-- advance the route or cause a restart at the same nearest waypoint.
+function Route:tick(pos, config, monsterCount)
   local now = g_clock.millis()
   local old = self.lastPos
   if not old or old.z ~= pos.z or distance(old, pos) > 0 or not self.progressAt then
@@ -302,7 +311,9 @@ function Route:tick(pos, config, monsterCount)
   end
   if #path == 0 then return true end
   if config.walkMethod == 'Keyboard' then
-    if g_game.walk(path[1]) == false then return false end
+    -- walk can return false while queuing this direction for the next step.
+    -- A rejected step without a queue must remain immediately retryable.
+    if g_game.walk(path[1]) == false and not (g_game.isWalkQueued and g_game.isWalkQueued(path[1])) then return false end
     self.walkEnd = modules.game_helper.cavebot.applyDirection(pos, path[1])
     local delay = monsterCount >= config.minMonstersToWait and config.walkDelay or 0
     self.retryAt = now + math.max(100, delay)
