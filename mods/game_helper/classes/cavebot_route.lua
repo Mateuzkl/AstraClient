@@ -181,7 +181,7 @@ function Route:returnPath(pos, config)
     -- Hand off before stepping on the first stair, even in center mode.
     -- The forward leg owns the crossing and validates the landing.
     local firstCrosses = points[2] and points[2].z ~= first.z
-    if firstCrosses and (first.action == 'Walk' or first.action == 'Stand') and floorTile(first) then
+    if firstCrosses and (interaction(first) or floorTile(first)) then
       path = approach(pos, first)
     elseif interaction(first) and not config.tryWalkCenter then
       path = approach(pos, first)
@@ -257,6 +257,7 @@ function Route:exitPath(pos)
     local problem = useExit(exit)
     if problem then return nil, problem end
     exit.used = true
+    exit.usedAt = g_clock.millis()
   end
   return nil, 'Waiting for ' .. exit.action
 end
@@ -281,6 +282,13 @@ function Route:canResume(pos)
   if not self:isCurrent() then return false end
   if self.exit then return pos.z == self.exit.pos.z or self:confirmedLanding(pos) end
   return pos.z == self.points[self.index].z
+end
+
+function Route:retryInteraction(pos)
+  local exit = self.exit
+  if exit and exit.usedAt and exit.pos.z == pos.z and g_clock.millis() - exit.usedAt >= NO_PROGRESS_MS then
+    exit.used, exit.usedAt = nil, nil
+  end
 end
 
 -- Returns true only after physical arrival. An empty or failed search cannot

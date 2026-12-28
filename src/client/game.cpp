@@ -410,7 +410,7 @@ void Game::processOpenContainer(int containerId, const ItemPtr& containerItem, c
 
     // we might want to close a container here
     enableBotCall();
-    container->onOpen(previousContainer, previousContainer ? nullptr : source);
+    container->onOpen(previousContainer, source);
     disableBotCall();
 
     if(previousContainer)
@@ -1083,9 +1083,15 @@ void Game::useInventoryItem(int itemId, int subType)
 
     Position pos = Position(0xFFFF, 0, 0); // means that is a item in inventory
 
-    if (g_things.getThingType(itemId, ThingCategoryItem)->isContainer())
-        m_containerOpens.reserve(static_cast<uint8_t>(subType), nullptr, g_clock.millis());
-    m_protocolGame->sendUseItem(pos, itemId, 0, subType);
+    int index = subType;
+    if (g_things.getThingType(itemId, ThingCategoryItem)->isContainer()) {
+        // Inventory hotkeys default to zero, which may already be reserved.
+        index = findEmptyContainerId();
+        if (index < 0)
+            return;
+        m_containerOpens.reserve(index, nullptr, g_clock.millis());
+    }
+    m_protocolGame->sendUseItem(pos, itemId, 0, index);
 
     g_lua.callGlobalField("g_game", "onUse", pos, itemId, 0, subType);
 }
@@ -1144,7 +1150,7 @@ int Game::open(const ItemPtr& item, const ContainerPtr& previousContainer)
     const int id = previousContainer ? previousContainer->getId() : findEmptyContainerId();
     if (id < 0)
         return -1;
-    m_containerOpens.reserve(id, previousContainer ? nullptr : item, g_clock.millis());
+    m_containerOpens.reserve(id, item, g_clock.millis());
 
     Position pos = item->getPosition();
     if(!pos.isValid())
@@ -1164,6 +1170,7 @@ void Game::openParent(const ContainerPtr& container)
     if(!canPerformGameAction() || !container)
         return;
 
+    m_containerOpens.reserve(container->getId(), container->getContainerItem(), g_clock.millis());
     m_protocolGame->sendUpContainer(container->getId());
 }
 

@@ -104,7 +104,7 @@ env.g_game = {
     opened[#opened + 1] = item
     actionTimes[#actionTimes + 1] = clock
     local cid = previous and previous.cid
-    if not cid then cid = 0 while containers[cid] do cid = cid + 1 end end
+    if not cid then cid = 0 while containers[cid] or env.reserved == cid do cid = cid + 1 end end
     env.answer = function()
       -- Container replies carry a new descriptor, not the source item.
       containers[cid] = Container(cid, Item(item.id), item.id == 5964 and corpseContainer or item.inside or {}, item.capacity)
@@ -119,7 +119,7 @@ env.g_game = {
       local parent = child.parent
       containers[child.cid] = Container(child.cid, parent.item, parent.items, parent.capacity)
       containers[child.cid].parent = parent.parent
-      signal('onOpen', containers[child.cid], child, nil)
+      signal('onOpen', containers[child.cid], child, child.item)
     end
   end,
   close = function(container)
@@ -263,6 +263,22 @@ advance(8000)
 equal(#opened, 3, 'bounded open retries')
 equal(eventCount(), 0, 'open timeout releases the queue')
 
+-- The native allocator gives the retry a new slot while the first reply
+-- can still arrive. Only the second window may drive the worker.
+start({ lootAll = true })
+kill(101, { Item(3264) })
+advance(250)
+local late = assert(env.answer)
+env.answer, env.reserved = nil, 1
+advance(2100)
+env.reserved = nil
+equal(#opened, 2, 'second request in a different slot')
+late()
+equal(containers[1], nil, 'close late first reply')
+reply()
+play(2500)
+equal(log(), 'open 5964 | open 5964 | close | move 3264x1 | close', 'finish the live retry')
+
 -- A successful open starts a move, with no second move before its reply.
 start({ lootAll = true })
 kill(101, { Item(3264), Item(3031, 50) })
@@ -342,6 +358,35 @@ play(7000)
 equal(corpseContainer[1], protected, 'earlier bag was never empty')
 equal(corpseContainer[2], middle, 'changed ignored bag left behind')
 equal(#corpseContainer, 2, 'only the verified empty bag was picked up')
+
+-- A root corpse can also be open in a second window while inspecting B.
+start({ lootAll = true, ignored = { { id = 3264 } } })
+local bagA, bagB, bagC = Item(2853), Item(2853), Item(2853)
+bagA.inside, bagB.inside, bagC.inside = { Item(3264) }, {}, { Item(3264) }
+kill(101, { bagA, bagB, bagC })
+for _ = 1, 150 do
+  play(30)
+  if opened[3] == bagB and containers[1].items == bagB.inside then break end
+end
+equal(opened[3], bagB, 'second child open')
+containers[2] = Container(2, Item(5964), corpseContainer)
+table.remove(corpseContainer, 1)
+signal('onRemoveItem', containers[2], 0, bagA)
+play(6000)
+equal(#corpseContainer, 1, 'only the rechecked empty bag was moved')
+equal(corpseContainer[1], bagC, 'shifted third bag keeps its ignored item')
+
+-- Manual navigation to an identical sibling is not our requested opening.
+start({ lootAll = true })
+local wantedBag, manualBag = Item(2853), Item(2853)
+kill(101, { wantedBag, manualBag })
+advance(250) reply() advance(500)
+local oldWindow = containers[1]
+env.answer = nil
+containers[1] = Container(1, Item(2853), {Item(3264)})
+signal('onOpen', containers[1], oldWindow, manualBag)
+advance(1400)
+equal(log(), 'open 5964 | open 2853', 'leave the manually opened sibling alone')
 
 -- Dropping the nested open must not strand the previous window.
 start({ lootAll = true })

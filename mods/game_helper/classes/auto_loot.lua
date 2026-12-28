@@ -957,6 +957,7 @@ local function lootContainer(profile)
         current.bags[depth + 1] = { parentId = containerItemId(container), parentIndex = bags }
         current.phase = 'bag'
         current.expectedBagId = item:getId()
+        current.expectedSource = item
         openContainer(item, container)
         schedule(ANSWER_TIMEOUT)
         return
@@ -975,6 +976,7 @@ local function lootContainer(profile)
     current.bags[depth] = nil
     current.phase = 'bag'
     current.expectedBagId = inspected.parentId
+    current.expectedSource = container:getContainerItem()
     act(function() g_game.openParent(container) end)
     schedule(ANSWER_TIMEOUT)
     return
@@ -1036,13 +1038,14 @@ step = function()
       continueWalk(profile)
     elseif current.phase == 'loot' then
       lootContainer(profile)
-    elseif current.phase == 'open' and current.ownershipDenied then
-      finishCorpse()
+    elseif current.phase == 'open' then
+      cancelCorpseOpen()
+      if current.ownershipDenied then finishCorpse() else retryCorpse(300) end
     else
       -- A dropped nested open leaves the previous level on screen. Only
       -- close it if the server has not replaced it with a different window.
       if current.phase == 'bag' then closeCorpseWindow(current.window) end
-      retryCorpse(300) -- open or bag without an answer
+      retryCorpse(300)
     end
     return
   end
@@ -1163,10 +1166,12 @@ local function onContainerOpen(container, previous, source)
   if current and current.cid == cid then
     local corpse = current.phase == 'open' and not previous and source == current.corpse
         and containerItemId(container) == current.corpseId
-    local bag = current.phase == 'bag' and previous == current.window and containerItemId(container) == current.expectedBagId
+    local bag = current.phase == 'bag' and previous == current.window and source == current.expectedSource
+        and containerItemId(container) == current.expectedBagId
     if corpse or bag then
       current.window = container
       current.expectedBagId = nil
+      current.expectedSource = nil
       current.phase = 'loot'
       scheduleAction()
     end
@@ -1197,11 +1202,18 @@ local function onContainerChange(container, slot, item, oldItem)
   -- Removal carries the original item, a partial stack update carries it
   -- as oldItem. Another change in this window cannot acknowledge our move.
   local pending = current and current.pending
-  if current and container ~= current.window and container:hasParent() and not ownedBackpacks[cid] then
+  if current and container ~= current.window and not ownedBackpacks[cid] then
     -- A child can still be open in another window. Its descriptor can't
     -- distinguish identical siblings, so recheck every empty bag of that type.
     local changedId = containerItemId(container)
-    for _, level in ipairs(current.bags) do
+    for depth, level in ipairs(current.bags) do
+      local child = current.bags[depth + 1]
+      if child and child.parentId == changedId then
+        -- An edit through a second view of an ancestor (including a
+        -- root corpse) can shift the slot of the child we are visiting.
+        current.bags[depth] = { parentId = level.parentId, parentIndex = level.parentIndex }
+        child.parentIndex = nil
+      end
       for index, id in ipairs(level) do
         if id == changedId then
           for i = index, #level do level[i] = nil end
@@ -1216,7 +1228,7 @@ local function onContainerChange(container, slot, item, oldItem)
     -- A manual bag change can put another, identical bag at an inspected
     -- position. Revisit this level before taking any more bags.
     local depth = #current.bags
-    current.bags[depth] = { parentId = current.bags[depth].parentId }
+    current.bags[depth] = { parentId = current.bags[depth].parentId, parentIndex = current.bags[depth].parentIndex }
     if pending then pending.bagIndex = nil end
   end
   if pending and container == current.window and (oldItem or item) == pending.item then

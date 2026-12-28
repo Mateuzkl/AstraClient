@@ -991,7 +991,6 @@ local function waitForRoute(reason)
     g_game.stop()
   end
   if routeLeg then routeLeg:pause() end
-  combatSuppressed = false
   MACHINE_STATE.lastFreeze = 0
   MACHINE_STATE.isStuck = false
   MACHINE_STATE.routeRetryAt = g_clock.millis() + 1500
@@ -3111,7 +3110,7 @@ local function validateWaypointList()
   return true
 end
 
-function cavebot.doToggle(state)
+function cavebot.doToggle(state, manual)
   -- Desliga o recorder se estiver ligado ao mudar status do cavebot
   if cavebot.isRecording() then
     cavebot.stopRecording()
@@ -3166,6 +3165,7 @@ function cavebot.doToggle(state)
         and ((not saved.leg and pos.z == wp.z) or (saved.leg and saved.leg:canResume(pos))) then
       MACHINE_STATE.currentIndex = saved.index
       routeLeg = saved.leg
+      if manual and routeLeg then routeLeg:retryInteraction(pos) end
     else
       MACHINE_STATE.currentIndex = cavebot.findNearestWaypoint()
     end
@@ -3180,7 +3180,7 @@ function cavebot.doToggle(state)
 end
 
 function cavebot.toggle(state, persistState)
-  cavebot.doToggle(state)
+  cavebot.doToggle(state, true)
   if persistState ~= false then
     saveCharacterStartupState({ enabled = MACHINE_STATE.isRunning == true })
   end
@@ -3841,7 +3841,6 @@ function cavebot.walkerTick()
   -- Verificações básicas de estado
   if not MACHINE_STATE.isRunning then return end
   if #waypoints == 0 then return end
-  if g_clock.millis() < MACHINE_STATE.routeRetryAt then return end
 
   local player = g_game.getLocalPlayer()
   if not player then return end
@@ -3912,6 +3911,8 @@ function cavebot.walkerTick()
   if combatSuppressed and g_game.getAttackingCreature and g_game.getAttackingCreature() then
     g_game.cancelAttack()
   end
+  -- Only walking is paused. Keep checking the player's combat preferences.
+  if g_clock.millis() < MACHINE_STATE.routeRetryAt then return end
 
   if playerSuppression then
     MACHINE_STATE.lastStatus = 'Player nearby - skipping fight'

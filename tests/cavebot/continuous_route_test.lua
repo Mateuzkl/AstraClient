@@ -203,8 +203,9 @@ local function run(mode, scenario)
     start(route)
     cycles(100)
     assert(#log == 200)
-  elseif scenario=='first Walk' or scenario=='first Stand' then
+  elseif scenario:sub(1, 6)=='first ' then
     player.position = pos(104, 7)
+    if scenario=='first Use' then tile(pos(105, 7), 435, pos(105, 8), 'Use') end
     start({wp(105, 7, scenario:sub(7)), wp(105, 8, 'Node'), wp(111, 8)})
     for _, center in ipairs({true, false}) do
       bot.onSettingChange('tryWalkCenter', center)
@@ -393,13 +394,18 @@ local function run(mode, scenario)
     tile(pos(105, 8, 101), 1947, pos(105, 9))
     start(route)
     waiting('Unexpected floor landing')
-  elseif scenario=='denied use' then
+  elseif scenario=='denied use' or scenario=='manual retry' then
     tile(pos(105, 8, 101), 1948, pos(104, 7),'Use').refuse = true
     start(route)
     waiting('Waiting for Use')
     assert(#log == 2,'retried an unconfirmed action')
-    player.position = pos(104, 7)
     tile(pos(105, 8, 101), 1948, pos(104, 7),'Use')
+    if scenario=='manual retry' then
+      bot.toggle(false)
+      bot.toggle(true)
+    else
+      player.position = pos(104, 7)
+    end
     cycles(2)
   elseif scenario=='blocked waypoint' then
     tile(pos(105, 7))
@@ -409,6 +415,21 @@ local function run(mode, scenario)
     waiting('No progress toward waypoint')
     corridor(7, 106, 107)
     cycles(3)
+  elseif scenario=='player while waiting' then
+    local stranger = {
+      isPlayer = function() return true end, isLocalPlayer = function() return false end,
+      isMonster = function() return false end,
+    }
+    env.g_map.getSpectators = function() return {stranger} end
+    bot.onSettingChange('skipFightOnPlayer', true)
+    local stair = tile(pos(102, 7), 428, pos(102, 8))
+    function stair:isPathable() return true end
+    start({wp(100, 7), wp(104, 7)})
+    for _ = 1, 60 do tick() assert(bot.isCombatSuppressed()) end
+    assert(bot.isRunning() and #failures == 1 and moves == 0)
+    env.g_map.getSpectators = function() return {} end
+    tick()
+    assert(not bot.isCombatSuppressed())
   elseif scenario=='unconfigured stairs' or scenario=='manual stop' then
     local stair = tile(pos(102, 7), 428, pos(102, 8))
     function stair:isPathable() return true end
@@ -438,7 +459,8 @@ end
 for _, mode in ipairs({'Map Click','Keyboard'}) do
   for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
-      'unconfigured stairs','manual stop','first Walk','first Stand','resume waypoint','resume other floor','reconnect return'}) do
+      'unconfigured stairs','manual stop','first Walk','first Stand','first Node','first Use','manual retry',
+      'resume waypoint','resume other floor','reconnect return','player while waiting'}) do
     run(mode, scenario)
   end
 end
