@@ -247,10 +247,10 @@ LootingPanel < Panel
 
     Button
       id: addButton
-      size: 55 20
+      size: 60 20
       anchors.right: cancelButton.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 4
+      margin-right: 6
       !text: tr('Add')
       font: $var-main-font
       color: $var-text-color
@@ -258,7 +258,7 @@ LootingPanel < Panel
 
     Button
       id: cancelButton
-      size: 55 20
+      size: 60 20
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       !text: tr('Clear')
@@ -278,7 +278,7 @@ LootingPanel < Panel
 
   LootingList
     id: items
-    width: 172
+    width: 202
     anchors.top: form.bottom
     anchors.left: parent.left
     anchors.bottom: status.top
@@ -286,7 +286,7 @@ LootingPanel < Panel
 
   LootingList
     id: containers
-    width: 172
+    width: 202
     anchors.top: form.bottom
     anchors.right: parent.right
     anchors.bottom: status.top

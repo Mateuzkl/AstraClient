@@ -348,7 +348,7 @@ EquipPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: enableEquipmentPanel.top
-      margin: 0 8 4 8
+      margin: 4 8 6 8
 
     // Enable Equipment Panel
     Panel
@@ -357,7 +357,7 @@ EquipPanel < Panel
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 8 4 8
+      margin: 0 8 6 8
 
       CheckBox
         id: enableEquipment
@@ -375,7 +375,7 @@ EquipPanel < Panel
 
       Button
         id: setKeyEquipmentButton
-        size: 50 17
+        size: 60 20
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         !text: tr('Set Key')

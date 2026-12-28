@@ -295,7 +295,7 @@ MagicShooterPanel < Panel
           id: creaturesLabel
           anchors.left: parent.left
           anchors.top: parent.top
-          margin-top: 15
+          margin-top: 21
           margin-left: 7
           !text: tr('Monsters')
           width: 70
@@ -517,7 +517,7 @@ MagicShooterPanel < Panel
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           margin-left: 5
-          placeholder: minotaur archer, minotaur mage
+          placeholder: minotaur archer, orc
           placeholder-color: #666666
           color: $var-text-color
           !tooltip: tr('Monster names to count for this spell (comma-separated). Only these monsters will be counted for the creature threshold.')
@@ -529,17 +529,15 @@ MagicShooterPanel < Panel
       anchors.left: parent.left
       anchors.right: enableButtonsPanel.left
       anchors.bottom: parent.bottom
-      margin: 4 8 5 8
+      margin: 4 8 8 8
 
     // Enable Buttons Panel (at bottom)
     Panel
       id: enableButtonsPanel
       width: 244
-      // Collapsed content measures ~204px (label+input+advanced button, three
-      // checkboxes, the Follow Friend row, the Set Key bar and the protect-zone
-      // box, plus 7px padding top and bottom). 165 clipped the last rows off the
-      // panel; 182 predates the Follow Friend row.
-      height: 204
+      margin: 5 8 0 0
+      // Initial height matches TARGETING_HEIGHT_SIMPLE.
+      height: 200
       anchors.top: presetsSection.bottom
       anchors.right: parent.right
       margin: 4 8 5 0
@@ -672,7 +670,7 @@ MagicShooterPanel < Panel
         anchors.right: applyPriorityButton.left
         margin-top: 2
         margin-right: 5
-        placeholder: dragon, dragon lord, demon
+        placeholder: dragon, dragon lord
         placeholder-color: #666666
         color: $var-text-color
         visible: false
@@ -681,12 +679,7 @@ MagicShooterPanel < Panel
       CheckBox
         id: enableAutoTarget
         width: 104
-        // Anchored for the COLLAPSED state, to match `height: 182` above and
-        // the advanced widgets shipping `visible: false`. The style used to
-        // anchor this to ignoreMonsterInput -- the advanced position -- so the
-        // static default was a state that never validly exists, and the panel
-        // rendered wrong until some Lua path re-anchored it.
-        // magicShooter.applyTargetingLayout() owns this anchor from then on.
+        // Start collapsed. applyTargetingLayout updates the anchor when expanded.
         anchors.top: toggleAdvancedTargetButton.bottom
         anchors.left: parent.left
         !text: tr('Auto Target')
@@ -746,7 +739,7 @@ MagicShooterPanel < Panel
         anchors.top: enableAutoTarget.bottom
         anchors.left: parent.left
         !text: tr('Always Chase Opponent')
-        margin-top: 5
+        margin-top: 8
         font: $var-main-font
         color: $var-text-color
         text-offset: 18 0
@@ -762,7 +755,7 @@ MagicShooterPanel < Panel
         anchors.top: alwaysChaseOpponent.bottom
         anchors.left: parent.left
         !text: tr('Follow Friend')
-        margin-top: 5
+        margin-top: 8
         font: $var-main-font
         color: $var-text-color
         text-offset: 18 0
@@ -791,7 +784,7 @@ MagicShooterPanel < Panel
         anchors.top: enableFollowFriend.bottom
         anchors.left: parent.left
         !text: tr('Enable Shooter')
-        margin-top: 5
+        margin-top: 8
         font: $var-main-font
         color: $var-text-color
         text-offset: 18 0
@@ -814,7 +807,7 @@ MagicShooterPanel < Panel
         anchors.top: enableMagicShooter.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 5
+        margin-top: 8
         image-source: /images/ui/buttons-blue
         !text: tr('Set Key (Target/Shooter)')
         font: $var-main-font

@@ -308,18 +308,18 @@ NewHeadlessWindow
       anchors.top: optionsTabBar.bottom
       anchors.bottom: separator.top
       anchors.left: parent.left
-      margin-top: 6
-      margin-bottom: 6
+      margin-top: 10
+      margin-bottom: 8
       image-source: /images/ui/t2pixel-up-frame-borderimage
       image-border: 18
 
       Panel
         id: helperProfile
-        height: 76
+        height: 80
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        margin: 8
+        margin: 12 8 0 8
 
         Label
           id: profileName
@@ -397,7 +397,7 @@ NewHeadlessWindow
           anchors.top: parent.top
           anchors.left: parent.left
           anchors.right: parent.right
-          margin: 8
+          margin: 10 8 0 8
           Label
             anchors.top: parent.top
             anchors.left: parent.left
@@ -463,7 +463,7 @@ NewHeadlessWindow
             id: onlyWalkingHelp
             anchors.verticalCenter: onlyWalking.verticalCenter
             anchors.left: onlyWalking.right
-            margin-left: 3
+            margin-left: 6
             !tooltip: tr('Only uses Haste spell while walking,\navoiding cast when trapped or killing a BOX.')
 
         Panel
@@ -492,7 +492,7 @@ NewHeadlessWindow
 
           CheckBox
             id: autoTrainingCheck
-            width: 172
+            width: 166
             anchors.top: toolsLabel2.bottom
             anchors.left: parent.left
             !text: tr('Exercise Training')
@@ -508,7 +508,7 @@ NewHeadlessWindow
 
           CheckBox
             id: changeGold
-            width: 172
+            width: 166
             anchors.top: prev.bottom
             anchors.left: parent.left
             !text: tr('Change Gold')
@@ -525,7 +525,7 @@ NewHeadlessWindow
 
           CheckBox
             id: eatFood
-            width: 172
+            width: 166
             anchors.top: prev.bottom
             anchors.left: parent.left
             !text: tr('Auto Eat Food')
@@ -541,7 +541,7 @@ NewHeadlessWindow
 
           CheckBox
             id: autoQuillSell
-            width: 142
+            width: 122
             anchors.top: eatFood.bottom
             anchors.left: parent.left
             !text: tr('Auto Sell Loot')
@@ -559,12 +559,12 @@ NewHeadlessWindow
             id: autoQuillSellHelp
             anchors.verticalCenter: autoQuillSell.verticalCenter
             anchors.left: autoQuillSell.right
-            margin-left: 3
+            margin-left: 6
             !tooltip: tr('Automatically sells eligible loot through the Summon Quill API or a nearby summoned Rashid.\nWith Rashid visible, the Helper opens trade and uses the same Sell All flow as game_bot.')
 
           CheckBox
             id: autoQuillSellBelowCap
-            width: 97
+            width: 86
             anchors.top: autoQuillSell.bottom
             anchors.left: parent.left
             !text: tr('Below Cap')
@@ -585,7 +585,7 @@ NewHeadlessWindow
             size: 43 18
             anchors.verticalCenter: autoQuillSellBelowCap.verticalCenter
             anchors.left: autoQuillSellBelowCap.right
-            margin-left: 2
+            margin-left: 6
             text: 100
             text-align: center
             enabled: false
@@ -622,90 +622,74 @@ NewHeadlessWindow
 
     HealingPanel
       id: healingPanel
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-bottom: 6
-      margin-top: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     ToolsPanel
       id: toolsPanelContainer
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-bottom: 6
-      margin-top: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     CavebotPanel
       id: cavebotPanel
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     ShooterPanel
       id: shooterPanel
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     EquipPanel
       id: equipPanelContainer
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     TimerPanel
       id: timerPanelContainer
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     LootingPanel
       id: lootingPanelContainer
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
     FlatPanel
       id: scriptingPanel
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
       Label
@@ -713,7 +697,7 @@ NewHeadlessWindow
         anchors.top: parent.top
         anchors.left: parent.left
         margin-top: 8
-        margin-left: 10
+        margin-left: 8
         !text: tr('Script Workspace')
         font: $var-main-font
         color: #d7b46a
@@ -725,8 +709,8 @@ NewHeadlessWindow
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 5
-        margin-left: 10
-        margin-right: 10
+        margin-left: 8
+        margin-right: 8
         !text: tr('Your scripts and HUDs, in one place. Name a slot, edit its code, then enable it.')
         font: $var-main-font
         color: $var-text-color
@@ -739,8 +723,8 @@ NewHeadlessWindow
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 10
-        margin-left: 10
-        margin-right: 10
+        margin-left: 8
+        margin-right: 8
         height: 236
         layout:
           type: verticalBox
@@ -767,8 +751,8 @@ NewHeadlessWindow
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 8
-        margin-left: 10
-        margin-right: 10
+        margin-left: 8
+        margin-right: 8
         !text: tr('No scripts enabled.')
         font: $var-main-font
         color: #62c462
@@ -779,7 +763,7 @@ NewHeadlessWindow
         id: scriptingReload
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        margin-left: 10
+        margin-left: 8
         margin-bottom: 8
         width: 114
         height: 28
@@ -799,21 +783,18 @@ NewHeadlessWindow
 
     FlatPanel
       id: settingsPanel
-      anchors.top: optionsTabBar.bottom
+      anchors.top: helperSidebar.top
       anchors.left: helperSidebar.right
-      margin-left: 6
+      margin-left: 8
       anchors.right: parent.right
-      anchors.bottom: separator.top
-      margin-top: 6
-      margin-bottom: 6
+      anchors.bottom: helperSidebar.bottom
       visible: false
 
       Label
         id: settingsTitle
-        anchors.top: parent.top
         anchors.left: parent.left
-        margin-top: 8
-        margin-left: 10
+        margin-left: 8
+        anchors.verticalCenter: openSettingsFolderButton.verticalCenter
         !text: tr('Files & Settings')
         font: $var-main-font
         color: #d7b46a
@@ -833,12 +814,12 @@ NewHeadlessWindow
 
       Label
         id: storageLocationsHelp
-        anchors.top: settingsTitle.bottom
+        anchors.top: openSettingsFolderButton.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 8
-        margin-left: 10
-        margin-right: 10
+        margin-top: 6
+        margin-left: 8
+        margin-right: 8
         height: 32
         !text: tr('Open a folder or copy its path. Hover a location for details. Custom scripts and HUDs are stored in your character save.')
         text-wrap: true
@@ -850,7 +831,7 @@ NewHeadlessWindow
         anchors.top: storageLocationsHelp.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin: 8 10 0 10
+        margin: 8 8 0 8
         height: 152
         vertical-scrollbar: settingsLocationsScrollBar
         padding-right: 14
@@ -870,8 +851,8 @@ NewHeadlessWindow
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 8
-        margin-left: 10
-        margin-right: 10
+        margin-left: 8
+        margin-right: 8
         !text: tr('Saved characters: 0')
         font: $var-main-font
         color: $var-text-color
@@ -882,7 +863,7 @@ NewHeadlessWindow
         anchors.top: settingsStatsLabel.bottom
         anchors.left: parent.left
         margin-top: 8
-        margin-left: 10
+        margin-left: 8
         height: 22
         width: 82
         !text: tr('Refresh')
@@ -905,9 +886,9 @@ NewHeadlessWindow
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        margin-top: 7
-        margin-left: 10
-        margin-right: 10
+        margin-top: 6
+        margin-left: 8
+        margin-right: 8
         margin-bottom: 8
         vertical-scrollbar: settingsCharactersScrollBar
         padding-right: 14

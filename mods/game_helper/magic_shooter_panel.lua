@@ -1987,11 +1987,10 @@ local advancedTargetingShown = false
 -- Advanced button, three checkboxes, the Set Key bar and the protect-zone box;
 -- opening Advanced adds the ignore-list block, and mode J adds the priority
 -- list on top of that.
--- All three grew by one 22px row when Follow Friend (checkbox + name field) was
--- added between Always Chase Opponent and Enable Shooter.
-local TARGETING_HEIGHT_SIMPLE = 208
-local TARGETING_HEIGHT_ADVANCED = 266
-local TARGETING_HEIGHT_ADVANCED_PRIORITY = 306
+-- Each list adds a label and a field with the same vertical spacing.
+local TARGETING_HEIGHT_SIMPLE = 200
+local TARGETING_HEIGHT_ADVANCED = 238
+local TARGETING_HEIGHT_ADVANCED_PRIORITY = 276
 
 local function getAutoTargetModeKey()
   if not magicShooterPanel then getMagicShooterPanel() end

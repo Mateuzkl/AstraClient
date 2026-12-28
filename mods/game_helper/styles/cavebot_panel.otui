@@ -189,7 +189,7 @@ CavebotPanel < Panel
       id: title
       anchors.top: parent.top
       anchors.horizontalCenter: parent.horizontalCenter
-      margin-top: 5
+      margin-top: 1
       !text: tr('Map Preview')
       font: $var-main-font
       color: #d7b46a
@@ -203,9 +203,9 @@ CavebotPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       height: 128
-      margin-top: 2
-      margin-left: 5
-      margin-right: 5
+      margin-top: 5
+      margin-left: 8
+      margin-right: 8
 
     Panel
       id: bottomContainer
@@ -213,7 +213,7 @@ CavebotPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin: 5
+      margin: 6 8 8 8
 
       Panel
         id: rightColumn
@@ -602,17 +602,18 @@ CavebotPanel < Panel
             UITooltipGrey
               id: infoStop
               anchors.verticalCenter: lblStop.verticalCenter
-              anchors.right: parent.right
+              anchors.left: stopLimit.right
+              margin-left: 6
               !tooltip: tr('Pauses the walker if there are this many or more monsters around.')
 
             TextEdit
               id: stopLimit
               anchors.verticalCenter: lblStop.verticalCenter
-              anchors.right: infoStop.left
-              margin-right: 5
-              width: 35
+              width: 44
               height: 20
               focusable: true
+              anchors.left: parent.left
+              margin-left: 190
               @onTextChange: modules.game_helper.cavebot.onSettingChange('monsterLimit', self:getText())
 
             Label
@@ -620,23 +621,24 @@ CavebotPanel < Panel
               !text: tr('Back with monster count')
               anchors.top: lblStop.bottom
               anchors.left: parent.left
-              margin-top: 10
+              margin-top: 14
               text-auto-resize: true
 
             UITooltipGrey
               id: infoResume
               anchors.verticalCenter: lblResume.verticalCenter
-              anchors.right: parent.right
+              anchors.left: resumeLimit.right
+              margin-left: 6
               !tooltip: tr('Resumes the walker when the monster count drops to this value or less.')
 
             TextEdit
               id: resumeLimit
               anchors.verticalCenter: lblResume.verticalCenter
-              anchors.right: infoResume.left
-              margin-right: 5
-              width: 35
+              width: 44
               height: 20
               focusable: true
+              anchors.left: parent.left
+              margin-left: 190
               @onTextChange: modules.game_helper.cavebot.onSettingChange('resumeLimit', self:getText())
 
             QtButton

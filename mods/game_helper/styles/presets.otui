@@ -33,7 +33,7 @@ PresetsSection < Panel
     anchors.top: presetsLabel.bottom
     anchors.right: newPresetButton.left
     margin-top: 4
-    margin-right: 8
+    margin-right: 12
     image-source: /images/ui/rmv-button
     image-clip: 0 0 25 20
     !tooltip: tr('Remove Preset')
@@ -44,18 +44,17 @@ PresetsSection < Panel
 
   Button
     id: setKeyPresetButton
-    size: 41 15
-    anchors.top: presetsLabel.top
+    size: 50 17
+    anchors.verticalCenter: presetsLabel.verticalCenter
     anchors.left: presetsLabel.right
+    margin-left: 8
     !text: tr('Set Key')
-    margin-left: 5
 
   UITooltipGrey
     id: presetHelpIcon
-    anchors.top: setKeyPresetButton.top
     anchors.left: setKeyPresetButton.right
-    margin-left: 10
-    margin-top: 1
+    margin-left: 6
+    anchors.verticalCenter: setKeyPresetButton.verticalCenter
     !tooltip: tr('Choose a hotkey to switch the preset.')
 
   VerticalSeparator
@@ -63,8 +62,8 @@ PresetsSection < Panel
     anchors.top: presetHelpIcon.top
     anchors.right: newPresetButton.left
     anchors.bottom: parent.bottom
-    margin-right: 8
-    margin-bottom: 5
+    margin-right: 6
+    margin-bottom: 2
 
   Button
     id: renameButton
@@ -96,7 +95,7 @@ PresetsSection < Panel
     size: 146 20
     anchors.top: presetsLabel.bottom
     anchors.right: parent.right
-    margin-top: 5
+    margin-top: 4
     !text: tr('New Preset')
     font: $var-main-font
     color: $var-text-color

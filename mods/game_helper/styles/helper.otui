@@ -287,7 +287,7 @@ HealingPanel < Panel
       anchors.left: parent.left
       anchors.right: separator.left
       anchors.bottom: parent.bottom
-      margin: 4 5 3 5
+      margin: 4 8 3 8
 
       Label
         id: healingLabel
@@ -526,7 +526,7 @@ HealingPanel < Panel
       anchors.left: prev.right
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin: 4 5 3 5
+      margin: 4 8 3 8
 
       Label
         id: healingLabel
@@ -765,7 +765,7 @@ HealingPanel < Panel
     anchors.right: parent.right
     image-source: /images/ui/t2pixel-up-frame-borderimage
     image-border: 18
-    padding: 12
+    padding: 12 8 8 8
     Label
       anchors.top: parent.top
       anchors.left: parent.left
@@ -779,7 +779,7 @@ HealingPanel < Panel
       size: 34 34
       anchors.top: prev.bottom
       anchors.left: parent.left
-      margin-top: 7
+      margin-top: 3
       margin-left: 2
       image-source: /images/game/actionbar/actionbarslot
       !tooltip: tr('Click to select a Spell')
@@ -832,11 +832,11 @@ HealingPanel < Panel
 
   Panel
     id: namedSioPanel
-    height: 110
+    height: 84
     anchors.top: specialFoodsButton.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     image-source: /images/ui/button-grey-up
     image-border: 5
     enabled: true
@@ -844,11 +844,11 @@ HealingPanel < Panel
 
     CheckBox
       id: enableNamedSio
-      width: 192
+      width: 132
       anchors.top: parent.top
       anchors.left: parent.left
-      margin-top: 6
-      margin-left: 8
+      margin-top: 12
+      margin-left: 10
       !text: tr('Auto Heal Friend')
       font: $var-main-font
       color: $var-text-color
@@ -860,9 +860,9 @@ HealingPanel < Panel
 
     Label
       id: namedSioHpLabel
-      anchors.top: enableNamedSio.top
-      anchors.right: namedSioHpPercent.left
-      margin-right: 4
+      anchors.verticalCenter: enableNamedSio.verticalCenter
+      anchors.left: enableNamedSio.right
+      margin-left: 12
       !text: tr('HP <')
       font: $var-main-font
       color: #AAAAAA
@@ -870,10 +870,10 @@ HealingPanel < Panel
 
     TextEdit
       id: namedSioHpPercent
-      size: 32 18
-      anchors.top: enableNamedSio.top
-      anchors.right: parent.right
-      margin-right: 20
+      size: 40 20
+      anchors.verticalCenter: namedSioHpLabel.verticalCenter
+      anchors.left: namedSioHpLabel.right
+      margin-left: 5
       text: 90
       text-align: center
       @onTextChange: modules.game_helper.onNamedSioPercent(self:getText())
@@ -882,7 +882,7 @@ HealingPanel < Panel
       id: namedSioPercentLabel
       anchors.verticalCenter: namedSioHpPercent.verticalCenter
       anchors.left: namedSioHpPercent.right
-      margin-left: 2
+      margin-left: 4
       text: %
       font: $var-main-font
       color: $var-text-color
@@ -891,9 +891,8 @@ HealingPanel < Panel
     Label
       id: namedSioNameHint
       anchors.top: enableNamedSio.bottom
-      anchors.left: parent.left
-      margin-top: 6
-      margin-left: 8
+      anchors.left: enableNamedSio.left
+      margin-top: 10
       !text: tr('Enter name, or several: Player1, Player2')
       font: $var-main-font
       color: #AAAAAA
@@ -901,23 +900,22 @@ HealingPanel < Panel
 
     TextEdit
       id: namedSioPlayerName
-      height: 18
+      height: 20
       anchors.top: namedSioNameHint.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 3
-      margin-left: 8
-      margin-right: 8
+      anchors.left: namedSioNameHint.left
+      anchors.right: namedSioSpell.left
+      margin-top: 5
+      margin-right: 12
       color: $var-text-color
       font: $var-main-font
+      text-align: left
       !tooltip: tr('Names separated by comma, example: Flecio, Drucio')
       @onTextChange: modules.game_helper.onNamedSioName(self:getText())
 
     Label
       id: namedSioSpellLabel
-      anchors.verticalCenter: namedSioSpell.verticalCenter
-      anchors.left: parent.left
-      margin-left: 8
+      anchors.verticalCenter: namedSioNameHint.verticalCenter
+      anchors.left: namedSioSpell.left
       !text: tr('Spell')
       font: $var-main-font
       color: #AAAAAA
@@ -925,11 +923,11 @@ HealingPanel < Panel
 
     ComboBox
       id: namedSioSpell
-      size: 120 18
-      anchors.top: namedSioPlayerName.bottom
+      size: 176 20
+      anchors.top: namedSioNameHint.bottom
       anchors.right: parent.right
-      margin-top: 6
-      margin-right: 8
+      margin-top: 5
+      margin-right: 10
       color: $var-text-color
       font: $var-main-font
       !tooltip: tr('Which heal to cast on the listed names')
