@@ -1163,6 +1163,14 @@ local function onContainerChange(container, slot, item, oldItem)
   -- Removal carries the original item, a partial stack update carries it
   -- as oldItem. Another change in this window cannot acknowledge our move.
   local pending = current and current.pending
+  if current and container == current.window and ((item and item:isContainer()) or (oldItem and oldItem:isContainer()))
+      and not (pending and pending.bagIndex and item == pending.item and not oldItem) then
+    -- A manual bag change can put another, identical bag at an inspected
+    -- position. Revisit this level before taking any more bags.
+    local depth = #current.bags
+    current.bags[depth] = { parentId = current.bags[depth].parentId }
+    if pending then pending.bagIndex = nil end
+  end
   if pending and container == current.window and (oldItem or item) == pending.item then
     if pending.bagIndex then table.remove(current.bags[#current.bags], pending.bagIndex) end
     current.pending = nil

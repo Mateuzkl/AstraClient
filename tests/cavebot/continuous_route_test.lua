@@ -11,6 +11,7 @@ local function run(mode, scenario)
   local clock, tiles, movement, log, failures = 10000, {}, {}, {}, {}
   local restarts, holds, attack, moves, invalidPaths = 0, false, false, 0, 0
   local player = {position = pos(100, 7)}
+  local watchdog, walkerStarts = nil, 0
   local env = setmetatable({
     modules = {game_helper = {}, game_textmessage = {displayFailureMessage = function(message) failures[#failures + 1] = message end}},
     _Helper = {AutoLoot = {isHolding = function() return holds end, isBusy = function() return false end}},
@@ -19,7 +20,11 @@ local function run(mode, scenario)
     os = {clock = function() return clock/1000 end, time = function() return math.floor(clock/1000) end},
     g_settings = {getNode = function() return {} end, setNode = function() end, save = function() end},
     g_minimap = {addCavebotMarker = function() end},
-    cycleEvent = function() return 1 end, removeEvent = function() end,
+    cycleEvent = function(fn, delay)
+      if delay == 500 then watchdog = fn end
+      if delay == 100 then walkerStarts = walkerStarts + 1 end
+      return 1
+    end, removeEvent = function() end,
   }, {__index=_G})
   local function loadHelper(path) setfenv(assert(loadfile('mods/game_helper/'..path..'.lua')), env)() end
   loadHelper('classes/cavebot_route')
@@ -249,6 +254,37 @@ local function run(mode, scenario)
       assert(table.concat(log,',', 3*n - 2, 3*n)=='Rope,Shovel,Floor')
       tile(pos(105, 7), 593, pos(105, 8),'Shovel')
     end)
+  elseif scenario=='resume waypoint' or scenario=='reconnect return' then
+    start(route)
+    for _ = 1, 200 do
+      tick()
+      if scenario=='resume waypoint' and bot.getCurrentIndex()==5 and player.position.x==106 then break end
+      if scenario=='reconnect return' and bot.getStatus()=='Returning to start' and player.position.x==108 then break end
+    end
+    assert(bot.getCurrentIndex()==5 and bot.findNearestWaypoint()~=5, 'fixture needs a closer waypoint')
+    if scenario=='resume waypoint' then
+      bot.doToggle(false)
+      env.g_game.isOnline = function() return true end
+      watchdog()
+      for _ = 1, 30 do tick() end
+      assert(not bot.isRunning())
+      assert(bot.doToggle(true))
+    else
+      env.onGameEnd()
+      env.g_game.isOnline = function() return true end
+      local oldName = player.getName
+      player.getName = function() return 'Other' end
+      watchdog()
+      assert(walkerStarts == 1, 'other character resumed this route')
+      player.getName = oldName
+      watchdog()
+      watchdog()
+      assert(walkerStarts == 2, 'watchdog must resume only once')
+    end
+    assert(bot.getCurrentIndex()==5, 'lost progress to nearest waypoint')
+    tick()
+    if scenario=='reconnect return' then assert(bot.getStatus()=='Returning to start') end
+    cycles(3)
   elseif scenario=='pause' then
     start(route)
     for _ = 1, 150 do
@@ -390,7 +426,7 @@ end
 for _, mode in ipairs({'Map Click','Keyboard'}) do
   for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
-      'unconfigured stairs','manual stop','first Walk','first Stand'}) do
+      'unconfigured stairs','manual stop','first Walk','first Stand','resume waypoint','reconnect return'}) do
     run(mode, scenario)
   end
 end

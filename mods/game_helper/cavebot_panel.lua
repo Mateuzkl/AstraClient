@@ -194,6 +194,20 @@ local categoryList = {}
 
 local CAVEBOT_STARTUP_SETTINGS_KEY = 'eloriaCavebotStartupSettings'
 local startupStateRestoredForCharacter = nil
+local routeOwner, resumePoint
+
+-- Keep progress in this client only. The same waypoint object must still
+-- be in the active route, and the same character must be playing it.
+local function rememberProgress()
+  local index = MACHINE_STATE.currentIndex
+  local wp = waypoints[index]
+  if not MACHINE_STATE.isRunning or not wp then return end
+  if routeLeg then routeLeg:pause() end
+  resumePoint = {
+    owner = routeOwner, index = index, waypoint = wp, leg = routeLeg,
+    x = wp.x, y = wp.y, z = wp.z, action = wp.action,
+  }
+end
 
 local function getCharacterStartupState()
   local player = g_game.getLocalPlayer()
@@ -1022,6 +1036,14 @@ function cavebot.getWaypoints() return waypoints end
 
 function cavebot.getEditingIndex() return editingIndex end
 
+local function resumeWalker()
+  if not MACHINE_STATE.isRunning or walkEvent or not g_game.isOnline() or #waypoints == 0 then return end
+  local player = g_game.getLocalPlayer()
+  if player and player:getPosition() and player:getName() == routeOwner then
+    cavebot.doToggle(true)
+  end
+end
+
 function cavebot.init(helper)
   -- Grab UI references
   helperWindow = helper
@@ -1206,17 +1228,7 @@ function cavebot.init(helper)
   if reconnectWatchdogEvent then
     removeEvent(reconnectWatchdogEvent)
   end
-  reconnectWatchdogEvent = cycleEvent(function()
-    if not MACHINE_STATE.isRunning or walkEvent or not g_game.isOnline() or #waypoints == 0 then
-      return
-    end
-
-    local player = g_game.getLocalPlayer()
-    local pos = player and player:getPosition()
-    if player and pos then
-      cavebot.doToggle(true)
-    end
-  end, 500)
+  reconnectWatchdogEvent = cycleEvent(resumeWalker, 500)
 
   if g_game.isOnline() then
     onGameStart()
@@ -1337,15 +1349,12 @@ function onGameStart()
   -- Logout stops the walker event but deliberately retains isRunning. Resume
   -- it after death/reconnect so the saved Cavebot state becomes active again.
   if MACHINE_STATE.isRunning then
-    scheduleEvent(function()
-      if g_game.isOnline() and MACHINE_STATE.isRunning then
-        cavebot.doToggle(true)
-      end
-    end, 800)
+    scheduleEvent(resumeWalker, 800)
   end
 end
 
 function onGameEnd()
+  rememberProgress()
   cavebot.stopWalking()
   sessionList = {}
   selectedSession = nil
@@ -1660,6 +1669,7 @@ function doClearWaypoints(preserveEnabledPreference)
   clearMapTexts()
 
   waypoints = {}
+  resumePoint = nil
   MACHINE_STATE.currentIndex = 1
   editingIndex = nil
   cavebot.refreshList()
@@ -3117,7 +3127,10 @@ function cavebot.doToggle(state)
     end
   end
 
-  if not state then routeLeg = nil end
+  if not state then
+    rememberProgress()
+    routeLeg = nil
+  end
   MACHINE_STATE.isRunning = state
 
   -- Notify server about cavebot state change via Extended Opcode
@@ -3141,9 +3154,20 @@ function cavebot.doToggle(state)
   end
 
   if MACHINE_STATE.isRunning then
+    local player = g_game.getLocalPlayer()
+    routeOwner = player and player:getName()
+    local saved = resumePoint
+    resumePoint = nil
     cavebot.resetState()
-    -- Encontra o waypoint mais próximo ao iniciar
-    MACHINE_STATE.currentIndex = cavebot.findNearestWaypoint()
+    local wp = saved and waypoints[saved.index]
+    if wp and routeOwner and saved.owner == routeOwner and wp == saved.waypoint
+        and wp.x == saved.x and wp.y == saved.y and wp.z == saved.z and wp.action == saved.action
+        and (not saved.leg or saved.leg:isCurrent()) then
+      MACHINE_STATE.currentIndex = saved.index
+      routeLeg = saved.leg
+    else
+      MACHINE_STATE.currentIndex = cavebot.findNearestWaypoint()
+    end
     cavebot.updateListColors() -- Só atualiza cores (verde no atual), sem reconstruir a lista
     cavebot.startWalking()
   else

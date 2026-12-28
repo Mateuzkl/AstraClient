@@ -289,6 +289,22 @@ equal(log(), 'open 5964 | open 2853 | move 3031x7 | parent | move 2853x1 | open 
 equal(corpseContainer[1], secondBag, 'bag with exclusions stays behind')
 equal(secondBag.inside[1]:getId(), 3264, 'ignored item stays behind')
 
+-- A manually removed bag must not lend its inspection to an identical sibling.
+start({ lootAll = true, ignored = { { id = 3264 } } })
+local empty, remaining = Item(2853), Item(2853)
+remaining.inside = {Item(3264)}
+kill(101, { empty, remaining })
+for _ = 1, 100 do
+  play(30)
+  if log():match('parent$') then break end
+end
+equal(log(), 'open 5964 | open 2853 | parent', 'first empty bag inspected')
+table.remove(corpseContainer, 1)
+signal('onRemoveItem', containers[1], 0, empty)
+play(3000)
+equal(log(), 'open 5964 | open 2853 | parent | open 2853 | parent | close', 'inspect shifted sibling')
+equal(corpseContainer[1], remaining, 'never move uninspected bag')
+
 start({ lootAll = true })
 local outer, innerBag = Item(2853), Item(2854)
 outer.inside, innerBag.inside = {innerBag}, {Item(3031, 2)}
