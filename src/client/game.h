@@ -29,6 +29,7 @@
 #include "effect.h"
 #include "creature.h"
 #include "container.h"
+#include "containeropens.h"
 #include "protocolgame.h"
 #include "localplayer.h"
 #include "outfit.h"
@@ -179,6 +180,7 @@ public:
 
     // walk related
     bool walk(Otc::Direction direction, bool isKeyDown = false);
+    bool isWalkQueued(Otc::Direction direction) { return m_walkEvent && m_nextScheduledDir == direction; }
     void autoWalk(const std::vector<Otc::Direction>& dirs, Position startPos);
     void turn(Otc::Direction direction);
     void stop();
@@ -199,6 +201,7 @@ public:
     // container related
     int open(const ItemPtr& item, const ContainerPtr& previousContainer);
     int openContainer(const ItemPtr& item);
+    bool isContainerPending(int id);
     void openParent(const ContainerPtr& container);
     void close(const ContainerPtr& container);
     void refreshContainer(const ContainerPtr& container);
@@ -491,6 +494,7 @@ private:
     CreaturePtr m_followingCreature;
     ProtocolGamePtr m_protocolGame;
     std::map<int, ContainerPtr> m_containers;
+    ContainerOpens m_containerOpens;
     std::map<int, Vip> m_vips;
 
     bool m_online;

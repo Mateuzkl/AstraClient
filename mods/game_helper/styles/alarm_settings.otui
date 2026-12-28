@@ -1,19 +1,19 @@
 AlarmSettingsWindow < MainWindow
   id: alarmSettingsWindow
-  size: 220 250
+  size: 270 222
   !text: tr('Alarm Settings')
   @onEscape: modules.game_helper.alarmSettings.close()
 
   CheckBox
     id: lowCapacityAlarm
-    width: 80
+    width: 104
     anchors.top: parent.top
     anchors.left: parent.left
     margin-top: 5
     !text: tr('Cap Alarm')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
+    text-offset: 18 0
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color
@@ -33,14 +33,14 @@ AlarmSettingsWindow < MainWindow
 
   CheckBox
     id: lowHealthAlarm
-    width: 80
+    width: 104
     anchors.top: lowCapacityAlarm.bottom
     anchors.left: parent.left
-    margin-top: 8
+    margin-top: 9
     !text: tr('Low Health')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
+    text-offset: 18 0
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color
@@ -69,14 +69,14 @@ AlarmSettingsWindow < MainWindow
 
   CheckBox
     id: lowManaAlarm
-    width: 80
+    width: 104
     anchors.top: lowHealthAlarm.bottom
     anchors.left: parent.left
-    margin-top: 8
+    margin-top: 9
     !text: tr('Low Mana')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
+    text-offset: 18 0
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color
@@ -105,14 +105,14 @@ AlarmSettingsWindow < MainWindow
 
   CheckBox
     id: fullDustAlarm
-    width: 80
+    width: 104
     anchors.top: lowManaAlarm.bottom
     anchors.left: parent.left
-    margin-top: 8
+    margin-top: 9
     !text: tr('Full Dust')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
+    text-offset: 18 0
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color
@@ -124,14 +124,14 @@ AlarmSettingsWindow < MainWindow
 
   CheckBox
     id: privateMessageAlarm
-    width: 110
+    width: 160
     anchors.top: fullDustAlarm.bottom
     anchors.left: parent.left
-    margin-top: 8
+    margin-top: 9
     !text: tr('Private Message')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
+    text-offset: 18 0
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color
@@ -143,14 +143,14 @@ AlarmSettingsWindow < MainWindow
 
   CheckBox
     id: lowSupplyAlarm
-    width: 80
+    width: 104
     anchors.top: privateMessageAlarm.bottom
     anchors.left: parent.left
-    margin-top: 8
+    margin-top: 9
     !text: tr('Low Supply')
     font: $var-main-font
     color: $var-text-color
-    text-offset: 13 0
+    text-offset: 18 0
     change-cursor-image: false
     $hover !disabled:
       color: $var-text-cip-color

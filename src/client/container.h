@@ -53,7 +53,7 @@ public:
     ItemPtr findItemById(uint itemId, int subType);
 
 protected:
-    void onOpen(const ContainerPtr& previousContainer);
+    void onOpen(const ContainerPtr& previousContainer, const ItemPtr& source);
     void onClose();
     void onAddItem(const ItemPtr& item, int slot);
     void onAddItems(const std::vector<ItemPtr>& items);

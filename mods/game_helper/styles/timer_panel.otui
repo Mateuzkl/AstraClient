@@ -1,5 +1,5 @@
 TimerRuleItem < UIWidget
-  height: 38
+  height: 26
   background-color: #00000022
   &ruleKey: ''
   &ruleDisabled: false
@@ -44,6 +44,7 @@ TimerRuleItem < UIWidget
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 18
+    color: #d94a3a
     !tooltip: tr('Remove rule')
 
 TimerPanel < Panel
@@ -70,21 +71,22 @@ TimerPanel < Panel
       anchors.top: timerTitle.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 5 8 0 8
-      height: 120
+      margin: 6 8 0 8
+      height: 82
 
-      // Words Row
+      // Words and Item share the first row. Keep the input column aligned below.
       Panel
         id: wordsRow
-        height: 20
+        height: 34
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: parent.horizontalCenter
+        margin-right: 12
 
         CheckBoxCircle
           id: wordsRadio
-          width: 65
-          height: 15
+          width: 62
+          height: 12
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           checked: true
@@ -96,11 +98,10 @@ TimerPanel < Panel
         TextEdit
           id: wordsInput
           height: 20
-          anchors.left: wordsRadio.right
-          anchors.right: wordsHelpIcon.left
+          anchors.left: parent.left
+          anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 5
-          margin-right: 5
+          margin-left: 92
           font: $var-main-font
           color: $var-text-color
           placeholder: exura vita
@@ -108,23 +109,23 @@ TimerPanel < Panel
 
         UITooltipGrey
           id: wordsHelpIcon
-          anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
+          anchors.left: wordsRadio.right
+          margin-left: 8
           !tooltip: tr('Enter the words/spell to be executed when the timer triggers.')
 
-      // Item Row
       Panel
         id: itemRow
-        height: 38
-        anchors.top: wordsRow.bottom
-        anchors.left: parent.left
+        height: 34
+        anchors.top: wordsRow.top
+        anchors.left: parent.horizontalCenter
         anchors.right: parent.right
-        margin-top: 6
+        margin-left: 12
 
         CheckBoxCircle
           id: itemRadio
-          width: 65
-          height: 15
+          width: 52
+          height: 12
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           !text: tr('Item')
@@ -135,36 +136,39 @@ TimerPanel < Panel
         UIButton
           id: itemButton
           size: 34 34
-          anchors.left: itemRadio.right
+          anchors.left: itemHelpIcon.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 5
+          margin-left: 10
           image-source: /images/game/actionbar/actionbarslot
 
         Label
           id: itemNameLabel
           anchors.left: itemButton.right
-          anchors.right: itemHelpIcon.left
+          anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           margin-left: 8
-          margin-right: 5
+          height: 32
+          text-wrap: true
+          text-align: left
           !text: tr('(select item)')
           font: $var-main-font
           color: #888888
-          text-auto-resize: true
+          text-auto-resize: false
 
         UITooltipGrey
           id: itemHelpIcon
-          anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
+          anchors.left: itemRadio.right
+          margin-left: 8
           !tooltip: tr('Check it if you wanna setup a item to be used periodically from timer.')
 
       // Cooldown Row
       Panel
         id: cooldownRow
         height: 20
-        anchors.top: itemRow.bottom
+        anchors.top: wordsRow.bottom
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: wordsRow.right
         margin-top: 6
 
         Label
@@ -178,9 +182,9 @@ TimerPanel < Panel
         TextEdit
           id: cooldownInput
           size: 60 20
-          anchors.left: cooldownLabel.right
+          anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
+          margin-left: 92
           text: 1
           text-align: center
           font: $var-main-font
@@ -206,7 +210,7 @@ TimerPanel < Panel
           size: 60 20
           anchors.left: cooldownInput.right
           anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
+          margin-left: 6
           color: $var-text-color
           @onSetup: |
             self:addOption("sec")
@@ -214,18 +218,17 @@ TimerPanel < Panel
             self:addOption("hr")
             self:setCurrentOption("min")
 
-      // Force Item Count Decrease
+      // Keep the item condition under its selector.
       Panel
         id: forceItemRow
         height: 20
         anchors.top: cooldownRow.top
-        anchors.left: parent.left
+        anchors.left: itemRow.left
         anchors.right: parent.right
-        margin-left: 225
 
         CheckBox
           id: forceItemCheck
-          width: 255
+          width: 204
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           !text: tr('Force Item Count Decrease')
@@ -239,18 +242,19 @@ TimerPanel < Panel
 
         UITooltipGrey
           id: forceItemHelpIcon
-          anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
+          anchors.left: forceItemCheck.right
+          margin-left: 6
           !tooltip: tr('The timer item condition will be considered completed only if the\nitem setted up has your quantity decreased.')
 
       // Conditions Row
       Panel
         id: conditionsRow
-        height: 18
+        height: 16
         anchors.top: cooldownRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 10
+        margin-top: 6
 
         Label
           id: conditionsLabel
@@ -262,10 +266,10 @@ TimerPanel < Panel
 
         CheckBox
           id: pzCheck
-          width: 50
+          width: 54
           anchors.verticalCenter: parent.verticalCenter
-          anchors.left: conditionsLabel.right
-          margin-left: 12
+          anchors.left: parent.left
+          margin-left: 92
           !text: tr('PZ')
           font: $var-main-font
           color: $var-text-color
@@ -286,7 +290,7 @@ TimerPanel < Panel
           id: targetingMonsterCheck
           width: 200
           anchors.verticalCenter: parent.verticalCenter
-          anchors.left: nonPzCheck.right
+          anchors.left: parent.horizontalCenter
           margin-left: 12
           !text: tr('Cast if targeting monster')
           font: $var-main-font
@@ -299,7 +303,7 @@ TimerPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: enableTimerPanel.top
-      margin: 5 8 4 8
+      margin: 6 8 6 8
 
     // Enable Timer Panel
     Panel
@@ -308,7 +312,7 @@ TimerPanel < Panel
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 8 4 8
+      margin: 0 8 6 8
 
       CheckBox
         id: enableTimer
@@ -326,7 +330,7 @@ TimerPanel < Panel
 
       Button
         id: setKeyTimerButton
-        size: 50 17
+        size: 60 20
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         !text: tr('Set Key')

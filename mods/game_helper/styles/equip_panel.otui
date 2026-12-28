@@ -33,7 +33,7 @@ EquipPanel < Panel
       anchors.top: presetsSection.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      height: 146
+      height: 150
       margin: 5 8 4 8
 
       UIButton
@@ -76,7 +76,7 @@ EquipPanel < Panel
       // Row 3: cond1Resource + cond1Operator + cond1Value
       ComboBox
         id: cond1Resource
-        size: 60 16
+        size: 70 18
         anchors.top: cond1Label.bottom
         anchors.left: parent.left
         margin-top: 5
@@ -92,7 +92,7 @@ EquipPanel < Panel
 
       ComboBox
         id: cond1Operator
-        size: 45 16
+        size: 56 18
         anchors.top: cond1Resource.top
         anchors.left: cond1Resource.right
         margin-left: 5
@@ -108,7 +108,7 @@ EquipPanel < Panel
 
       TextEdit
         id: cond1Value
-        size: 30 16
+        size: 42 18
         anchors.top: cond1Operator.top
         anchors.left: cond1Operator.right
         margin-left: 5
@@ -120,7 +120,7 @@ EquipPanel < Panel
 
       ComboBox
         id: condLogic
-        size: 50 16
+        size: 60 18
         anchors.top: cond1Value.top
         anchors.left: cond1Value.right
         margin-left: 5
@@ -135,7 +135,7 @@ EquipPanel < Panel
 
       ComboBox
         id: cond2Resource
-        size: 60 16
+        size: 70 18
         anchors.top: condLogic.top
         anchors.left: condLogic.right
         margin-left: 5
@@ -152,7 +152,7 @@ EquipPanel < Panel
 
       ComboBox
         id: cond2Operator
-        size: 45 16
+        size: 56 18
         anchors.top: cond2Resource.top
         anchors.left: cond2Resource.right
         margin-left: 5
@@ -169,7 +169,7 @@ EquipPanel < Panel
 
       TextEdit
         id: cond2Value
-        size: 30 16
+        size: 42 18
         anchors.top: cond2Operator.top
         anchors.left: cond2Operator.right
         margin-left: 5
@@ -348,7 +348,7 @@ EquipPanel < Panel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: enableEquipmentPanel.top
-      margin: 0 8 4 8
+      margin: 4 8 6 8
 
     // Enable Equipment Panel
     Panel
@@ -357,7 +357,7 @@ EquipPanel < Panel
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 8 4 8
+      margin: 0 8 6 8
 
       CheckBox
         id: enableEquipment
@@ -375,7 +375,7 @@ EquipPanel < Panel
 
       Button
         id: setKeyEquipmentButton
-        size: 50 17
+        size: 60 20
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         !text: tr('Set Key')

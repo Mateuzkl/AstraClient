@@ -77,6 +77,12 @@ function presetManager.getSupplyContext() return supplyCtx end
 
 function presetManager.setSupplyContext(ctx) supplyCtx = ctx end
 
+local lootCtx = nil
+
+function presetManager.getLootContext() return lootCtx end
+
+function presetManager.setLootContext(ctx) lootCtx = ctx end
+
 -- Context builders
 -- context = { profiles, selectedKey, presetsPanel, getDefault, getProfileCount,
 --             label, hotkeyLabel, onLoadProfile, onAfterToggle, _isLoadingUI }
@@ -162,6 +168,24 @@ function presetManager.buildSupplyContext()
     onAfterToggle = function()
       _Helper.LowSupplyAlarm.updateRulesList()
     end,
+    _isLoadingUI = false,
+  }
+end
+
+function presetManager.buildLootContext()
+  return {
+    profilesKey = "lootProfiles",
+    selectedKey = "selectedLootProfile",
+    presetsPanel = nil, -- set by the looting panel
+    getDefault = function() return _Helper.AutoLoot.getDefaultProfile() end,
+    getProfileCount = function()
+      local count = 0
+      for _ in pairs(getProfiles("lootProfiles") or {}) do count = count + 1 end
+      return count
+    end,
+    label = "looting",
+    hotkeyLabel = "Change Looting Preset",
+    onLoadProfile = function(name) _Helper.AutoLoot.loadProfileByName(name) end,
     _isLoadingUI = false,
   }
 end

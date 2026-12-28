@@ -1,0 +1,301 @@
+LootingEntry < UIWidget
+  height: 26
+  background-color: #00000022
+  $hover:
+    background-color: #d7b46a18
+  $on:
+    background-color: #d7b46a44
+
+  UIItem
+    id: icon
+    size: 22 22
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 2
+    virtual: true
+    phantom: true
+
+  Label
+    id: name
+    anchors.left: icon.right
+    anchors.right: remove.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 5
+    margin-right: 3
+    font: $var-main-font
+    color: $var-text-color
+    text-auto-resize: false
+    phantom: true
+
+  RemoveButton
+    id: remove
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 2
+    color: #d94a3a
+    !tooltip: tr('Remove')
+
+LootingList < Panel
+  Label
+    id: title
+    anchors.top: parent.top
+    anchors.left: parent.left
+    font: $var-main-font
+    color: #d7b46a
+    text-auto-resize: true
+
+  UITooltipGrey
+    id: help
+    anchors.verticalCenter: title.verticalCenter
+    anchors.right: parent.right
+
+  TextList
+    id: list
+    anchors.top: title.bottom
+    anchors.left: parent.left
+    anchors.right: scroll.left
+    anchors.bottom: parent.bottom
+    margin-top: 4
+    vertical-scrollbar: scroll
+    focusable: false
+
+  VerticalScrollBar
+    id: scroll
+    anchors.top: title.bottom
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    margin-top: 4
+    step: 26
+    pixels-scroll: true
+
+LootingCheck < CheckBox
+  height: 14
+  font: $var-main-font
+  color: $var-text-color
+  text-offset: 18 0
+  change-cursor-image: false
+  $hover !disabled:
+    color: $var-text-cip-color
+
+LootingLabel < Label
+  font: $var-main-font
+  color: $var-text-color
+  text-auto-resize: true
+
+LootingNumber < TextEdit
+  size: 52 20
+  font: $var-main-font
+  color: $var-text-color
+  text-align: center
+
+LootingPanel < Panel
+  anchors.fill: parent
+  image-source: /images/ui/t2pixel-up-frame-borderimage
+  image-border: 18
+
+  Label
+    id: lootingTitle
+    anchors.top: parent.top
+    anchors.horizontalCenter: parent.horizontalCenter
+    margin-top: 1
+    !text: tr('Auto Loot')
+    font: $var-main-font
+    color: #d7b46a
+    text-auto-resize: true
+
+  PresetsSection
+    id: presetsSection
+    anchors.top: lootingTitle.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 4 8 0 8
+
+  Panel
+    id: switches
+    height: 20
+    anchors.top: presetsSection.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 6 8 0 8
+
+    LootingCheck
+      id: enableAutoLoot
+      width: 142
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      !text: tr('Enable Auto Loot')
+
+    Button
+      id: setKeyButton
+      size: 50 17
+      anchors.left: enableAutoLoot.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 4
+      !text: tr('Set Key')
+
+    LootingCheck
+      id: lootAll
+      width: 70
+      anchors.left: setKeyButton.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 18
+      !text: tr('Loot All')
+      !tooltip: tr('Takes every item that can be carried, except the ones in the ignore list.')
+
+    LootingCheck
+      id: walkInCombat
+      width: 180
+      anchors.left: lootAll.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 18
+      !text: tr('Walk while fighting')
+      !tooltip: tr('Off: during a fight only the corpses beside you are looted. The others wait for the end of the fight.')
+
+  Panel
+    id: options
+    height: 20
+    anchors.top: switches.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 5 8 0 8
+
+    LootingLabel
+      id: minCapacityLabel
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      !text: tr('Minimum CAP')
+
+    LootingNumber
+      id: minCapacity
+      anchors.left: minCapacityLabel.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 6
+      !tooltip: tr('Stops looting when your free capacity reaches this value.')
+
+    LootingLabel
+      id: maxDistanceLabel
+      anchors.left: minCapacity.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 18
+      !text: tr('Distance (SQM)')
+
+    LootingNumber
+      id: maxDistance
+      width: 36
+      anchors.left: maxDistanceLabel.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 6
+      !tooltip: tr('Corpses farther than this are left behind (1 to 10).')
+
+    LootingLabel
+      id: delayLabel
+      anchors.left: maxDistance.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 18
+      !text: tr('Delay (ms)')
+
+    LootingNumber
+      id: delay
+      anchors.left: delayLabel.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 6
+      !tooltip: tr('Time between two actions (100 to 2000).')
+
+  Panel
+    id: form
+    height: 34
+    anchors.top: options.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 6 8 0 8
+
+    UIButton
+      id: pickItem
+      size: 34 34
+      anchors.top: parent.top
+      anchors.left: parent.left
+      image-source: /images/game/actionbar/actionbarslot
+      !tooltip: tr('Click here and then on the item.')
+
+      UIItem
+        id: item
+        anchors.fill: parent
+        margin: 1
+        virtual: true
+        phantom: true
+
+    TextEdit
+      id: itemText
+      height: 20
+      anchors.left: pickItem.right
+      anchors.right: listType.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 6
+      margin-right: 6
+      font: $var-main-font
+      color: $var-text-color
+      !placeholder: tr('Client ID or item name')
+      placeholder-color: #666666
+
+    ComboBox
+      id: listType
+      size: 110 20
+      anchors.right: addButton.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 6
+      font: $var-main-font
+
+    Button
+      id: addButton
+      size: 60 20
+      anchors.right: cancelButton.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 6
+      !text: tr('Add')
+      font: $var-main-font
+      color: $var-text-color
+      image-source: /images/ui/buttons-blue
+
+    Button
+      id: cancelButton
+      size: 60 20
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      !text: tr('Clear')
+      font: $var-main-font
+      color: $var-text-color
+
+  Label
+    id: status
+    height: 14
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin: 0 8 6 8
+    font: $var-main-font
+    color: #aaaaaa
+    text-auto-resize: false
+
+  LootingList
+    id: items
+    width: 202
+    anchors.top: form.bottom
+    anchors.left: parent.left
+    anchors.bottom: status.top
+    margin: 6 0 4 8
+
+  LootingList
+    id: containers
+    width: 202
+    anchors.top: form.bottom
+    anchors.right: parent.right
+    anchors.bottom: status.top
+    margin: 6 8 4 0
+
+  LootingList
+    id: ignored
+    anchors.top: form.bottom
+    anchors.left: items.right
+    anchors.right: containers.left
+    anchors.bottom: status.top
+    margin: 6 8 4 8

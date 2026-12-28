@@ -10,6 +10,7 @@ local helperWindow = nil
 local listPanel = nil
 local waypointList = nil
 local waypoints = {}
+local routeLeg = nil -- transient floor crossing or verified return to waypoint 1
 local mapTexts = {}
 local walkEvent = nil
 local reconnectWatchdogEvent = nil
@@ -92,16 +93,16 @@ local MACHINE_STATE = {
   isStuck = false,    -- Flag de stuck ativo
 
   -- Configurações de Timeout
-  stuckMaxTime = 15,  -- Segundos máximo parado antes de skip
-  freezeMaxTime = 30, -- Segundos máximo freeze antes de reset
+  stuckMaxTime = 15,  -- Segundos antes de recalcular a rota
+  freezeMaxTime = 30, -- Espera maior quando está cercado
 
   -- Contadores de Tentativas
   walkAttempts = {
     pathfind = 0, -- Tentativas de pathfinding
     autoWalk = 0, -- Tentativas de autoWalk
   },
-  lastRecoveryAttempt = 0, -- g_clock.millis() da ultima recuperacao real
-  routeRecoveryAttempts = 0, -- retries antes de recuar ao waypoint anterior
+  routeRetryAt = 0,
+  blockedAt = nil,
 
   -- Status para HUD
   lastStatus = "Idle",
@@ -117,7 +118,7 @@ local MACHINE_STATE = {
   -- trata pausedByMonsters como "esperando de propósito" e pula toda a
   -- recuperação de freeze enquanto ele for true - sem isto, um killing box
   -- que nunca resolve (monstro preso atrás de parede, char sem dano/mana)
-  -- prende o cavebot para sempre, já que nem o restart automático roda.
+  -- prende o cavebot para sempre.
   -- g_clock.millis(), não os.clock()/os.time(): ver o comentário sobre
   -- COMBAT_SUPPRESSION_TTL acima de isCombatSuppressed.
   pausedByMonstersSince = 0,    -- Timestamp (ms) de quando entrou no killing box
@@ -193,6 +194,20 @@ local categoryList = {}
 
 local CAVEBOT_STARTUP_SETTINGS_KEY = 'eloriaCavebotStartupSettings'
 local startupStateRestoredForCharacter = nil
+local routeOwner, resumePoint
+
+-- Keep progress in this client only. The same waypoint object must still
+-- be in the active route, and the same character must be playing it.
+local function rememberProgress(disconnected)
+  local index = MACHINE_STATE.currentIndex
+  local wp = waypoints[index]
+  if not MACHINE_STATE.isRunning or not wp then return end
+  if routeLeg then routeLeg:pause() end
+  resumePoint = {
+    owner = routeOwner, index = index, waypoint = wp, leg = routeLeg, disconnected = disconnected,
+    x = wp.x, y = wp.y, z = wp.z, action = wp.action,
+  }
+end
 
 local function getCharacterStartupState()
   local player = g_game.getLocalPlayer()
@@ -964,18 +979,31 @@ local function findUnexpectedFloorChange(startPos, path, targetPos)
   return nil
 end
 
-local function stopAtUnexpectedFloorChange(position)
-  local message = string.format(
-    'CaveBot stopped: route crosses an unconfigured floor change at %d, %d, %d.',
-    position.x, position.y, position.z)
-
-  -- A stair/teleport is safe only when its tile is the configured waypoint. Stop
-  -- persistently instead of entering another floor with an invalid route.
-  cavebot.toggle(false)
-  MACHINE_STATE.lastStatus = message
-  modules.game_textmessage.displayFailureMessage(message)
+-- Keep the current waypoint and the user's ON preference. The running walker
+-- owns the retry, so a manual stop cannot be undone by a delayed callback.
+local function waitForRoute(reason)
   local player = g_game.getLocalPlayer()
-  updateDebugHud(player and player:getPosition() or nil)
+  local pos = player and player:getPosition()
+  local walking = player and player:isAutoWalking()
+  if walking then player:stopAutoWalk() end
+  if not MACHINE_STATE.blockedAt or walking or (routeLeg and routeLeg.walkEnd) then
+    g_game.cancelWalkQueue()
+    g_game.stop()
+  end
+  if routeLeg then routeLeg:pause() end
+  MACHINE_STATE.lastFreeze = 0
+  MACHINE_STATE.isStuck = false
+  MACHINE_STATE.routeRetryAt = g_clock.millis() + 1500
+  MACHINE_STATE.lastStatus = string.format('CaveBot waiting at #%d: %s. Retrying...', MACHINE_STATE.currentIndex, reason)
+  if not MACHINE_STATE.blockedAt then
+    MACHINE_STATE.blockedAt = pos
+    modules.game_textmessage.displayFailureMessage(MACHINE_STATE.lastStatus)
+  end
+  updateDebugHud(pos)
+end
+
+local function stopAtUnexpectedFloorChange(position)
+  waitForRoute(string.format('Unconfigured floor change at %d, %d, %d', position.x, position.y, position.z))
 end
 
 -- Verifica se um tile tem criaturas bloqueando (ignora local player e mortos)
@@ -995,11 +1023,25 @@ end
 -- UI Widgets
 local ui = {}
 
+local function updateRecordButton(recording)
+  if not ui.recordButton then return end
+  ui.recordButton:setText(recording and tr('Auto Record: ON') or tr('Auto Record: OFF'))
+  ui.recordButton:setImageSource(recording and '/images/ui/buttons-green' or '/images/ui/buttons-blue')
+end
+
 -- Public state accessors. Other scripts (and the test suite) inspect cavebot
 -- state via these instead of reaching into file-local variables.
 function cavebot.getWaypoints() return waypoints end
 
 function cavebot.getEditingIndex() return editingIndex end
+
+local function resumeWalker()
+  if not MACHINE_STATE.isRunning or walkEvent or not g_game.isOnline() or #waypoints == 0 then return end
+  local player = g_game.getLocalPlayer()
+  if player and player:getPosition() and player:getName() == routeOwner then
+    cavebot.doToggle(true)
+  end
+end
 
 function cavebot.init(helper)
   -- Grab UI references
@@ -1185,17 +1227,7 @@ function cavebot.init(helper)
   if reconnectWatchdogEvent then
     removeEvent(reconnectWatchdogEvent)
   end
-  reconnectWatchdogEvent = cycleEvent(function()
-    if not MACHINE_STATE.isRunning or walkEvent or not g_game.isOnline() or #waypoints == 0 then
-      return
-    end
-
-    local player = g_game.getLocalPlayer()
-    local pos = player and player:getPosition()
-    if player and pos then
-      cavebot.doToggle(true)
-    end
-  end, 500)
+  reconnectWatchdogEvent = cycleEvent(resumeWalker, 500)
 
   if g_game.isOnline() then
     onGameStart()
@@ -1316,15 +1348,12 @@ function onGameStart()
   -- Logout stops the walker event but deliberately retains isRunning. Resume
   -- it after death/reconnect so the saved Cavebot state becomes active again.
   if MACHINE_STATE.isRunning then
-    scheduleEvent(function()
-      if g_game.isOnline() and MACHINE_STATE.isRunning then
-        cavebot.doToggle(true)
-      end
-    end, 800)
+    scheduleEvent(resumeWalker, 800)
   end
 end
 
 function onGameEnd()
+  rememberProgress(true)
   cavebot.stopWalking()
   sessionList = {}
   selectedSession = nil
@@ -1339,9 +1368,7 @@ function onGameEnd()
   lastRecordPos = nil
   clearWaypointHighlights()
   if ui.recordButton then
-    ui.recordButton:setText(tr('Not Recording'))
-    ui.recordButton:setColor('$var-text-cip-color-white')
-    ui.recordButton:setBackgroundColor('#AA3333')
+    updateRecordButton(false)
   end
   cavebot.refreshSessionList()
 end
@@ -1373,12 +1400,7 @@ function cavebot.stopRecording()
     removeEvent(recordingEvent)
     recordingEvent = nil
     lastRecordPos = nil
-    local btn = ui.recordButton
-    if btn then
-      btn:setText(tr('Not Recording'))
-      btn:setColor('$var-text-cip-color-white')
-      btn:setBackgroundColor('#AA3333')
-    end
+    updateRecordButton(false)
     modules.game_textmessage.displayStatusMessage(tr('Cavebot recording stopped.'))
     cavebot.updateMinimapProgress()
     local player = g_game.getLocalPlayer()
@@ -1391,18 +1413,13 @@ function cavebot.isRecording()
 end
 
 function cavebot.toggleRecording()
-  local btn = ui.recordButton
   if recordingEvent then
     cavebot.stopRecording()
   else
     -- A new recording session must start from the player's current position,
     -- not from the final position retained by a previous session.
     lastRecordPos = nil
-    if btn then
-      btn:setText(tr('Recording'))
-      btn:setColor('$var-text-cip-color-white')
-      btn:setBackgroundColor('#33AA33')
-    end
+    updateRecordButton(true)
     modules.game_textmessage.displayStatusMessage(tr('Cavebot recording started.'))
     cavebot.autoRecord()
   end
@@ -1651,6 +1668,7 @@ function doClearWaypoints(preserveEnabledPreference)
   clearMapTexts()
 
   waypoints = {}
+  resumePoint = nil
   MACHINE_STATE.currentIndex = 1
   editingIndex = nil
   cavebot.refreshList()
@@ -3092,7 +3110,7 @@ local function validateWaypointList()
   return true
 end
 
-function cavebot.doToggle(state)
+function cavebot.doToggle(state, manual)
   -- Desliga o recorder se estiver ligado ao mudar status do cavebot
   if cavebot.isRecording() then
     cavebot.stopRecording()
@@ -3108,6 +3126,10 @@ function cavebot.doToggle(state)
     end
   end
 
+  if not state then
+    rememberProgress()
+    routeLeg = nil
+  end
   MACHINE_STATE.isRunning = state
 
   -- Notify server about cavebot state change via Extended Opcode
@@ -3121,13 +3143,8 @@ function cavebot.doToggle(state)
     btn = helperWindow:recursiveGetChildById('cavebotToggleButton')
   end
   if btn then
-    if MACHINE_STATE.isRunning then
-      btn:setText(tr('On'))
-      btn:setColor('#AAFFAA') -- Greenish
-    else
-      btn:setText(tr('Off'))
-      btn:setColor('#FFAAAA') -- Reddish
-    end
+    btn:setText(MACHINE_STATE.isRunning and tr('On') or tr('Off'))
+    btn:setImageSource(MACHINE_STATE.isRunning and '/images/ui/buttons-green' or '/images/ui/buttons-red')
   end
 
   -- Sincronizar com shortcut panel
@@ -3136,9 +3153,22 @@ function cavebot.doToggle(state)
   end
 
   if MACHINE_STATE.isRunning then
+    local player = g_game.getLocalPlayer()
+    routeOwner = player and player:getName()
+    local pos = player and player:getPosition()
+    local saved = resumePoint
+    resumePoint = nil
     cavebot.resetState()
-    -- Encontra o waypoint mais próximo ao iniciar
-    MACHINE_STATE.currentIndex = cavebot.findNearestWaypoint()
+    local wp = saved and waypoints[saved.index]
+    if wp and pos and routeOwner and saved.owner == routeOwner and wp == saved.waypoint
+        and wp.x == saved.x and wp.y == saved.y and wp.z == saved.z and wp.action == saved.action
+        and ((not saved.leg and pos.z == wp.z) or (saved.leg and saved.leg:canResume(pos))) then
+      MACHINE_STATE.currentIndex = saved.index
+      routeLeg = saved.leg
+      if routeLeg and (manual or saved.disconnected) then routeLeg:retryInteraction(pos, manual) end
+    else
+      MACHINE_STATE.currentIndex = cavebot.findNearestWaypoint()
+    end
     cavebot.updateListColors() -- Só atualiza cores (verde no atual), sem reconstruir a lista
     cavebot.startWalking()
   else
@@ -3150,7 +3180,7 @@ function cavebot.doToggle(state)
 end
 
 function cavebot.toggle(state, persistState)
-  cavebot.doToggle(state)
+  cavebot.doToggle(state, true)
   if persistState ~= false then
     saveCharacterStartupState({ enabled = MACHINE_STATE.isRunning == true })
   end
@@ -3209,12 +3239,15 @@ end
 
 -- Reseta o estado da máquina (ao iniciar/reiniciar)
 function cavebot.resetState()
+  routeLeg = nil
   MACHINE_STATE.pausedByMonsters = false
   MACHINE_STATE.pausedByMonstersSince = 0
   MACHINE_STATE.lastFreeze = 0
   MACHINE_STATE.lastMove = 0
   MACHINE_STATE.lastPosition = nil
   MACHINE_STATE.isStuck = false
+  MACHINE_STATE.routeRetryAt = 0
+  MACHINE_STATE.blockedAt = nil
   MACHINE_STATE.lastStatus = "Starting"
   MACHINE_STATE.walkAttempts.pathfind = 0
   MACHINE_STATE.walkAttempts.autoWalk = 0
@@ -3446,8 +3479,7 @@ function cavebot.updateFreezeState(currentPos, targetPos)
   else
     -- Se não pode andar (trapado): só considera stuck após tempo muito maior
     -- Isso dá tempo para monstros saírem do caminho
-    if freezeTime >= 30 then
-      -- Após 30s trapado, força restart para tentar encontrar outro caminho
+    if freezeTime >= MACHINE_STATE.freezeMaxTime then
       MACHINE_STATE.isStuck = true
       return true, "trapped_timeout"
     end
@@ -3456,10 +3488,15 @@ function cavebot.updateFreezeState(currentPos, targetPos)
   return false
 end
 
--- Trata situação de stuck
--- Retorna: "wait", "retry", "alternate", "restart"
--- NOTA: Esta função só é chamada quando updateFreezeState já confirmou que é um freeze real
--- (player pode andar mas não está andando, ou está em andar errado)
+local function selectWalkTarget(index)
+  MACHINE_STATE.blockedAt = nil
+  MACHINE_STATE.currentIndex = index
+  MACHINE_STATE.lastFreeze = 0
+  cavebot.updateListColors()
+  cavebot.scrollToWaypoint(index)
+end
+
+-- Called once updateFreezeState has confirmed that movement stalled.
 function cavebot.handleStuck(freezeLevel)
   -- Se está parado por killing box ou esperando monstros, não é stuck real
   if MACHINE_STATE.pausedByMonsters then
@@ -3472,10 +3509,8 @@ function cavebot.handleStuck(freezeLevel)
     MACHINE_STATE.lastStatus = "Wrong floor, finding path..."
     return "retry"
   elseif freezeLevel == "wrong_floor" then
-    -- 5s+ em andar errado - reinicia script para encontrar waypoint mais próximo
-    MACHINE_STATE.lastStatus = "Stuck on wrong floor! Restarting..."
-    cavebot.restartScript()
-    return "restart"
+    waitForRoute('Unexpected floor')
+    return "blocked"
   end
 
   -- Nível 1 (2-5s): Incrementa tentativas
@@ -3492,18 +3527,9 @@ function cavebot.handleStuck(freezeLevel)
     return "alternate"
   end
 
-  -- Nível 3 (15s+): Reinicia script
-  if freezeLevel == "stuck" then
-    MACHINE_STATE.lastStatus = "Stuck! Restarting..."
-    cavebot.restartScript()
-    return "restart"
-  end
-
-  -- Timeout de trapado (30s+): Força restart
-  if freezeLevel == "trapped_timeout" then
-    MACHINE_STATE.lastStatus = "Trapped too long! Restarting..."
-    cavebot.restartScript()
-    return "restart"
+  if freezeLevel == "stuck" or freezeLevel == "trapped_timeout" then
+    waitForRoute('No progress toward waypoint')
+    return "blocked"
   end
 
   return "wait"
@@ -3540,19 +3566,6 @@ function cavebot.canPlayerMove(player)
   end
 
   return false
-end
-
--- Reinicia o script (toggle off/on) para que findNearest encontre o waypoint mais próximo
-function cavebot.restartScript()
-  -- Para o script
-  cavebot.doToggle(false)
-
-  -- Pequeno delay e reinicia
-  scheduleEvent(function()
-    if #waypoints > 0 then
-      cavebot.doToggle(true)
-    end
-  end, 500)
 end
 
 -- ============================================================================
@@ -3778,6 +3791,51 @@ function cavebot.findNearestPosition(from, positions, extras)
   return index, nextPath, shortestDistance
 end
 
+local function startLeg(player, returning)
+  if player:isAutoWalking() then
+    player:stopAutoWalk()
+    g_game.stop()
+  end
+  routeLeg = _Helper.CavebotRoute.new(waypoints, MACHINE_STATE.currentIndex, returning)
+  MACHINE_STATE.lastFreeze = 0
+end
+
+local function runRouteLeg(playerPos)
+  if not routeLeg:isCurrent() then
+    waitForRoute('Route edited during movement')
+    routeLeg = nil -- re-read the edited waypoint before issuing another action
+    return
+  end
+  MACHINE_STATE.lastStatus = routeLeg.returning and 'Returning to start' or 'Changing floor'
+  MACHINE_STATE.lastPosition = playerPos
+  local arrived, problem = routeLeg:tick(playerPos, defaultConfig, MACHINE_UTILS.monsterCount)
+  if problem then
+    waitForRoute(problem)
+  elseif arrived then
+    local index = routeLeg.returning and 1 or MACHINE_STATE.currentIndex + 1
+    routeLeg = nil
+    selectWalkTarget(index)
+  end
+end
+
+local function pauseRouteLeg(playerPos, lootWalking)
+  if not routeLeg then return end
+  if routeLeg.walkEnd then
+    -- stop() affects server movement only. The keyboard timer is local.
+    g_game.cancelWalkQueue()
+    if not lootWalking and cavebot.getDistance(playerPos, routeLeg.walkEnd) > 0 then
+      g_game.stop()
+    end
+  end
+  routeLeg:pause()
+end
+
+local function changesFloor(index)
+  local wp, following = waypoints[index], waypoints[index + 1]
+  if following then return following.z ~= wp.z end
+  return _Helper.CavebotRoute.closesFloor(wp, waypoints[1])
+end
+
 -- Função principal do walker - roda como cycleEvent (ver getTickInterval)
 function cavebot.walkerTick()
   -- ========================================================================
@@ -3810,6 +3868,12 @@ function cavebot.walkerTick()
   local playerPos = player:getPosition()
   if not playerPos then
     return
+  end
+
+  -- Confirmed movement ends a blockage, even on a long single waypoint.
+  local blockedAt = MACHINE_STATE.blockedAt
+  if blockedAt and (blockedAt.z ~= playerPos.z or cavebot.getDistance(blockedAt, playerPos) > 0) then
+    MACHINE_STATE.blockedAt = nil
   end
 
   -- ========================================================================
@@ -3851,65 +3915,57 @@ function cavebot.walkerTick()
   if combatSuppressed and g_game.getAttackingCreature and g_game.getAttackingCreature() then
     g_game.cancelAttack()
   end
+  -- Only walking is paused. Keep checking the player's combat preferences.
+  if g_clock.millis() < MACHINE_STATE.routeRetryAt then return end
 
   if playerSuppression then
     MACHINE_STATE.lastStatus = 'Player nearby - skipping fight'
   elseif defaultConfig.dynamicLure and lureSuppressed then
     MACHINE_STATE.lastStatus = string.format('Dynamic lure %d/%d', MACHINE_UTILS.monsterCount, lureTarget)
   end
+  -- The Auto Loot finishes the corpses around before the route goes on. This wait is not
+  -- a freeze, so the stuck recovery must not count it.
+  if _Helper.AutoLoot and _Helper.AutoLoot.isHolding() then
+    MACHINE_STATE.lastFreeze = 0
+    pauseRouteLeg(playerPos, _Helper.AutoLoot.isWalkingToCorpse())
+    MACHINE_STATE.lastStatus = 'Looting'
+    updateDebugHud(playerPos)
+    return
+  end
   updateDebugHud(playerPos)
 
   -- NOTA: canWalkAgain() removido daqui - delay só é aplicado na FASE 9 ao andar
 
   -- ========================================================================
-  -- FASE 2.5: DETECTAR MUDANÇA DE FLOOR (antes do freeze detection)
-  -- Isso evita que o sistema detecte "wrong_floor" logo após mudar de andar
-  -- ========================================================================
-  if MACHINE_STATE.lastPosition and MACHINE_STATE.lastPosition.z ~= playerPos.z then
-    local currentWp = waypoints[MACHINE_STATE.currentIndex]
-    local shouldAdvance = false
-
-    if currentWp and tonumber(currentWp.z) ~= playerPos.z then
-      local nextIndex = MACHINE_STATE.currentIndex + 1
-      if nextIndex > #waypoints then nextIndex = 1 end
-      local nextWp = waypoints[nextIndex]
-      local nextZ = nextWp and tonumber(nextWp.z)
-      -- Só avança se o próximo waypoint está no floor atual do player
-      if nextZ == playerPos.z then
-        MACHINE_STATE.currentIndex = nextIndex
-        shouldAdvance = true
-      end
+  -- Keep the original index until the server confirms the landing. Both
+  -- native pathfinders operate on one z level, including Map Click retries.
+  local nextWp = waypoints[MACHINE_STATE.currentIndex + 1]
+  -- The original waypoint still owns all fight and lure rules until the
+  -- crossing actually happens. Only the return and landing bypass them.
+  if routeLeg and (routeLeg.returning or target.z ~= playerPos.z) then
+    runRouteLeg(playerPos)
+    return
+  end
+  if target.z ~= playerPos.z then
+    -- A step onto a configured staircase may have completed between ticks.
+    local last = MACHINE_STATE.lastPosition
+    if last and last.z == target.z and cavebot.getDistance(last, target) <= 1 and nextWp
+        and nextWp.z == playerPos.z and cavebot.getDistance(playerPos, nextWp) <= 3 then
+      selectWalkTarget(MACHINE_STATE.currentIndex + 1)
+      MACHINE_STATE.lastPosition = playerPos
+    else
+      waitForRoute('Unexpected floor')
     end
-
-    if shouldAdvance then
-      cavebot.updateListColors()
-      cavebot.scrollToWaypoint(MACHINE_STATE.currentIndex)
-      -- Atualiza target para o novo waypoint
-      target = waypoints[MACHINE_STATE.currentIndex]
-      target.x = tonumber(target.x)
-      target.y = tonumber(target.y)
-      target.z = tonumber(target.z)
-    end
-
-    -- Reseta o freeze e atualiza posição ao mudar de floor
-    MACHINE_STATE.lastFreeze = 0
-    MACHINE_STATE.lastPosition = playerPos
-    -- Continua sem delay - não faz return, deixa o tick continuar normalmente
+    return
   end
 
   -- ========================================================================
   -- FASE 3: DETECÇÃO DE FREEZE/STUCK (como HandleFreeze do ZeroBot)
   -- Passa targetPos para verificar se está em andar diferente
   -- ========================================================================
-  local targetPos = { x = target.x, y = target.y, z = target.z }
-  local isFrozen, freezeLevel = cavebot.updateFreezeState(playerPos, targetPos)
-
-  if isFrozen then
-    local stuckAction = cavebot.handleStuck(freezeLevel)
-
-    if stuckAction == "restart" then
-      return
-    end
+  if not routeLeg then
+    local isFrozen, freezeLevel = cavebot.updateFreezeState(playerPos, target)
+    if isFrozen and cavebot.handleStuck(freezeLevel) == "blocked" then return end
   end
 
   -- ========================================================================
@@ -3977,6 +4033,10 @@ function cavebot.walkerTick()
       killboxDist = defaultConfig.nodeDistance or 1
     end
 
+    -- A walk-on stair changes z immediately. Check combat on the last
+    -- square where the character can still stand on the original floor.
+    if routeLeg then killboxDist = math.max(1, killboxDist) end
+
     -- Só ativa killing box se estiver próximo do waypoint
     local isNearTarget = targetDx <= killboxDist and targetDy <= killboxDist and targetDz == 0
 
@@ -4041,6 +4101,7 @@ function cavebot.walkerTick()
     end
 
     if MACHINE_STATE.pausedByMonsters then
+      pauseRouteLeg(playerPos)
       return
     end
   end
@@ -4065,6 +4126,7 @@ function cavebot.walkerTick()
       local waitTime = now - MACHINE_STATE.lureWaitStart
       if waitTime < MACHINE_STATE.lureWaitMaxTime then
         MACHINE_STATE.lastStatus = "Waiting monsters"
+        pauseRouteLeg(playerPos)
         player:stopAutoWalk()
         return
       end
@@ -4077,6 +4139,13 @@ function cavebot.walkerTick()
   end
 
   -- ========================================================================
+  -- A transition advances on the landing event, not on proximity to its source.
+  if routeLeg or changesFloor(MACHINE_STATE.currentIndex) then
+    if not routeLeg then startLeg(player, false) end
+    runRouteLeg(playerPos)
+    return
+  end
+
   -- FASE 7: VERIFICAR SE CHEGOU NO WAYPOINT (como isNearToContinue do ZeroBot)
   -- NOTA: Detecção de mudança de floor foi movida para FASE 2.5
   -- ========================================================================
@@ -4099,16 +4168,11 @@ function cavebot.walkerTick()
     -- CHEGOU no waypoint!
     local reachedAction = target.action
 
-    MACHINE_STATE.currentIndex = MACHINE_STATE.currentIndex + 1
-    if MACHINE_STATE.currentIndex > #waypoints then
-      MACHINE_STATE.currentIndex = 1
+    if nextWp then
+      selectWalkTarget(MACHINE_STATE.currentIndex + 1)
+    else
+      startLeg(player, true)
     end
-
-    -- Reseta estados
-    MACHINE_STATE.lastFreeze = 0
-    -- Usa updateListColors() em vez de refreshList() para evitar lag
-    cavebot.updateListColors()
-    cavebot.scrollToWaypoint(MACHINE_STATE.currentIndex)
 
     -- Executa ação do waypoint que acabou de chegar
     -- Node/Walk: continua direto para FASE 8 (sem return)
@@ -4160,15 +4224,8 @@ function cavebot.walkerTick()
       return
     end
 
-    -- Stand e outros: sem delay, continua direto
-    -- Node e Walk: continua direto para FASE 8
-
-    -- Node e Walk: continua direto para FASE 8 sem delay
-    -- Atualiza o target para o novo waypoint
-    target = waypoints[MACHINE_STATE.currentIndex]
-    target.x = tonumber(target.x)
-    target.y = tonumber(target.y)
-    target.z = tonumber(target.z)
+    if routeLeg then return end
+    if changesFloor(MACHINE_STATE.currentIndex) then return end
   end
 
   -- ========================================================================
@@ -4441,6 +4498,9 @@ function cavebot.safeWalkerTick()
 end
 
 function cavebot.stopWalking()
+  MACHINE_STATE.routeRetryAt = 0
+  MACHINE_STATE.blockedAt = nil
+  g_game.cancelWalkQueue()
   if walkEvent then
     removeEvent(walkEvent)
     walkEvent = nil
@@ -4459,7 +4519,7 @@ function cavebot.stopWalking()
   MACHINE_STATE.lastStatus = "Stopped"
 
   -- Every stop funnels through here -- the Off button, onGameEnd (logout), clearing
-  -- the waypoint list, restartScript. Releasing combat here is what stops a stopped
+  -- the waypoint list. Releasing combat here is what stops a stopped
   -- Cavebot from holding Auto Target and the Magic Shooter down; isCombatSuppressed()
   -- also refuses to report a stale reading, so the two cover each other.
   combatSuppressed = false

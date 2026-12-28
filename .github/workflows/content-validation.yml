@@ -51,6 +51,10 @@ on:
       - '.github/tests/wheel_lifecycle.lua'
       - '.github/tests/tracker_sync.lua'
       - 'tests/loyalty/levels_test.lua'
+      - 'tests/auto_loot/**'
+      - 'tests/helper/attack_all_test.lua'
+      - 'src/client/containeropens.h'
+      - 'tests/cavebot/continuous_route_test.lua'
       - 'modules/game_topbar/topbar.lua'
       - 'modules/gamelib/loyalty.lua'
       - 'mods/game_trackers/**'
@@ -128,6 +132,10 @@ on:
       - '.github/tests/wheel_lifecycle.lua'
       - '.github/tests/tracker_sync.lua'
       - 'tests/loyalty/levels_test.lua'
+      - 'tests/auto_loot/**'
+      - 'tests/helper/attack_all_test.lua'
+      - 'src/client/containeropens.h'
+      - 'tests/cavebot/continuous_route_test.lua'
       - 'modules/game_topbar/topbar.lua'
       - 'modules/gamelib/loyalty.lua'
       - 'mods/game_trackers/**'
@@ -309,6 +317,20 @@ jobs:
 
       - name: Test loyalty levels and details
         run: luajit tests/loyalty/levels_test.lua
+
+      - name: Test Helper Auto Loot
+        run: luajit tests/auto_loot/auto_loot_test.lua
+
+      - name: Test container window reservations
+        run: |
+          c++ -std=c++23 -Wall -Wextra -pedantic tests/auto_loot/container_opens.cpp -I. -o /tmp/container_opens
+          /tmp/container_opens
+
+      - name: Test Helper Attack All
+        run: luajit tests/helper/attack_all_test.lua
+
+      - name: Test Helper continuous multi-floor routes
+        run: luajit tests/cavebot/continuous_route_test.lua
 
       - name: Test spell cooldown packets
         if: steps.native.outputs.build == 'true'

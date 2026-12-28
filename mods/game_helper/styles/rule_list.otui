@@ -84,7 +84,6 @@ RulesSection < Panel
 
   Label
     id: rulesListLabel
-    anchors.top: parent.top
     anchors.left: parent.left
     anchors.verticalCenter: addButton.verticalCenter
     text: Rules:
@@ -105,7 +104,7 @@ RulesSection < Panel
 
   Button
     id: addButton
-    size: 50 20
+    size: 60 20
     anchors.top: parent.top
     anchors.right: parent.right
     text: Add
@@ -119,7 +118,7 @@ RulesSection < Panel
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-top: 5
+    margin-top: 6
     margin-right: 3
     vertical-scrollbar: rulesScrollBar
     focusable: false
