@@ -915,7 +915,7 @@ local function moveItem(item, bagIndex)
     current.full = true
     return false
   end
-  current.pending = { item = item, id = item:getId(), bagIndex = bagIndex, dest = container:getId(), destCount = container:getItemsCount() }
+  current.pending = { item = item, id = item:getId(), bagIndex = bagIndex, dest = container, destCount = container:getItemsCount() }
   setStatus('Looting')
   act(function() g_game.move(item, position, count) end)
   -- The server drops a move now and then; how long to wait for it depends on the ping.
@@ -943,17 +943,21 @@ local function lootContainer(profile)
     return
   end
   if current.pending then
-    -- Only use an unaddressed refusal if the item itself never answered.
+    -- Global error text may be from a manual action. Allow one retry
+    -- before skipping an unanswered move or marking a destination full.
     local pending = current.pending
     current.pending = nil
     local id = pending.id
-    if pending.noRoom and not noRoom[pending.dest] then
-      noRoom[pending.dest] = pending.destCount
-    elseif pending.noRoom or pending.refused then
-      current.skip[id] = true
+    local dest = pending.dest:getId()
+    local prior = current.failures[id]
+    if not prior then
+      current.failures[id] = pending
+    elseif prior.noRoom and pending.noRoom and prior.dest == pending.dest
+        and g_game.getContainer(dest) == pending.dest and not noRoom[dest] then
+      noRoom[dest] = pending.destCount
+      current.failures[id] = nil
     else
-      current.failures[id] = (current.failures[id] or 0) + 1
-      if current.failures[id] >= 2 then current.skip[id] = true end
+      current.skip[id] = true
     end
   end
 
@@ -1284,6 +1288,7 @@ local function onContainerChange(container, slot, item, oldItem)
     if pending then pending.bagIndex = nil end
   end
   if pending and container == current.window and (oldItem or item) == pending.item then
+    current.failures[pending.id] = nil
     if pending.bagIndex then table.remove(current.bags[#current.bags], pending.bagIndex) end
     current.pending = nil
     scheduleAction()
@@ -1328,9 +1333,6 @@ local function onTextMessage(_, text)
   if not pending then return end
   if text:find('not enough room', 1, true) or text:find('put more objects', 1, true) then
     pending.noRoom = true
-  elseif text:find('too heavy', 1, true) or text:find('not possible', 1, true) or
-      text:find('cannot take', 1, true) or text:find('cannot move', 1, true) then
-    pending.refused = true
   end
 end
 

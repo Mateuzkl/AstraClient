@@ -197,7 +197,12 @@ local function run(mode, scenario)
     record(pos(105, 8))
     for i = 106, 111 do record(pos(i, 8)) end
     bot.stopRecording()
-    assert(#points == 6 and points[3].action=='Stand' and points[3].x == 104 and points[4].z == 8)
+    -- The 3-tile interval records x=103 before the pre-crossing Stand.
+    local expected = {pos(100, 7), pos(103, 7), pos(104, 7), pos(105, 8), pos(108, 8), pos(111, 8)}
+    assert(#points == #expected)
+    for i, p in ipairs(expected) do
+      assert(key(points[i]) == key(p) and points[i].action == (i == 3 and 'Stand' or 'Node'), 'recorded point ' .. i)
+    end
     player.position = pos(100, 7)
     start({})
     cycles(10)
@@ -454,16 +459,17 @@ local function run(mode, scenario)
   elseif scenario=='flat' then
     start({wp(100, 7), wp(104, 7)})
     cycles(10)
-  elseif scenario=='generic return' or scenario=='ambiguous return' then
+  elseif scenario=='recorded return' then
     tile(pos(105, 8, 101), 50000, pos(104, 7))
-    if scenario=='ambiguous return' then tile(pos(105, 8, 99), 50001, pos(105, 9)) end
+    route[6], route[7], route[8] = wp(105, 8,'Stand', 101), wp(104, 7,'Node'), wp(100, 7)
     start(route)
-    if scenario=='ambiguous return' then
-      waiting('No confirmed reverse')
-      assert(#log == 1, 'ambiguous floor change must not be guessed')
-    else
-      cycles(5)
-    end
+    cycles(5)
+  elseif scenario=='unknown hole' or scenario=='ambiguous return' then
+    tile(pos(105, 8, 101), 50000, pos(105, 9))
+    if scenario=='ambiguous return' then tile(pos(105, 8, 99), 50001, pos(104, 7)) end
+    start(route)
+    waiting('No confirmed reverse')
+    assert(#log == 1 and player.position.z == 8, 'unverified floor change must not be guessed')
   elseif scenario=='one way' then
     tile(pos(105, 8, 101))
     start(route)
@@ -495,22 +501,33 @@ local function run(mode, scenario)
     bot.toggle(false)
     bot.toggle(true)
     cycles(2)
-  elseif scenario=='early manual retry' or scenario=='late landing' then
+  elseif scenario=='early manual retry' or scenario=='late landing' or scenario=='reconnect use' or scenario=='reconnect landed' then
     local ladder = tile(pos(105, 8, 101), 1948, pos(104, 7),'Use')
     ladder.refuse = true
     start(route)
     for _ = 1, 200 do tick() if #log == 2 then break end end
     assert(log[2] == 'Use')
     local index = bot.getCurrentIndex()
-    bot.toggle(false)
-    bot.toggle(true)
+    if scenario=='reconnect use' or scenario=='reconnect landed' then
+      env.onGameEnd()
+      if scenario=='reconnect landed' then player.position = ladder.dest end
+      env.g_game.isOnline = function() return true end
+      watchdog()
+      assert(walkerStarts == 2)
+    else
+      bot.toggle(false)
+      bot.toggle(true)
+    end
     assert(bot.getCurrentIndex() == index)
-    for _ = 1, 5 do tick() end
+    if scenario ~= 'reconnect landed' then
+      for _ = 1, 5 do tick() end
+    end
     assert(#log == 2, 'replayed an interaction still awaiting confirmation')
     ladder.refuse = false
     if scenario == 'late landing' then player.position = ladder.dest end
     cycles(2)
-    assert(#log == (scenario == 'late landing' and 4 or 5), 'incorrect interaction count')
+    local landed = scenario=='late landing' or scenario=='reconnect landed'
+    assert(#log == (landed and 4 or 5), 'incorrect interaction count')
   elseif scenario=='denied use' or scenario=='manual retry' then
     tile(pos(105, 8, 101), 1948, pos(104, 7),'Use').refuse = true
     start(route)
@@ -579,7 +596,7 @@ for _, mode in ipairs({'Map Click','Keyboard'}) do
       'unconfigured stairs','manual stop','first Walk','first Stand','first Node','first Use','manual retry',
       'resume waypoint','resume other floor','reconnect return','player while waiting','distant next waypoint',
       'resume on return stair','failed return stair','early manual retry','late landing',
-      'generic return','ambiguous return'}) do
+      'reconnect use','reconnect landed','recorded return','unknown hole','ambiguous return'}) do
     run(mode, scenario)
   end
 end

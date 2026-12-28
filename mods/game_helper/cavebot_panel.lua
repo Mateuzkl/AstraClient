@@ -198,13 +198,13 @@ local routeOwner, resumePoint
 
 -- Keep progress in this client only. The same waypoint object must still
 -- be in the active route, and the same character must be playing it.
-local function rememberProgress()
+local function rememberProgress(disconnected)
   local index = MACHINE_STATE.currentIndex
   local wp = waypoints[index]
   if not MACHINE_STATE.isRunning or not wp then return end
   if routeLeg then routeLeg:pause() end
   resumePoint = {
-    owner = routeOwner, index = index, waypoint = wp, leg = routeLeg,
+    owner = routeOwner, index = index, waypoint = wp, leg = routeLeg, disconnected = disconnected,
     x = wp.x, y = wp.y, z = wp.z, action = wp.action,
   }
 end
@@ -1353,7 +1353,7 @@ function onGameStart()
 end
 
 function onGameEnd()
-  rememberProgress()
+  rememberProgress(true)
   cavebot.stopWalking()
   sessionList = {}
   selectedSession = nil
@@ -3165,7 +3165,7 @@ function cavebot.doToggle(state, manual)
         and ((not saved.leg and pos.z == wp.z) or (saved.leg and saved.leg:canResume(pos))) then
       MACHINE_STATE.currentIndex = saved.index
       routeLeg = saved.leg
-      if manual and routeLeg then routeLeg:retryInteraction(pos) end
+      if routeLeg and (manual or saved.disconnected) then routeLeg:retryInteraction(pos, manual) end
     else
       MACHINE_STATE.currentIndex = cavebot.findNearestWaypoint()
     end

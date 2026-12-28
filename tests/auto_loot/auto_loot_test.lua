@@ -538,12 +538,38 @@ play(6000)
 equal(log(), 'open 5964', 'not the owner')
 equal(AutoLoot.getQueueSize(), 0, 'not the owner queue')
 
--- Too heavy: the other items still come.
+-- An uncorrelated manual error must not cancel a dropped move's retry.
+for _, message in ipairs({'Too heavy.', 'Not possible.', 'Not enough room.'}) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250) reply() advance(400)
+  env.answer = nil
+  signal('game.onTextMessage', 0, message)
+  play(3000)
+  equal(log(), 'open 5964 | move 3264x1 | move 3264x1 | close', 'retry after unrelated ' .. message)
+  equal(#containers[0].items, 1, 'exactly one successful move')
+end
+
+-- Two unanswered moves to the same full destination suspend the queue.
+start({ lootAll = true })
+kill(101, { Item(3264) })
+advance(250) reply() advance(400)
+for _ = 1, 2 do
+  env.answer = nil
+  signal('game.onTextMessage', 0, 'Not enough room.')
+  advance(800)
+end
+play(2000)
+equal(log(), 'open 5964 | move 3264x1 | move 3264x1 | close', 'bounded full destination retries')
+equal(AutoLoot.getStatus(), 'Backpacks full', 'repeated no room reports')
+equal(eventCount(), 0, 'full destination releases route')
+
+-- Repeated refusals stop after one retry. The other items still come.
 start({ lootAll = true })
 wantHeavy[3264] = true
 kill(101, { Item(3264), Item(3031, 5) })
 play(3000)
-equal(log(), 'open 5964 | move 3264x1 | move 3031x5 | close', 'too heavy')
+equal(log(), 'open 5964 | move 3264x1 | move 3264x1 | move 3031x5 | close', 'too heavy')
 
 -- Walks to a far corpse and suspends the chase only meanwhile.
 start({ lootAll = true })
