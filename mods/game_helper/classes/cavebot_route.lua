@@ -256,7 +256,21 @@ function Route:exitPath(pos)
   if dz and pos.z + dz ~= self.landing.z then return nil, 'Wrong floor direction' end
   if exit.action == 'Shovel' and action == 'Walk' then exit.action = 'Walk' end
   if exit.action == 'Walk' then
-    if distance(pos, exit.pos) == 0 then return nil, 'Waiting for stairs' end
+    if distance(pos, exit.pos) == 0 then
+      -- A return stair may trigger only when entered. Give the server a
+      -- chance to land us first, then take one verified step off and replan.
+      if self.returning and g_clock.millis() - self.progressAt >= WALK_ACK_MS then
+        for dir = 0, 7 do
+          local neighbor = modules.game_helper.cavebot.applyDirection(pos, dir)
+          local tile = g_map.getTile(neighbor)
+          if tile and tile:isWalkable() and tile:isPathable() and not exitAt(neighbor, tile) and not floorTile(neighbor) then
+            local path = pathTo(pos, neighbor, false)
+            if path and #path == 1 then return path end
+          end
+        end
+      end
+      return nil, 'Waiting for stairs'
+    end
     return pathTo(pos, exit.pos, true), 'No safe path to stairs'
   end
   if distance(pos, exit.pos) > 1 then return approach(pos, exit.pos), 'Cannot reach ' .. exit.action end

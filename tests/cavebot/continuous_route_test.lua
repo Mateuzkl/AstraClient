@@ -272,6 +272,18 @@ local function run(mode, scenario)
     assert(bot.doToggle(true))
     assert(bot.getCurrentIndex() == 2, 'must not resume on the old floor')
     cycles(3)
+  elseif scenario=='resume on return stair' then
+    start(route)
+    for _ = 1, 200 do
+      tick()
+      if bot.getStatus()=='Returning to start' and player.position.x==108 then break end
+    end
+    assert(bot.getStatus()=='Returning to start')
+    bot.toggle(false)
+    player.position = pos(105, 8, 101)
+    bot.toggle(true)
+    cycles(3)
+    assert(#log == 6)
   elseif scenario=='resume waypoint' or scenario=='reconnect return' then
     start(route)
     for _ = 1, 200 do
@@ -465,7 +477,8 @@ for _, mode in ipairs({'Map Click','Keyboard'}) do
   for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
       'unconfigured stairs','manual stop','first Walk','first Stand','first Node','first Use','manual retry',
-      'resume waypoint','resume other floor','reconnect return','player while waiting','distant next waypoint'}) do
+      'resume waypoint','resume other floor','reconnect return','player while waiting','distant next waypoint',
+      'resume on return stair'}) do
     run(mode, scenario)
   end
 end
