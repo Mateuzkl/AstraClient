@@ -201,6 +201,7 @@ public:
     // container related
     int open(const ItemPtr& item, const ContainerPtr& previousContainer);
     int openContainer(const ItemPtr& item);
+    bool isContainerPending(int id);
     void openParent(const ContainerPtr& container);
     void close(const ContainerPtr& container);
     void refreshContainer(const ContainerPtr& container);

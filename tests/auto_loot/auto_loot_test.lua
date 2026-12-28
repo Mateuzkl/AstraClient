@@ -84,6 +84,13 @@ env.g_game = {
   getLocalPlayer = function() return player end,
   getContainers = function() return containers end,
   getContainer = function(cid) return containers[cid] end,
+  findEmptyContainerId = function()
+    for cid = 0, 15 do
+      if not containers[cid] and env.reserved ~= cid then return cid end
+    end
+    return -1
+  end,
+  isContainerPending = function(cid) return env.pendingCid == cid end,
   getAttackingCreature = function() return attacking end,
   getChaseMode = function() return chaseMode end,
   setChaseMode = function(mode) if online and not dead and not refuseChase then chaseMode = mode end end,
@@ -103,8 +110,8 @@ env.g_game = {
     table.insert(sent, 'open ' .. item.id)
     opened[#opened + 1] = item
     actionTimes[#actionTimes + 1] = clock
-    local cid = previous and previous.cid
-    if not cid then cid = 0 while containers[cid] or env.reserved == cid do cid = cid + 1 end end
+    local cid = previous and previous.cid or env.g_game.findEmptyContainerId()
+    if cid < 0 then return -1 end
     env.answer = function()
       -- Container replies carry a new descriptor, not the source item.
       containers[cid] = Container(cid, Item(item.id), item.id == 5964 and corpseContainer or item.inside or {}, item.capacity)
@@ -208,6 +215,7 @@ local function play(ms)
 end
 local function start(profile)
   AutoLoot.onLogout()
+  env.pendingCid = nil
   clock, events, sent, containers = clock + 100000, {}, {}, {}
   config = { autoLootEnabled = true, lootProfiles = { Default = profile } }
   automatic, online, attacking, chaseMode, env.blocked, env.answer = true, true, nil, 1, false, nil
@@ -375,6 +383,81 @@ signal('onRemoveItem', containers[2], 0, bagA)
 play(6000)
 equal(#corpseContainer, 1, 'only the rechecked empty bag was moved')
 equal(corpseContainer[1], bagC, 'shifted third bag keeps its ignored item')
+
+-- A manual 8.60 toggle can still be sent with all slots full. Loot must
+-- wait for a real free id instead of toggling a player's window.
+start({ lootAll = true })
+for cid = 1, 15 do containers[cid] = Container(cid, Item(2853), {}) end
+kill(101, { Item(3264) })
+advance(600)
+equal(log(), '', 'do not toggle a full set of windows')
+containers[15] = nil
+play(3000)
+equal(log(), 'open 5964 | move 3264x1 | close', 'use the released window')
+
+-- The server may have changed the source or destination before its reply
+-- reaches the client. Do not move, close or reopen by the old window id.
+for _, cid in ipairs({ 0, 1 }) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250) reply()
+  env.pendingCid = cid
+  advance(650)
+  equal(log(), 'open 5964', 'wait for navigation on window ' .. cid)
+  env.pendingCid = nil
+  play(2500)
+  equal(log(), 'open 5964 | move 3264x1 | close', 'resume after navigation was refused')
+end
+
+start({ lootAll = true })
+env.pendingCid = 0
+kill(101, { Item(3264) })
+advance(800)
+equal(log(), '', 'do not reopen a backpack during navigation')
+env.pendingCid = nil
+play(2500)
+equal(log(), 'open 5964 | move 3264x1 | close', 'resume queued corpse')
+
+for _, disable in ipairs({ true, false }) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250) reply()
+  env.pendingCid = 1
+  if disable then automatic = false AutoLoot.refresh() end
+  advance(650)
+  local previous = containers[1]
+  env.pendingCid = nil
+  containers[1] = Container(1, Item(2853), { Item(3264) })
+  signal('onOpen', containers[1], previous, Item(2853))
+  play(2000)
+  equal(log(), 'open 5964', 'leave manual navigation alone even on disable')
+  equal(eventCount(), 0, 'release the route after manual navigation')
+end
+
+-- A nested open may still be in flight after the normal action timeout.
+start({ lootAll = true })
+kill(101, { Item(2853) })
+advance(250) reply() advance(500)
+env.pendingCid = 1
+advance(1800)
+equal(log(), 'open 5964 | open 2853', 'wait for the pending nested open')
+env.pendingCid = nil
+reply()
+play(2500)
+equal(log(), 'open 5964 | open 2853 | parent | move 2853x1 | close', 'resume after late nested open')
+
+-- Disabling during our own nested open waits for the exact reply.
+start({ lootAll = true })
+kill(101, { Item(2853) })
+advance(250) reply() advance(500)
+env.pendingCid = 1
+automatic = false
+AutoLoot.refresh()
+equal(log(), 'open 5964 | open 2853', 'do not close an unconfirmed child')
+env.pendingCid = nil
+reply()
+equal(log(), 'open 5964 | open 2853 | close', 'close our confirmed child on disable')
+equal(eventCount(), 0, 'no scheduled cleanup worker')
 
 -- Manual navigation to an identical sibling is not our requested opening.
 start({ lootAll = true })

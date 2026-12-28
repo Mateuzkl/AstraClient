@@ -1066,11 +1066,12 @@ void Game::use(const ThingPtr& thing)
     // some items, e.g. parcel, are not set as containers but they are.
     // always try to use these items in free container slots.
     const int freeId = findEmptyContainerId();
-    const int index = ContainerOpens::useIndex(freeId, m_protocolVersion);
+    const bool container = thing->isContainer();
+    const int index = ContainerOpens::useIndex(freeId, m_protocolVersion, container);
     if (index < 0)
         return;
-    if (freeId >= 0 && thing->isContainer())
-        m_containerOpens.reserve(freeId, nullptr, g_clock.millis());
+    if (freeId >= 0 && container && !m_containerOpens.tryReserve(freeId, nullptr, g_clock.millis()))
+        return;
     m_protocolGame->sendUseItem(pos, thing->getId(), thing->getStackPos(), index);
 
     g_lua.callGlobalField("g_game", "onUse", pos, thing->getId(), thing->getStackPos(), 0);
@@ -1090,8 +1091,8 @@ void Game::useInventoryItem(int itemId, int subType)
         index = ContainerOpens::useIndex(freeId, m_protocolVersion);
         if (index < 0)
             return;
-        if (freeId >= 0)
-            m_containerOpens.reserve(freeId, nullptr, g_clock.millis());
+        if (freeId >= 0 && !m_containerOpens.tryReserve(freeId, nullptr, g_clock.millis()))
+            return;
     }
     m_protocolGame->sendUseItem(pos, itemId, 0, index);
 
@@ -1150,15 +1151,18 @@ int Game::open(const ItemPtr& item, const ContainerPtr& previousContainer)
         return -1;
 
     const int id = previousContainer ? previousContainer->getId() : findEmptyContainerId();
-    if (id < 0)
+    if (previousContainer && getContainer(id) != previousContainer)
         return -1;
-    m_containerOpens.reserve(id, item, g_clock.millis());
+    const int index = ContainerOpens::useIndex(id, m_protocolVersion);
+    if (index < 0 || (id >= 0 && !m_containerOpens.tryReserve(id, item, g_clock.millis())))
+        return -1;
 
     Position pos = item->getPosition();
     if(!pos.isValid())
         pos = Position(0xFFFF, 0, 0);
 
-    m_protocolGame->sendUseItem(pos, item->getId(), item->getStackPos(), id);
+    // Index 16 is a toggle only. Never advertise it as a reserved window.
+    m_protocolGame->sendUseItem(pos, item->getId(), item->getStackPos(), index);
     return id;
 }
 
@@ -1167,12 +1171,19 @@ int Game::openContainer(const ItemPtr& item)
     return open(item, nullptr);
 }
 
+bool Game::isContainerPending(int id)
+{
+    return m_containerOpens.pending(id, g_clock.millis());
+}
+
 void Game::openParent(const ContainerPtr& container)
 {
     if(!canPerformGameAction() || !container)
         return;
 
-    m_containerOpens.reserve(container->getId(), container->getContainerItem(), g_clock.millis());
+    if (getContainer(container->getId()) != container ||
+        !m_containerOpens.tryReserve(container->getId(), container->getContainerItem(), g_clock.millis()))
+        return;
     m_protocolGame->sendUpContainer(container->getId());
 }
 
@@ -1186,7 +1197,8 @@ void Game::close(const ContainerPtr& container)
 
 void Game::refreshContainer(const ContainerPtr& container)
 {
-    if(!canPerformGameAction())
+    if (!canPerformGameAction() || !container || getContainer(container->getId()) != container ||
+        !m_containerOpens.tryReserve(container->getId(), nullptr, g_clock.millis()))
         return;
     m_protocolGame->sendRefreshContainer(container->getId());
 }
@@ -1740,7 +1752,7 @@ void Game::browseField(const Position& position)
 
 void Game::seekInContainer(int cid, int index)
 {
-    if(!canPerformGameAction())
+    if (!canPerformGameAction() || !getContainer(cid) || !m_containerOpens.tryReserve(cid, nullptr, g_clock.millis()))
         return;
     m_protocolGame->sendSeekInContainer(cid, index);
 }

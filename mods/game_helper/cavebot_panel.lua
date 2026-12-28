@@ -3818,10 +3818,14 @@ local function runRouteLeg(playerPos)
   end
 end
 
-local function pauseRouteLeg(playerPos)
+local function pauseRouteLeg(playerPos, lootWalking)
   if not routeLeg then return end
-  if routeLeg.walkEnd and cavebot.getDistance(playerPos, routeLeg.walkEnd) > 0 then
-    g_game.stop()
+  if routeLeg.walkEnd then
+    -- stop() affects server movement only. The keyboard timer is local.
+    g_game.cancelWalkQueue()
+    if not lootWalking and cavebot.getDistance(playerPos, routeLeg.walkEnd) > 0 then
+      g_game.stop()
+    end
   end
   routeLeg:pause()
 end
@@ -3923,10 +3927,7 @@ function cavebot.walkerTick()
   -- a freeze, so the stuck recovery must not count it.
   if _Helper.AutoLoot and _Helper.AutoLoot.isHolding() then
     MACHINE_STATE.lastFreeze = 0
-    if routeLeg then
-      if routeLeg.walkEnd and not _Helper.AutoLoot.isBusy() then g_game.stop() end
-      routeLeg:pause()
-    end
+    pauseRouteLeg(playerPos, _Helper.AutoLoot.isBusy())
     MACHINE_STATE.lastStatus = 'Looting'
     updateDebugHud(playerPos)
     return

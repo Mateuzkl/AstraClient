@@ -414,6 +414,8 @@ local function mustWaitToOpen()
 end
 
 local function openContainer(item, previous)
+  -- With no slot, a manual open can still toggle a window closed on 8.60.
+  if not previous and g_game.findEmptyContainerId() < 0 then return -1 end
   lastOpenAt = now()
   return act(function() return g_game.open(item, previous) end)
 end
@@ -447,7 +449,7 @@ end
 
 local function closeCorpseWindow(window)
   if not window or not g_game.isOnline() or g_game.isDead() then return end
-  if g_game.getContainer(window:getId()) == window then
+  if g_game.getContainer(window:getId()) == window and not g_game.isContainerPending(window:getId()) then
     act(function() g_game.close(window) end)
   end
 end
@@ -460,7 +462,7 @@ local function closeCancelledOpen(window, previous, source)
   local request = cancelledOpens and cancelledOpens[cid]
   if not request then return end
   cancelledOpens[cid] = nil
-  if not previous and source == request.item and now() < request.expires then
+  if previous == request.previous and source == request.item and now() < request.expires then
     closeCorpseWindow(window)
   end
 end
@@ -471,13 +473,18 @@ local function cancelCorpseOpen()
     cancelledOpens = {}
     connect(Container, { onOpen = closeCancelledOpen })
   end
-  cancelledOpens[current.cid] = { item = current.corpse, expires = current.openedAt + 5000 }
+  cancelledOpens[current.cid] = {
+    item = current.expectedSource or current.corpse, previous = current.window, expires = current.openedAt + 5000,
+  }
 end
 
 -- Forgets everything in progress. Used on logout, death, disable and preset change.
 function AutoLoot.reset()
   cancelStep()
-  if current and current.phase == 'open' and current.cid then cancelCorpseOpen() end
+  if current and current.cid and (current.phase == 'open' or
+      (current.phase == 'bag' and g_game.isContainerPending(current.cid))) then
+    cancelCorpseOpen()
+  end
   local walking = current and current.phase == 'walk'
   local window = current and current.window
   queue = {}
@@ -615,6 +622,16 @@ local function isOwned(container, main)
     end
     if not present then return false end
     container = origin.parent
+  end
+  return false
+end
+
+-- A request changes what the server addresses by id before the local
+-- window is replaced. Wait for that reply even if the old item still fits.
+local function navigatingBackpack()
+  local main = mainBackpackItem()
+  for _, container in pairs(g_game.getContainers()) do
+    if g_game.isContainerPending(container:getId()) and isOwned(container, main) then return true end
   end
   return false
 end
@@ -889,9 +906,17 @@ end
 
 local function lootContainer(profile)
   local container = g_game.getContainer(current.cid)
-  if not container or container ~= current.window then
-    -- Closed by the server, or the player reused this window.
+  if not container then
     retryCorpse(300)
+    return
+  end
+  if container ~= current.window then
+    -- The player took over this window. Reopening can toggle it closed.
+    finishCorpse()
+    return
+  end
+  if g_game.isContainerPending(current.cid) or navigatingBackpack() then
+    schedule(150)
     return
   end
   if now() - current.startedAt > CORPSE_TIME_LIMIT then
@@ -958,6 +983,7 @@ local function lootContainer(profile)
         current.phase = 'bag'
         current.expectedBagId = item:getId()
         current.expectedSource = item
+        current.openedAt = now()
         openContainer(item, container)
         schedule(ANSWER_TIMEOUT)
         return
@@ -977,6 +1003,7 @@ local function lootContainer(profile)
     current.phase = 'bag'
     current.expectedBagId = inspected.parentId
     current.expectedSource = container:getContainerItem()
+    current.openedAt = now()
     act(function() g_game.openParent(container) end)
     schedule(ANSWER_TIMEOUT)
     return
@@ -1041,6 +1068,8 @@ step = function()
     elseif current.phase == 'open' then
       cancelCorpseOpen()
       if current.ownershipDenied then finishCorpse() else retryCorpse(300) end
+    elseif current.phase == 'bag' and g_game.isContainerPending(current.cid) then
+      schedule(150)
     else
       -- A dropped nested open leaves the previous level on screen. Only
       -- close it if the server has not replaced it with a different window.
@@ -1054,7 +1083,10 @@ step = function()
   local entry, waiting = nil, false
   blockedReason, backpackRetryAt = nil, nil
   if #queue > 0 then
-    if not hasCapacity(profile) then
+    if navigatingBackpack() then
+      schedule(150)
+      return
+    elseif not hasCapacity(profile) then
       blockedReason = 'Low capacity'
     else
       local free, partial = availableRoom()

@@ -9,6 +9,7 @@ Route.__index = Route
 local NO_PROGRESS_MS = 6000
 local WALK_ACK_MS = 1500
 local MAX_WALK_STEPS = 4
+local MAX_STAIR_REENTRIES = 2
 -- Remember the server-confirmed landing separately from the next waypoint.
 -- Discard it with the route and never serialize it into the user's recording.
 local landings = setmetatable({}, {__mode = 'k'})
@@ -260,12 +261,17 @@ function Route:exitPath(pos)
       -- A return stair may trigger only when entered. Give the server a
       -- chance to land us first, then take one verified step off and replan.
       if self.returning and g_clock.millis() - self.progressAt >= WALK_ACK_MS then
+        -- Stepping off and back counts as movement, so the usual progress
+        -- timer cannot limit these attempts. Keep the budget on this exit.
+        if (exit.reentries or 0) >= MAX_STAIR_REENTRIES then
+          return nil, 'Return stair did not change floor'
+        end
         for dir = 0, 7 do
           local neighbor = modules.game_helper.cavebot.applyDirection(pos, dir)
           local tile = g_map.getTile(neighbor)
           if tile and tile:isWalkable() and tile:isPathable() and not exitAt(neighbor, tile) and not floorTile(neighbor) then
             local path = pathTo(pos, neighbor, false)
-            if path and #path == 1 then return path end
+            if path and #path == 1 then return path, nil, true end
           end
         end
       end
@@ -274,6 +280,9 @@ function Route:exitPath(pos)
     return pathTo(pos, exit.pos, true), 'No safe path to stairs'
   end
   if distance(pos, exit.pos) > 1 then return approach(pos, exit.pos), 'Cannot reach ' .. exit.action end
+  if exit.retryRequested and g_clock.millis() - exit.usedAt >= WALK_ACK_MS then
+    exit.used, exit.retryRequested = nil, nil
+  end
   if not exit.used then
     if self.returning and action ~= exit.action then return nil, 'Return tile changed' end
     local problem = useExit(exit)
@@ -308,9 +317,11 @@ end
 
 function Route:retryInteraction(pos)
   local exit = self.exit
-  if exit and exit.usedAt and exit.pos.z == pos.z and g_clock.millis() - exit.usedAt >= NO_PROGRESS_MS then
-    exit.used, exit.usedAt = nil, nil
-  end
+  if not exit or exit.pos.z ~= pos.z then return end
+  -- A manual restart grants a fresh attempt. If Off/On happened while
+  -- waiting for the previous reply, let that landing take precedence.
+  exit.reentries = nil
+  if exit.usedAt then exit.retryRequested = true end
 end
 
 -- Returns true only after physical arrival. An empty or failed search cannot
@@ -344,8 +355,12 @@ function Route:tick(pos, config, monsterCount)
     if config.walkMethod ~= 'Keyboard' then g_game.stop() end
   end
   self.walkEnd = nil
-  local path, reason
-  if self.exit then path, reason = self:exitPath(pos) else path, reason = self:returnPath(pos, config) end
+  local path, reason, steppingOff
+  if self.exit then
+    path, reason, steppingOff = self:exitPath(pos)
+  else
+    path, reason, steppingOff = self:returnPath(pos, config)
+  end
   self.reason = not path and reason or nil
   if not path then
     self.retryAt = now + 350
@@ -375,6 +390,7 @@ function Route:tick(pos, config, monsterCount)
     g_game.autoWalk(dirs, pos)
     self.walkEnd, self.retryAt = last, now + 250
   end
+  if steppingOff then self.exit.reentries = (self.exit.reentries or 0) + 1 end
   if self.exit and self.exit.action == 'Walk' and distance(self.walkEnd, self.exit.pos) == 0 then
     self.exit.entering = true
   end
