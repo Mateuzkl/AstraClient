@@ -10,6 +10,7 @@ local helperWindow = nil
 local listPanel = nil
 local waypointList = nil
 local waypoints = {}
+local routeLeg = nil -- transient floor crossing or verified return to waypoint 1
 local mapTexts = {}
 local walkEvent = nil
 local reconnectWatchdogEvent = nil
@@ -101,7 +102,7 @@ local MACHINE_STATE = {
     autoWalk = 0, -- Tentativas de autoWalk
   },
   lastRecoveryAttempt = 0, -- g_clock.millis() da ultima recuperacao real
-  routeRecoveryAttempts = 0, -- retries antes de recuar ao waypoint anterior
+  recoveryIndex = nil, -- only one recovery until this waypoint succeeds
 
   -- Status para HUD
   lastStatus = "Idle",
@@ -3102,6 +3103,7 @@ function cavebot.doToggle(state)
     end
   end
 
+  if not state then routeLeg = nil end
   MACHINE_STATE.isRunning = state
 
   -- Notify server about cavebot state change via Extended Opcode
@@ -3198,12 +3200,14 @@ end
 
 -- Reseta o estado da máquina (ao iniciar/reiniciar)
 function cavebot.resetState()
+  routeLeg = nil
   MACHINE_STATE.pausedByMonsters = false
   MACHINE_STATE.pausedByMonstersSince = 0
   MACHINE_STATE.lastFreeze = 0
   MACHINE_STATE.lastMove = 0
   MACHINE_STATE.lastPosition = nil
   MACHINE_STATE.isStuck = false
+  MACHINE_STATE.recoveryIndex = nil
   MACHINE_STATE.lastStatus = "Starting"
   MACHINE_STATE.walkAttempts.pathfind = 0
   MACHINE_STATE.walkAttempts.autoWalk = 0
@@ -3445,10 +3449,24 @@ function cavebot.updateFreezeState(currentPos, targetPos)
   return false
 end
 
--- Trata situação de stuck
--- Retorna: "wait", "retry", "alternate", "restart"
--- NOTA: Esta função só é chamada quando updateFreezeState já confirmou que é um freeze real
--- (player pode andar mas não está andando, ou está em andar errado)
+local function selectWalkTarget(index)
+  if MACHINE_STATE.recoveryIndex == MACHINE_STATE.currentIndex then
+    MACHINE_STATE.recoveryIndex = nil
+  end
+  MACHINE_STATE.currentIndex = index
+  MACHINE_STATE.lastFreeze = 0
+  cavebot.updateListColors()
+  cavebot.scrollToWaypoint(index)
+end
+
+local function stopBlockedRoute(reason)
+  local message = string.format('CaveBot stopped at #%d: %s.', MACHINE_STATE.currentIndex, reason)
+  cavebot.toggle(false)
+  MACHINE_STATE.lastStatus = message
+  modules.game_textmessage.displayFailureMessage(message)
+end
+
+-- Called once updateFreezeState has confirmed that movement stalled.
 function cavebot.handleStuck(freezeLevel)
   -- Se está parado por killing box ou esperando monstros, não é stuck real
   if MACHINE_STATE.pausedByMonsters then
@@ -3461,9 +3479,7 @@ function cavebot.handleStuck(freezeLevel)
     MACHINE_STATE.lastStatus = "Wrong floor, finding path..."
     return "retry"
   elseif freezeLevel == "wrong_floor" then
-    -- 5s+ em andar errado - reinicia script para encontrar waypoint mais próximo
-    MACHINE_STATE.lastStatus = "Stuck on wrong floor! Restarting..."
-    cavebot.restartScript()
+    stopBlockedRoute('Unexpected floor')
     return "restart"
   end
 
@@ -3531,17 +3547,22 @@ function cavebot.canPlayerMove(player)
   return false
 end
 
--- Reinicia o script (toggle off/on) para que findNearest encontre o waypoint mais próximo
+-- Recovery stays inside the running walker. A delayed toggle used to turn the
+-- bot back on after a manual stop, repeatedly selecting the same unreachable leg.
 function cavebot.restartScript()
-  -- Para o script
-  cavebot.doToggle(false)
-
-  -- Pequeno delay e reinicia
-  scheduleEvent(function()
-    if #waypoints > 0 then
-      cavebot.doToggle(true)
-    end
-  end, 500)
+  if not MACHINE_STATE.isRunning then return end
+  if MACHINE_STATE.recoveryIndex then
+    stopBlockedRoute('No progress after retry')
+    return
+  end
+  local failed = MACHINE_STATE.currentIndex
+  local player = g_game.getLocalPlayer()
+  if player then player:stopAutoWalk() end
+  g_game.stop()
+  cavebot.resetState()
+  selectWalkTarget(cavebot.findNearestWaypoint())
+  MACHINE_STATE.recoveryIndex = failed
+  MACHINE_STATE.actionWaitUntil = os.clock() + 0.5
 end
 
 -- ============================================================================
@@ -3767,6 +3788,21 @@ function cavebot.findNearestPosition(from, positions, extras)
   return index, nextPath, shortestDistance
 end
 
+local function startLeg(player, returning)
+  if player:isAutoWalking() then
+    player:stopAutoWalk()
+    g_game.stop()
+  end
+  routeLeg = _Helper.CavebotRoute.new(waypoints, MACHINE_STATE.currentIndex, returning)
+  MACHINE_STATE.lastFreeze = 0
+end
+
+local function changesFloor(index)
+  local wp, following = waypoints[index], waypoints[index + 1]
+  if following then return following.z ~= wp.z end
+  return _Helper.CavebotRoute.closesFloor(wp, waypoints[1])
+end
+
 -- Função principal do walker - roda como cycleEvent (ver getTickInterval)
 function cavebot.walkerTick()
   -- ========================================================================
@@ -3850,6 +3886,10 @@ function cavebot.walkerTick()
   -- a freeze, so the stuck recovery must not count it.
   if _Helper.AutoLoot and _Helper.AutoLoot.isHolding() then
     MACHINE_STATE.lastFreeze = 0
+    if routeLeg then
+      if routeLeg.walkEnd and not _Helper.AutoLoot.isBusy() then g_game.stop() end
+      routeLeg:pause()
+    end
     MACHINE_STATE.lastStatus = 'Looting'
     updateDebugHud(playerPos)
     return
@@ -3859,39 +3899,33 @@ function cavebot.walkerTick()
   -- NOTA: canWalkAgain() removido daqui - delay só é aplicado na FASE 9 ao andar
 
   -- ========================================================================
-  -- FASE 2.5: DETECTAR MUDANÇA DE FLOOR (antes do freeze detection)
-  -- Isso evita que o sistema detecte "wrong_floor" logo após mudar de andar
-  -- ========================================================================
-  if MACHINE_STATE.lastPosition and MACHINE_STATE.lastPosition.z ~= playerPos.z then
-    local currentWp = waypoints[MACHINE_STATE.currentIndex]
-    local shouldAdvance = false
-
-    if currentWp and tonumber(currentWp.z) ~= playerPos.z then
-      local nextIndex = MACHINE_STATE.currentIndex + 1
-      if nextIndex > #waypoints then nextIndex = 1 end
-      local nextWp = waypoints[nextIndex]
-      local nextZ = nextWp and tonumber(nextWp.z)
-      -- Só avança se o próximo waypoint está no floor atual do player
-      if nextZ == playerPos.z then
-        MACHINE_STATE.currentIndex = nextIndex
-        shouldAdvance = true
-      end
-    end
-
-    if shouldAdvance then
-      cavebot.updateListColors()
-      cavebot.scrollToWaypoint(MACHINE_STATE.currentIndex)
-      -- Atualiza target para o novo waypoint
-      target = waypoints[MACHINE_STATE.currentIndex]
-      target.x = tonumber(target.x)
-      target.y = tonumber(target.y)
-      target.z = tonumber(target.z)
-    end
-
-    -- Reseta o freeze e atualiza posição ao mudar de floor
-    MACHINE_STATE.lastFreeze = 0
+  -- Keep the original index until the server confirms the landing. Both
+  -- native pathfinders operate on one z level, including Map Click retries.
+  local nextWp = waypoints[MACHINE_STATE.currentIndex + 1]
+  if routeLeg then
+    MACHINE_STATE.lastStatus = routeLeg.returning and 'Returning to start' or 'Changing floor'
     MACHINE_STATE.lastPosition = playerPos
-    -- Continua sem delay - não faz return, deixa o tick continuar normalmente
+    local arrived, problem = routeLeg:tick(playerPos, defaultConfig, MACHINE_UTILS.monsterCount)
+    if problem then
+      stopBlockedRoute(problem)
+    elseif arrived then
+      local index = routeLeg.returning and 1 or MACHINE_STATE.currentIndex + 1
+      routeLeg = nil
+      selectWalkTarget(index)
+    end
+    return
+  end
+  if target.z ~= playerPos.z then
+    -- A step onto a configured staircase may have completed between ticks.
+    local last = MACHINE_STATE.lastPosition
+    if last and last.z == target.z and cavebot.getDistance(last, target) <= 1 and nextWp
+        and nextWp.z == playerPos.z and cavebot.getDistance(playerPos, nextWp) <= 3 then
+      selectWalkTarget(MACHINE_STATE.currentIndex + 1)
+      MACHINE_STATE.lastPosition = playerPos
+    else
+      stopBlockedRoute('Unexpected floor')
+    end
+    return
   end
 
   -- ========================================================================
@@ -4074,6 +4108,12 @@ function cavebot.walkerTick()
   end
 
   -- ========================================================================
+  -- A transition advances on the landing event, not on proximity to its source.
+  if changesFloor(MACHINE_STATE.currentIndex) then
+    startLeg(player, false)
+    return
+  end
+
   -- FASE 7: VERIFICAR SE CHEGOU NO WAYPOINT (como isNearToContinue do ZeroBot)
   -- NOTA: Detecção de mudança de floor foi movida para FASE 2.5
   -- ========================================================================
@@ -4096,16 +4136,11 @@ function cavebot.walkerTick()
     -- CHEGOU no waypoint!
     local reachedAction = target.action
 
-    MACHINE_STATE.currentIndex = MACHINE_STATE.currentIndex + 1
-    if MACHINE_STATE.currentIndex > #waypoints then
-      MACHINE_STATE.currentIndex = 1
+    if nextWp then
+      selectWalkTarget(MACHINE_STATE.currentIndex + 1)
+    else
+      startLeg(player, true)
     end
-
-    -- Reseta estados
-    MACHINE_STATE.lastFreeze = 0
-    -- Usa updateListColors() em vez de refreshList() para evitar lag
-    cavebot.updateListColors()
-    cavebot.scrollToWaypoint(MACHINE_STATE.currentIndex)
 
     -- Executa ação do waypoint que acabou de chegar
     -- Node/Walk: continua direto para FASE 8 (sem return)
@@ -4157,15 +4192,8 @@ function cavebot.walkerTick()
       return
     end
 
-    -- Stand e outros: sem delay, continua direto
-    -- Node e Walk: continua direto para FASE 8
-
-    -- Node e Walk: continua direto para FASE 8 sem delay
-    -- Atualiza o target para o novo waypoint
-    target = waypoints[MACHINE_STATE.currentIndex]
-    target.x = tonumber(target.x)
-    target.y = tonumber(target.y)
-    target.z = tonumber(target.z)
+    if routeLeg then return end
+    if changesFloor(MACHINE_STATE.currentIndex) then return end
   end
 
   -- ========================================================================

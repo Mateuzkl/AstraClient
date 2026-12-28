@@ -1,0 +1,294 @@
+-- Run from the repository root with LuaJIT. Drive the real Helper walker against
+-- a server that confirms one step per tick and has different exits on each side.
+local function pos(x, z, y) return {x = x, y = y or 100, z = z} end
+local function key(p) return p.x .. ':' .. p.y .. ':' .. p.z end
+local function wp(x, z, action, y)
+  local p = pos(x, z, y)
+  p.action, p.monsterLimit = action or 'Walk', 0
+  return p
+end
+local function run(mode, scenario)
+  local clock, tiles, movement, log, failures = 10000, {}, {}, {}, {}
+  local restarts, holds, attack, moves, invalidPaths = 0, false, false, 0, 0
+  local player = {position = pos(100, 7)}
+  local env = setmetatable({
+    modules = {game_helper = {}, game_textmessage = {displayFailureMessage = function(message) failures[#failures + 1] = message end}},
+    _Helper = {AutoLoot = {isHolding = function() return holds end, isBusy = function() return false end}},
+    North = 0, East = 1, South = 2, West = 3, NorthEast = 4, SouthEast = 5, SouthWest = 6, NorthWest = 7,
+    g_clock = {millis = function() return clock end},
+    os = {clock = function() return clock/1000 end, time = function() return math.floor(clock/1000) end},
+    g_settings = {getNode = function() return {} end, setNode = function() end, save = function() end},
+    g_minimap = {addCavebotMarker = function() end},
+    cycleEvent = function() return 1 end, removeEvent = function() end,
+  }, {__index=_G})
+  local function loadHelper(path) setfenv(assert(loadfile('mods/game_helper/'..path..'.lua')), env)() end
+  loadHelper('classes/cavebot_route')
+  loadHelper('cavebot_panel')
+  local bot = env.modules.game_helper.cavebot
+  local function tile(p, id, dest, action)
+    local t = {p = p, id = id or 103, dest = dest, action = action}
+    function t:getId() return self.id end
+    function t:getGround() return self end
+    function t:getItems() return {self} end
+    function t:getTopUseThing() return self end
+    function t:getCreatures() return {} end
+    function t:isWalkable() return self.action~='Use' end
+    function t:isPathable() return not self:hasFloorChange() end
+    function t:hasFloorChange() return self.dest ~= nil and self.action == nil end
+    tiles[key(p)] = t
+    return t
+  end
+  local function corridor(z, from, to, y) for x = from, to do tile(pos(x, z, y)) end end
+  function player:getName() return 'Test' end
+  function player:getPosition() return self.position end
+  function player:isInProtectionZone() return false end
+  function player:isAutoWalking() return #movement > 0 end
+  function player:stopAutoWalk() movement = {} end
+  local function path(start, goal, _, flags)
+    if start.z ~= goal.z then invalidPaths = invalidPaths + 1 return {}, 2 end
+    if key(start)==key(goal) then return {}, 1 end
+    local queue, visited, cursor = {{p = start, path = {}}}, {[key(start)] = true}, 1
+    while queue[cursor] do
+      local node = queue[cursor]
+      cursor = cursor + 1
+      for dir = 0, 7 do
+        local p = bot.applyDirection(node.p, dir)
+        local t = tiles[key(p)]
+        if t and not visited[key(p)] and t:isWalkable() and
+          (key(p)==key(goal) or t:isPathable() or bit.band(flags, 4)~=0) then
+          local nextPath = {unpack(node.path)}
+          nextPath[#nextPath + 1] = dir
+          if key(p)==key(goal) then return nextPath, 0 end
+          visited[key(p)] = true
+          queue[#queue + 1] = {p = p, path = nextPath}
+        end
+      end
+    end
+    return {}, 4
+  end
+  env.g_map = {getTile = function(p) return tiles[key(p)] end, findPath = path,
+    getMinimapColor = function(p) return tiles[key(p)] and tiles[key(p)]:hasFloorChange() and 210 or 0 end,
+    getSpectators = function() return {} end}
+  local function send(dirs, method)
+    assert(method == mode,'wrong movement method')
+    assert(#movement == 0,'overlapping walk')
+    movement = {unpack(dirs)}
+    moves = moves + 1
+  end
+  function player:autoWalk(goal, _, flags) send(path(self.position, goal, 40000, flags),'Map Click') end
+  local function action(t, kind)
+    assert(t.action == kind,'wrong action '..kind..' on '..key(t.p))
+    assert(bot.getDistance(t.p, player.position)<=1 and t.p.z == player.position.z)
+    log[#log + 1] = kind
+    if kind=='Shovel' then t.id, t.action = 594, nil
+    elseif not t.refuse then player.position = t.dest end
+  end
+  local rope = {getId = function() return 3003 end}
+  local shovel = {getId = function() return 3457 end}
+  local tools = {rope, shovel}
+  env.g_game = {
+    getLocalPlayer = function() return player end, getProtocolGame = function() end,
+    getContainers = function() return {{getItems = function() return tools end}} end,
+    getAttackingCreature = function() return attack or nil end,
+    cancelAttack = function() error('unexpected attack cancellation') end,
+    walk = function(dir) send({dir},'Keyboard') end,
+    autoWalk = function(dirs, start) assert(key(start)==key(player.position)) send(dirs,'Map Click') end,
+    stop = function() movement = {} end, use = function(t) action(t,'Use') end,
+    useWith = function(tool, t) action(t, tool == rope and 'Rope' or 'Shovel') end,
+  }
+  local positionChanged
+  env.tr = tostring
+  env.g_ui = {getRootWidget = function() return {recursiveGetChildById = function() end} end}
+  env.g_game.isOnline = function() return false end
+  env.modules.game_textmessage.displayStatusMessage = function() end
+  env.connect = function(_, slots) if slots.onPositionChange then positionChanged = slots.onPositionChange end end
+  env.scheduleEvent = function(fn)
+    if fn ~= bot.autoRecord then restarts = restarts + 1 end
+    return 1
+  end
+  bot.init(nil)
+  local points = bot.getWaypoints()
+  local function start(route)
+    for _, p in ipairs(route) do points[#points + 1] = p end
+    bot.onSettingChange('walkMethod', mode)
+    assert(bot.doToggle(true))
+  end
+  local reachedEnd
+  local function tick()
+    clock = clock + 100
+    local oldPos = player.position
+    if movement[1] then
+      local p = bot.applyDirection(player.position, table.remove(movement, 1))
+      local t = assert(tiles[key(p)],'walked off map')
+      assert(t:isWalkable(),'walked onto unwalkable tile')
+      if t:hasFloorChange() then
+        assert(#movement == 0,'walk path crosses a floor change')
+        log[#log + 1]='Floor'
+        p = t.dest
+      end
+      player.position = p
+    end
+    if oldPos ~= player.position then positionChanged(player, player.position, oldPos) end
+    local last = points[#points]
+    if bot.getCurrentIndex()==#points and player.position.z == last.z and
+        bot.getDistance(player.position, last)<=1 then reachedEnd = true end
+    bot.walkerTick()
+  end
+  local function stopped(reason)
+    for _ = 1, 420 do tick() end
+    assert(not bot.isRunning() and #failures == 1 and failures[1]:find(reason, 1, true),
+      scenario..': '..bot.getStatus())
+    assert(restarts == 0 and invalidPaths == 0)
+    assert(not bot.isCombatSuppressed())
+    print(mode..' '..scenario..': stopped safely')
+  end
+  local function cycles(n, check)
+    local count, departed = 0, false
+    for i = 1, 8000 do
+      tick()
+      if key(player.position)~=key(points[1]) then departed = true
+      elseif departed then
+        assert(reachedEnd, scenario..': returned without visiting the end of the route')
+        departed, reachedEnd = false, false
+        count = count + 1
+        if check then check(count) end
+        if count == n then break end
+      end
+      if not bot.isRunning() then break end
+    end
+    assert(count == n, mode..' '..scenario..': completed '..count..'/'..n..' at '..key(player.position)..
+      ', index='..bot.getCurrentIndex()..', restarts='..restarts..', cross-floor paths='..invalidPaths..', '..bot.getStatus())
+    assert(restarts == 0 and invalidPaths == 0 and #failures == 0)
+    print(mode..' '..scenario..': '..count..' cycles')
+  end
+  corridor(7, 100, 105)
+  corridor(8, 105, 111)
+  tile(pos(105, 7), 428, pos(105, 8))
+  tile(pos(105, 8, 101), 1947, pos(104, 7))
+  local route = {wp(100, 7), wp(103, 7,'Node'), wp(105, 7,'Stand'), wp(105, 8,'Node'), wp(111, 8)}
+  if scenario=='record' then
+    bot.toggleRecording()
+    local function record(p)
+      local old = player.position
+      player.position = p
+      positionChanged(player, p, old)
+    end
+    for i = 101, 104 do record(pos(i, 7)) end
+    record(pos(105, 8))
+    for i = 106, 111 do record(pos(i, 8)) end
+    bot.stopRecording()
+    assert(#points == 6 and points[3].action=='Stand' and points[3].x == 104 and points[4].z == 8)
+    player.position = pos(100, 7)
+    start({})
+    cycles(10)
+    assert(#points == 6 and #log == 20)
+  elseif scenario=='closing action' then
+    tile(pos(105, 8, 101), 1948, pos(104, 7),'Use')
+    route[6] = wp(105, 8,'Use', 101)
+    start(route)
+    cycles(10)
+    assert(#log == 20)
+  elseif scenario=='stairs' then
+    start(route)
+    cycles(10)
+    assert(#log == 20)
+  elseif scenario=='tools' then
+    -- Use a grate going down, rope back up. At the next crossing, dig the
+    -- hole and step into it, then use the ladder on the return journey.
+    tile(pos(105, 7), 435, pos(105, 8),'Use')
+    tile(pos(105, 8), 386, pos(104, 7),'Rope')
+    tile(pos(105, 8, 101))
+    corridor(9, 111, 117)
+    tile(pos(111, 8), 593, pos(111, 9),'Shovel')
+    tile(pos(111, 9, 101), 1948, pos(110, 8),'Use')
+    route[3].action, route[5].action = 'Use','Shovel'
+    route[6], route[7] = wp(111, 9,'Node'), wp(117, 9)
+    start(route)
+    cycles(10, function(n)
+      assert(table.concat(log,',', 5*n - 4, 5*n)=='Use,Shovel,Floor,Use,Rope')
+      tile(pos(111, 8), 593, pos(111, 9),'Shovel')
+    end)
+    assert(#points == 7 and points[3].action=='Use' and points[5].action=='Shovel')
+  elseif scenario=='dig return' then
+    player.position = pos(111, 8)
+    tile(pos(105, 8, 101))
+    tile(pos(105, 8), 386, pos(104, 7),'Rope')
+    tile(pos(105, 7), 593, pos(105, 8),'Shovel')
+    start({wp(111, 8), wp(105, 8,'Rope'), wp(104, 7,'Node'), wp(100, 7)})
+    cycles(10, function(n)
+      assert(table.concat(log,',', 3*n - 2, 3*n)=='Rope,Shovel,Floor')
+      tile(pos(105, 7), 593, pos(105, 8),'Shovel')
+    end)
+  elseif scenario=='pause' then
+    start(route)
+    for _ = 1, 150 do
+      tick()
+      if bot.getStatus()=='Returning to start' then break end
+    end
+    local before = moves
+    holds = true
+    loadHelper('classes/auto_target')
+    local monster = {
+      getId = function() return 15 end, getName = function() return 'Rat' end,
+      getPosition = function() return pos(110, 8) end, isDead = function() return false end,
+    }
+    local config = {autoTargetEnabled = true, currentLockedTargetId = 15, attackAllMonsters = true}
+    env._Helper.getHelperConfig = function() return config end
+    env._Helper.isHelperAutomaticFunctionsEnabled = function() return true end
+    env._Helper.isWithinReach = function() return true end
+    env.g_map.getCreatureById = function(id) if id == 15 then return monster end end
+    env.g_game.attack = function(target) attack = target end
+    env._Helper.AutoTarget.check()
+    assert(attack == monster,'loot pause must not suppress Auto Target')
+    for _ = 1, 100 do tick() end
+    assert(moves == before and #movement == 0 and bot.getStatus()=='Looting' and not bot.isCombatSuppressed())
+    holds = false
+    cycles(10)
+  elseif scenario=='closed' then
+    route[6], route[7], route[8] = wp(105, 8,'Stand', 101), wp(104, 7,'Node'), wp(100, 7)
+    start(route)
+    cycles(10)
+    assert(#log == 20)
+  elseif scenario=='flat' then
+    start({wp(100, 7), wp(104, 7)})
+    cycles(10)
+  elseif scenario=='one way' then
+    tile(pos(105, 8, 101))
+    start(route)
+    stopped('No confirmed reverse')
+  elseif scenario=='no rope' then
+    tile(pos(105, 8, 101))
+    tile(pos(105, 8), 386, pos(104, 7),'Rope')
+    tools = {}
+    start(route)
+    stopped('Missing Rope')
+  elseif scenario=='wrong floor' then
+    tile(pos(105, 8, 101), 1947, pos(105, 9))
+    start(route)
+    stopped('Unexpected floor')
+  elseif scenario=='denied use' then
+    tile(pos(105, 8, 101), 1948, pos(104, 7),'Use').refuse = true
+    start(route)
+    stopped('Waiting for Use')
+    assert(#log == 2,'retried an unconfirmed action')
+  elseif scenario=='blocked waypoint' then
+    start({wp(100, 7), wp(107, 7)})
+    stopped('No progress after retry')
+  elseif scenario=='wrong landing' then
+    tile(pos(105, 8, 101), 1947, pos(150, 7))
+    start(route)
+    stopped('Unexpected floor landing')
+  elseif scenario=='unsafe shortcut' then
+    player.position = pos(104, 7)
+    tile(pos(102, 7), 428, pos(102, 8))
+    start({wp(100, 7), wp(104, 7)})
+    stopped('No safe return path')
+    assert(#log == 0 and moves == 0)
+  end
+end
+for _, mode in ipairs({'Map Click','Keyboard'}) do
+  for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','closed','flat','one way',
+      'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut'}) do
+    run(mode, scenario)
+  end
+end

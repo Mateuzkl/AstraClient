@@ -52,6 +52,7 @@ on:
       - '.github/tests/tracker_sync.lua'
       - 'tests/loyalty/levels_test.lua'
       - 'tests/auto_loot/auto_loot_test.lua'
+      - 'tests/cavebot/continuous_route_test.lua'
       - 'modules/game_topbar/topbar.lua'
       - 'modules/gamelib/loyalty.lua'
       - 'mods/game_trackers/**'
@@ -130,6 +131,7 @@ on:
       - '.github/tests/tracker_sync.lua'
       - 'tests/loyalty/levels_test.lua'
       - 'tests/auto_loot/auto_loot_test.lua'
+      - 'tests/cavebot/continuous_route_test.lua'
       - 'modules/game_topbar/topbar.lua'
       - 'modules/gamelib/loyalty.lua'
       - 'mods/game_trackers/**'
@@ -314,6 +316,9 @@ jobs:
 
       - name: Test Helper Auto Loot
         run: luajit tests/auto_loot/auto_loot_test.lua
+
+      - name: Test Helper continuous multi-floor routes
+        run: luajit tests/cavebot/continuous_route_test.lua
 
       - name: Test spell cooldown packets
         if: steps.native.outputs.build == 'true'
