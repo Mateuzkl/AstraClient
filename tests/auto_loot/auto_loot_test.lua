@@ -439,6 +439,19 @@ for _, origin in ipairs({'manual', 'unknown', 'replaced'}) do
   equal(log(), 'open 2854', origin .. ' backpack does not establish ownership')
 end
 
+-- Another identical bag closes while the real reply is still in flight.
+start({ lootAll = true })
+containers[0] = Container(0, Item(2854), {})
+kill(101, { Item(3264) })
+advance(200)
+local other = containers[0]
+containers[0] = nil
+signal('onClose', other)
+reply()
+play(3000)
+equal(#containers[1].items, 1, 'unrelated close does not lose the real reply')
+equal(log(), 'open 2854 | open 5964 | move 3264x1 | close', 'no duplicate backpack request')
+
 -- Using a manually opened inventory backpack closes its existing window first.
 start({ lootAll = true })
 containers[0] = Container(0, Item(2854), {})
@@ -553,6 +566,24 @@ queuedWalk = env.East
 kill(101, { Item(3264) })
 equal(queuedWalk, nil, 'cancel pending Cavebot step before loot')
 env.modules.game_helper.cavebot = nil
+
+-- Disabling closes only the active corpse, even if its id has been reused.
+for _, replaced in ipairs({false, true}) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250)
+  reply()
+  local window = assert(containers[1])
+  if replaced then
+    containers[1] = Container(1, Item(5964), {})
+    signal('onOpen', containers[1], window, nil)
+  end
+  automatic = false
+  AutoLoot.refresh()
+  equal(log(), replaced and 'open 5964' or 'open 5964 | close', 'close only the confirmed corpse')
+  equal(containers[1] ~= nil, replaced, 'keep a replacement window open')
+  equal(eventCount(), 0, 'no scheduled work after disabling')
+end
 
 -- Disable, death and logout leave nothing behind.
 for name, stop in pairs({

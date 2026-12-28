@@ -102,7 +102,7 @@ local MACHINE_STATE = {
     autoWalk = 0, -- Tentativas de autoWalk
   },
   routeRetryAt = 0,
-  routeBlocked = false,
+  blockedAt = nil,
 
   -- Status para HUD
   lastStatus = "Idle",
@@ -969,9 +969,10 @@ end
 -- owns the retry, so a manual stop cannot be undone by a delayed callback.
 local function waitForRoute(reason)
   local player = g_game.getLocalPlayer()
+  local pos = player and player:getPosition()
   local walking = player and player:isAutoWalking()
   if walking then player:stopAutoWalk() end
-  if not MACHINE_STATE.routeBlocked or walking or (routeLeg and routeLeg.walkEnd) then
+  if not MACHINE_STATE.blockedAt or walking or (routeLeg and routeLeg.walkEnd) then
     g_game.cancelWalkQueue()
     g_game.stop()
   end
@@ -981,11 +982,11 @@ local function waitForRoute(reason)
   MACHINE_STATE.isStuck = false
   MACHINE_STATE.routeRetryAt = g_clock.millis() + 1500
   MACHINE_STATE.lastStatus = string.format('CaveBot waiting at #%d: %s. Retrying...', MACHINE_STATE.currentIndex, reason)
-  if not MACHINE_STATE.routeBlocked then
-    MACHINE_STATE.routeBlocked = true
+  if not MACHINE_STATE.blockedAt then
+    MACHINE_STATE.blockedAt = pos
     modules.game_textmessage.displayFailureMessage(MACHINE_STATE.lastStatus)
   end
-  updateDebugHud(player and player:getPosition() or nil)
+  updateDebugHud(pos)
 end
 
 local function stopAtUnexpectedFloorChange(position)
@@ -3221,7 +3222,7 @@ function cavebot.resetState()
   MACHINE_STATE.lastPosition = nil
   MACHINE_STATE.isStuck = false
   MACHINE_STATE.routeRetryAt = 0
-  MACHINE_STATE.routeBlocked = false
+  MACHINE_STATE.blockedAt = nil
   MACHINE_STATE.lastStatus = "Starting"
   MACHINE_STATE.walkAttempts.pathfind = 0
   MACHINE_STATE.walkAttempts.autoWalk = 0
@@ -3463,7 +3464,7 @@ function cavebot.updateFreezeState(currentPos, targetPos)
 end
 
 local function selectWalkTarget(index)
-  MACHINE_STATE.routeBlocked = false
+  MACHINE_STATE.blockedAt = nil
   MACHINE_STATE.currentIndex = index
   MACHINE_STATE.lastFreeze = 0
   cavebot.updateListColors()
@@ -3839,6 +3840,12 @@ function cavebot.walkerTick()
   local playerPos = player:getPosition()
   if not playerPos then
     return
+  end
+
+  -- Confirmed movement ends a blockage, even on a long single waypoint.
+  local blockedAt = MACHINE_STATE.blockedAt
+  if blockedAt and (blockedAt.z ~= playerPos.z or cavebot.getDistance(blockedAt, playerPos) > 0) then
+    MACHINE_STATE.blockedAt = nil
   end
 
   -- ========================================================================
@@ -4465,7 +4472,7 @@ end
 
 function cavebot.stopWalking()
   MACHINE_STATE.routeRetryAt = 0
-  MACHINE_STATE.routeBlocked = false
+  MACHINE_STATE.blockedAt = nil
   g_game.cancelWalkQueue()
   if walkEvent then
     removeEvent(walkEvent)

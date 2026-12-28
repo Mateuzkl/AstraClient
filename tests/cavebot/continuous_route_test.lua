@@ -357,6 +357,8 @@ local function run(mode, scenario)
     tile(pos(105, 7))
     start({wp(100, 7), wp(107, 7)})
     waiting('No progress toward waypoint')
+    player.position = pos(101, 7)
+    waiting('No progress toward waypoint')
     corridor(7, 106, 107)
     cycles(3)
   elseif scenario=='unconfigured stairs' or scenario=='manual stop' then

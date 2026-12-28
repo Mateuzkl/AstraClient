@@ -442,10 +442,18 @@ local function stopWalking()
   if walking or (g_game.isFollowing and g_game.isFollowing()) then g_game.stop() end
 end
 
+local function closeCorpseWindow(window)
+  if not window or not g_game.isOnline() or g_game.isDead() then return end
+  if g_game.getContainer(window:getId()) == window then
+    act(function() g_game.close(window) end)
+  end
+end
+
 -- Forgets everything in progress. Used on logout, death, disable and preset change.
 function AutoLoot.reset()
   cancelStep()
   local walking = current and current.phase == 'walk'
+  local window = current and current.window
   queue = {}
   current = nil
   holding = false
@@ -456,6 +464,7 @@ function AutoLoot.reset()
   noRoom = {}
   requestedNames = {}
   blockedReason = nil
+  closeCorpseWindow(window)
   if walking and g_game.isOnline() then stopWalking() end
   restoreChase()
   setStatus('Idle')
@@ -754,6 +763,7 @@ local function openCorpse()
   stopWalking()
   if mustWaitToOpen() then return end
   current.phase = 'open'
+  current.corpse = corpse
   current.corpseId = corpse:getId()
   current.cid = openContainer(corpse)
   if not current.cid or current.cid < 0 then
@@ -823,8 +833,7 @@ local function continueWalk(profile)
 end
 
 local function closeCorpse()
-  local container = current.cid and g_game.getContainer(current.cid)
-  if container then act(function() g_game.close(container) end) end
+  closeCorpseWindow(current.window)
   if current.full then
     current.entry.needsSpace = true
     current.entry.remainingCorpseId = current.corpseId
@@ -850,8 +859,8 @@ end
 
 local function lootContainer(profile)
   local container = g_game.getContainer(current.cid)
-  if not container then
-    -- Closed by the server: the character moved away or the corpse is gone.
+  if not container or container ~= current.window then
+    -- Closed by the server, or the player reused this window.
     retryCorpse(300)
     return
   end
@@ -956,6 +965,9 @@ step = function()
       schedule(pendingBackpack.deadline - now())
       return
     end
+    -- An already-open backpack can toggle its old window closed instead
+    -- of answering the new request. Only retry after ruling out a reply.
+    if pendingBackpack.possibleToggle then backpackTries[pendingBackpack.key] = nil end
     pendingBackpack = nil
   end
 
@@ -1078,7 +1090,10 @@ local function onContainerOpen(container, previous, source)
     return
   end
   if current and current.cid == cid then
-    if current.phase == 'open' and containerItemId(container) == current.corpseId or current.phase == 'bag' then
+    local corpse = current.phase == 'open' and not previous and source == current.corpse
+        and containerItemId(container) == current.corpseId
+    if corpse or (current.phase == 'bag' and previous == current.window) then
+      current.window = container
       current.phase = 'loot'
       scheduleAction()
     end
@@ -1092,13 +1107,11 @@ local function onContainerClose(container)
   if g_game.getContainer(cid) then return end -- only replaced by another one
   noRoom[cid] = nil
   ownedBackpacks[cid] = nil
-  -- Using an already-open bag toggles its old window closed. The next
-  -- request can then open it with a known origin and a different cid.
+  -- The old window can have another id. A type match alone is inconclusive.
   if pendingBackpack and containerItemId(container) == pendingBackpack.item:getId() then
-    backpackTries[pendingBackpack.key] = nil
-    pendingBackpack = nil
-    scheduleAction()
-  elseif current and current.cid == cid and current.phase ~= 'open' then
+    pendingBackpack.possibleToggle = true
+  end
+  if current and current.window == container then
     current.phase = 'loot'
     schedule(10)
   end
