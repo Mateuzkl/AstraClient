@@ -268,6 +268,25 @@ local function run(mode, scenario)
     alive = false
     cycles(10)
     assert(#log == 20)
+  elseif scenario=='landing stairs' then
+    -- The outbound landing is itself the return stair when re-entered.
+    tile(pos(105, 8, 101))
+    tile(pos(105, 8), 1947, pos(104, 7))
+    start(route)
+    cycles(10)
+    assert(#log == 20)
+  elseif scenario=='edited action' then
+    route[3].action = 'Use'
+    tile(pos(105, 7), 435, pos(105, 8), 'Use')
+    start(route)
+    for _ = 1, 100 do
+      tick()
+      if bot.getStatus() == 'Changing floor' then break end
+    end
+    assert(#log == 0)
+    points[3].action = 'Walk'
+    stopped('Route edited')
+    assert(#log == 0, 'stale Use was sent after editing')
   elseif scenario=='closed' then
     route[6], route[7], route[8] = wp(105, 8,'Stand', 101), wp(104, 7,'Node'), wp(100, 7)
     start(route)
@@ -311,7 +330,7 @@ local function run(mode, scenario)
   end
 end
 for _, mode in ipairs({'Map Click','Keyboard'}) do
-  for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','closed','flat','one way',
+  for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut'}) do
     run(mode, scenario)
   end

@@ -125,9 +125,21 @@ function Route.closesFloor(wp, first)
   return dz == first.z - wp.z and (action == wp.action or (action == 'Walk' and wp.action == 'Stand'))
 end
 
+-- Criteria for an active crossing must stay stable even when the editor
+-- changes the action or coordinates in place, without resizing the list.
+function Route:watch(index)
+  if self.watched[index] then return end
+  local wp = self.points[index]
+  self.watched[index] = {x = wp.x, y = wp.y, z = wp.z, action = wp.action}
+end
+
 function Route.new(points, index, returning)
   local self = setmetatable({points = points, index = index, count = #points, returning = returning}, Route)
+  self.watched = {}
+  self:watch(index)
+  self:watch(1)
   if not returning then
+    if points[index + 1] then self:watch(index + 1) end
     local wp = points[index]
     self.exit = {pos = wp, action = interaction(wp) and wp.action or 'Walk'}
     self.landing = points[index + 1]
@@ -180,6 +192,8 @@ function Route:returnPath(pos, config)
   while start > 1 and points[start - 1].z == pos.z do start = start - 1 end
   local anchor = points[start]
   if start > 1 then
+    self:watch(start)
+    self:watch(start - 1)
     if distance(pos, anchor) <= 3 then
       self.landing = points[start - 1]
       self.exit = findExitNear(anchor, self.landing)
@@ -187,7 +201,9 @@ function Route:returnPath(pos, config)
       self.index = start - 1
       return self:exitPath(pos)
     end
-    local path = pathTo(pos, anchor, false)
+    -- A landing can itself be a stair. Approach from a safe neighboring
+    -- square and identify the actual exit before entering that tile.
+    local path = pathTo(pos, anchor, false) or approach(pos, anchor)
     if path then return path end
   end
   if self.via and distance(pos, self.via) > 0 then
@@ -200,6 +216,7 @@ function Route:returnPath(pos, config)
     if not interaction(wp) and distance(pos, wp) > 0 then
       local path = pathTo(pos, wp, false)
       if path then
+        self:watch(i)
         self.index, self.via = i, wp
         return path
       end
@@ -243,6 +260,12 @@ end
 -- advance the route or cause a restart at the same nearest waypoint.
 function Route:tick(pos, config, monsterCount)
   if #self.points ~= self.count then return false, 'Route edited during movement' end
+  for index, snapshot in pairs(self.watched) do
+    local wp = self.points[index]
+    if not wp or wp.action ~= snapshot.action or wp.z ~= snapshot.z or distance(wp, snapshot) ~= 0 then
+      return false, 'Route edited during movement'
+    end
+  end
   local now = g_clock.millis()
   local old = self.lastPos
   if not old or old.z ~= pos.z or distance(old, pos) > 0 or not self.progressAt then
