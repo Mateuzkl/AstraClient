@@ -9,6 +9,9 @@ Route.__index = Route
 local NO_PROGRESS_MS = 6000
 local WALK_ACK_MS = 1500
 local MAX_WALK_STEPS = 4
+-- Remember the server-confirmed landing separately from the next waypoint.
+-- Discard it with the route and never serialize it into the user's recording.
+local landings = setmetatable({}, {__mode = 'k'})
 
 -- The 8.60 DAT does not consistently set ThingAttrFloorChange. These are the
 -- client IDs for the matching TFS items.xml floorchange entries, Tile:isRopeSpot,
@@ -199,6 +202,11 @@ function Route:returnPath(pos, config)
   if start > 1 then
     self:watch(start)
     self:watch(start - 1)
+    local observed, previous = landings[anchor], points[start - 1]
+    if observed and observed.pos.z == anchor.z and observed.from.z == previous.z
+        and observed.from.action == previous.action and distance(observed.from, previous) == 0 then
+      anchor = observed.pos
+    end
     if distance(pos, anchor) <= 3 then
       self.landing = points[start - 1]
       self.exit = findExitNear(anchor, self.landing)
@@ -275,7 +283,7 @@ end
 
 function Route:confirmedLanding(pos)
   return self.exit and (self.exit.used or self.exit.entering) and pos.z == self.landing.z
-      and distance(pos, self.landing) <= 3
+      and (distance(pos, self.landing) <= 3 or (not self.returning and distance(pos, self.exit.pos) <= 2))
 end
 
 function Route:canResume(pos)
@@ -306,6 +314,7 @@ function Route:tick(pos, config, monsterCount)
     if self.closing then
       self.returning, self.index, self.closing = true, 1, nil
     elseif not self.returning then
+      landings[self.landing] = {from = self.watched[self.index], pos = {x = pos.x, y = pos.y, z = pos.z}}
       return true
     end
     self.exit, self.landing, self.via = nil, nil, nil

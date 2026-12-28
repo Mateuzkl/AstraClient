@@ -40,4 +40,12 @@ int main()
     requests.reserve(1, inventory, 13000);
     requests.clear();
     assert(!requests.takeSource(1, 13001));
+
+    for (int id = 0; id < 16; ++id)
+        windows[id] = true;
+    const int full = requests.findFreeId(windows, 16, 14000);
+    assert(full == -1);
+    assert(ContainerOpens::useIndex(full, 860) == 16);
+    assert(ContainerOpens::useIndex(full, 1200) == -1);
+    assert(ContainerOpens::useIndex(0, 860) == 0);
 }

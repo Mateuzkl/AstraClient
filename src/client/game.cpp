@@ -1065,13 +1065,13 @@ void Game::use(const ThingPtr& thing)
 
     // some items, e.g. parcel, are not set as containers but they are.
     // always try to use these items in free container slots.
-    const int id = findEmptyContainerId();
-    if (thing->isContainer()) {
-        if (id < 0)
-            return;
-        m_containerOpens.reserve(id, nullptr, g_clock.millis());
-    }
-    m_protocolGame->sendUseItem(pos, thing->getId(), thing->getStackPos(), id < 0 ? 0 : id);
+    const int freeId = findEmptyContainerId();
+    const int index = ContainerOpens::useIndex(freeId, m_protocolVersion);
+    if (index < 0)
+        return;
+    if (freeId >= 0 && thing->isContainer())
+        m_containerOpens.reserve(freeId, nullptr, g_clock.millis());
+    m_protocolGame->sendUseItem(pos, thing->getId(), thing->getStackPos(), index);
 
     g_lua.callGlobalField("g_game", "onUse", pos, thing->getId(), thing->getStackPos(), 0);
 }
@@ -1086,10 +1086,12 @@ void Game::useInventoryItem(int itemId, int subType)
     int index = subType;
     if (g_things.getThingType(itemId, ThingCategoryItem)->isContainer()) {
         // Inventory hotkeys default to zero, which may already be reserved.
-        index = findEmptyContainerId();
+        const int freeId = findEmptyContainerId();
+        index = ContainerOpens::useIndex(freeId, m_protocolVersion);
         if (index < 0)
             return;
-        m_containerOpens.reserve(index, nullptr, g_clock.millis());
+        if (freeId >= 0)
+            m_containerOpens.reserve(freeId, nullptr, g_clock.millis());
     }
     m_protocolGame->sendUseItem(pos, itemId, 0, index);
 

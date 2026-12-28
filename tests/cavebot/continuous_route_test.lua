@@ -203,6 +203,11 @@ local function run(mode, scenario)
     start(route)
     cycles(100)
     assert(#log == 200)
+  elseif scenario=='distant next waypoint' then
+    route[4] = wp(110, 8, 'Node')
+    start(route)
+    cycles(10)
+    assert(#log == 20, 'lost the observed landing on the way back')
   elseif scenario:sub(1, 6)=='first ' then
     player.position = pos(104, 7)
     if scenario=='first Use' then tile(pos(105, 7), 435, pos(105, 8), 'Use') end
@@ -460,7 +465,7 @@ for _, mode in ipairs({'Map Click','Keyboard'}) do
   for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
       'unconfigured stairs','manual stop','first Walk','first Stand','first Node','first Use','manual retry',
-      'resume waypoint','resume other floor','reconnect return','player while waiting'}) do
+      'resume waypoint','resume other floor','reconnect return','player while waiting','distant next waypoint'}) do
     run(mode, scenario)
   end
 end

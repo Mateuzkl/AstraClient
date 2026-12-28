@@ -11,6 +11,13 @@ class Item;
 class ContainerOpens
 {
 public:
+    // TFS 8.60 can still toggle an existing container when all slots are
+    // occupied. Index 16 is ignored by addContainer and cannot replace slot 0.
+    static int useIndex(int freeId, int protocolVersion)
+    {
+        return freeId < 0 && protocolVersion == 860 ? 16 : freeId;
+    }
+
     int findFreeId(const auto& containers, int limit, std::uint64_t now) const
     {
         int expired = -1;
