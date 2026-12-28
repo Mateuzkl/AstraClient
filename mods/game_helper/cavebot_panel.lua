@@ -3797,6 +3797,27 @@ local function startLeg(player, returning)
   MACHINE_STATE.lastFreeze = 0
 end
 
+local function runRouteLeg(playerPos)
+  MACHINE_STATE.lastStatus = routeLeg.returning and 'Returning to start' or 'Changing floor'
+  MACHINE_STATE.lastPosition = playerPos
+  local arrived, problem = routeLeg:tick(playerPos, defaultConfig, MACHINE_UTILS.monsterCount)
+  if problem then
+    stopBlockedRoute(problem)
+  elseif arrived then
+    local index = routeLeg.returning and 1 or MACHINE_STATE.currentIndex + 1
+    routeLeg = nil
+    selectWalkTarget(index)
+  end
+end
+
+local function pauseRouteLeg(playerPos)
+  if not routeLeg then return end
+  if routeLeg.walkEnd and cavebot.getDistance(playerPos, routeLeg.walkEnd) > 0 then
+    g_game.stop()
+  end
+  routeLeg:pause()
+end
+
 local function changesFloor(index)
   local wp, following = waypoints[index], waypoints[index + 1]
   if following then return following.z ~= wp.z end
@@ -3902,17 +3923,10 @@ function cavebot.walkerTick()
   -- Keep the original index until the server confirms the landing. Both
   -- native pathfinders operate on one z level, including Map Click retries.
   local nextWp = waypoints[MACHINE_STATE.currentIndex + 1]
-  if routeLeg then
-    MACHINE_STATE.lastStatus = routeLeg.returning and 'Returning to start' or 'Changing floor'
-    MACHINE_STATE.lastPosition = playerPos
-    local arrived, problem = routeLeg:tick(playerPos, defaultConfig, MACHINE_UTILS.monsterCount)
-    if problem then
-      stopBlockedRoute(problem)
-    elseif arrived then
-      local index = routeLeg.returning and 1 or MACHINE_STATE.currentIndex + 1
-      routeLeg = nil
-      selectWalkTarget(index)
-    end
+  -- The original waypoint still owns all fight and lure rules until the
+  -- crossing actually happens. Only the return and landing bypass them.
+  if routeLeg and (routeLeg.returning or target.z ~= playerPos.z) then
+    runRouteLeg(playerPos)
     return
   end
   if target.z ~= playerPos.z then
@@ -3932,15 +3946,9 @@ function cavebot.walkerTick()
   -- FASE 3: DETECÇÃO DE FREEZE/STUCK (como HandleFreeze do ZeroBot)
   -- Passa targetPos para verificar se está em andar diferente
   -- ========================================================================
-  local targetPos = { x = target.x, y = target.y, z = target.z }
-  local isFrozen, freezeLevel = cavebot.updateFreezeState(playerPos, targetPos)
-
-  if isFrozen then
-    local stuckAction = cavebot.handleStuck(freezeLevel)
-
-    if stuckAction == "restart" then
-      return
-    end
+  if not routeLeg then
+    local isFrozen, freezeLevel = cavebot.updateFreezeState(playerPos, target)
+    if isFrozen and cavebot.handleStuck(freezeLevel) == "restart" then return end
   end
 
   -- ========================================================================
@@ -4008,6 +4016,10 @@ function cavebot.walkerTick()
       killboxDist = defaultConfig.nodeDistance or 1
     end
 
+    -- A walk-on stair changes z immediately. Check combat on the last
+    -- square where the character can still stand on the original floor.
+    if routeLeg then killboxDist = math.max(1, killboxDist) end
+
     -- Só ativa killing box se estiver próximo do waypoint
     local isNearTarget = targetDx <= killboxDist and targetDy <= killboxDist and targetDz == 0
 
@@ -4072,6 +4084,7 @@ function cavebot.walkerTick()
     end
 
     if MACHINE_STATE.pausedByMonsters then
+      pauseRouteLeg(playerPos)
       return
     end
   end
@@ -4096,6 +4109,7 @@ function cavebot.walkerTick()
       local waitTime = now - MACHINE_STATE.lureWaitStart
       if waitTime < MACHINE_STATE.lureWaitMaxTime then
         MACHINE_STATE.lastStatus = "Waiting monsters"
+        pauseRouteLeg(playerPos)
         player:stopAutoWalk()
         return
       end
@@ -4109,8 +4123,9 @@ function cavebot.walkerTick()
 
   -- ========================================================================
   -- A transition advances on the landing event, not on proximity to its source.
-  if changesFloor(MACHINE_STATE.currentIndex) then
-    startLeg(player, false)
+  if routeLeg or changesFloor(MACHINE_STATE.currentIndex) then
+    if not routeLeg then startLeg(player, false) end
+    runRouteLeg(playerPos)
     return
   end
 

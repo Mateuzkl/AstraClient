@@ -4160,6 +4160,7 @@
     "mods/game_helper/classes/auto_loot.lua",
     "mods/game_helper/classes/auto_stamina.lua",
     "mods/game_helper/classes/auto_target.lua",
+    "mods/game_helper/classes/cavebot_route.lua",
     "mods/game_helper/classes/equipment.lua",
     "mods/game_helper/classes/exercise_training.lua",
     "mods/game_helper/classes/follow_friend.lua",

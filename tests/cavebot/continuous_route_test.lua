@@ -244,6 +244,30 @@ local function run(mode, scenario)
     assert(moves == before and #movement == 0 and bot.getStatus()=='Looting' and not bot.isCombatSuppressed())
     holds = false
     cycles(10)
+  elseif scenario=='fight before Use' or scenario=='fight before stairs' then
+    local enemy = {
+      isMonster = function() return true end, isDead = function() return false end,
+      getName = function() return 'Rat' end, getHealthPercent = function() return 100 end,
+      getPosition = function() return pos(104, 7, 101) end,
+    }
+    local alive = true
+    env.g_map.getSpectators = function()
+      if alive and player.position.z == 7 and player.position.x >= 104 then return {enemy} end
+      return {}
+    end
+    env.g_map.isSightClear = function() return true end
+    route[3].monsterLimit = 1
+    if scenario=='fight before Use' then
+      route[3].action = 'Use'
+      tile(pos(105, 7), 435, pos(105, 8), 'Use')
+    end
+    start(route)
+    for _ = 1, 120 do tick() end
+    assert(bot.getStatus() == 'Killing Box' and #log == 0 and player.position.x == 104,
+      mode .. ' ' .. scenario .. ' crossed before the fight ended')
+    alive = false
+    cycles(10)
+    assert(#log == 20)
   elseif scenario=='closed' then
     route[6], route[7], route[8] = wp(105, 8,'Stand', 101), wp(104, 7,'Node'), wp(100, 7)
     start(route)
@@ -287,7 +311,7 @@ local function run(mode, scenario)
   end
 end
 for _, mode in ipairs({'Map Click','Keyboard'}) do
-  for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','closed','flat','one way',
+  for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut'}) do
     run(mode, scenario)
   end

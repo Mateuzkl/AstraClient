@@ -287,7 +287,12 @@ function Route:tick(pos, config, monsterCount)
     -- Send the validated directions, not a destination that a second, async
     -- search could route across another floor. Recheck after each short leg.
     local dirs, last = {}, pos
-    for i = 1, math.min(#path, MAX_WALK_STEPS) do
+    local steps = math.min(#path, MAX_WALK_STEPS)
+    -- Leave the last step for a fresh monster check on the approach.
+    if not self.returning and self.exit.action == 'Walk' and steps == #path and steps > 1 then
+      steps = steps - 1
+    end
+    for i = 1, steps do
       last = modules.game_helper.cavebot.applyDirection(last, path[i])
       dirs[i] = path[i]
     end
