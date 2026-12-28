@@ -323,6 +323,26 @@ play(3000)
 equal(log(), 'open 5964 | open 2853 | parent | open 2853 | parent | close', 'recheck edited child')
 equal(corpseContainer[1], changed, 'leave the edited bag behind')
 
+-- Invalidation during inspection of a later child cannot change which
+-- same-type sibling is safe to pick up.
+start({ lootAll = true, ignored = { { id = 2853 }, { id = 3264 } } })
+local protected, middle, last = Item(2854), Item(2853), Item(2854)
+protected.inside, middle.inside, last.inside = {Item(3264)}, {}, {Item(3031, 2)}
+kill(101, {protected, middle, last})
+for _ = 1, 200 do
+  play(30)
+  if opened[4] == last and containers[1].items == last.inside then break end
+end
+equal(opened[4], last, 'third bag is being inspected')
+containers[2] = Container(2, Item(2853), middle.inside)
+containers[2].parent = true
+middle.inside[1] = Item(3264)
+signal('onAddItem', containers[2], 0, middle.inside[1])
+play(7000)
+equal(corpseContainer[1], protected, 'earlier bag was never empty')
+equal(corpseContainer[2], middle, 'changed ignored bag left behind')
+equal(#corpseContainer, 2, 'only the verified empty bag was picked up')
+
 -- Dropping the nested open must not strand the previous window.
 start({ lootAll = true })
 kill(101, { Item(2853) })
@@ -357,6 +377,16 @@ for _, available in ipairs({ false, true }) do
   equal(#requests, available and 1 or 0, 'unknown name requested at most once')
   equal(log(), 'open 5964 | move 3031x3 | close', 'unresolved exclusion')
 end
+
+start({ lootAll = true, ignored = { { name = 'Sword' } } })
+env.details = true
+kill(101, { Item(3264) })
+play(4000)
+equal(#requests, 1, 'no polling when item details are missing')
+advance(30000)
+kill(101, { Item(3264) })
+play(4000)
+equal(#requests, 2, 'retry missing item details on a later corpse')
 
 -- Text from a manual action has no request id. A confirmed open wins.
 for _, message in ipairs({'You are not the owner.', 'There is no way.', 'Too far away.'}) do
@@ -679,6 +709,24 @@ queuedWalk = env.East
 kill(101, { Item(3264) })
 equal(queuedWalk, nil, 'cancel pending Cavebot step before loot')
 env.modules.game_helper.cavebot = nil
+
+-- A reply to a cancelled open can arrive after normal events disconnect.
+for _, manual in ipairs({true, false}) do
+  start({ lootAll = true })
+  kill(101, { Item(3264) })
+  advance(250)
+  automatic = false
+  AutoLoot.refresh()
+  if manual then
+    env.answer = nil
+    containers[1] = Container(1, Item(5964), {})
+    signal('onOpen', containers[1], nil, Item(5964))
+  else
+    reply()
+  end
+  equal(containers[1] ~= nil, manual, 'only close cancelled opens with the expected source')
+  equal(eventCount(), 0, 'no background worker on disable')
+end
 
 -- Disabling closes only the active corpse, even if its id has been reused.
 for _, replaced in ipairs({false, true}) do

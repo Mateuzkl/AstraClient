@@ -28,6 +28,7 @@ local APPROACH = 5           -- squares walked at a time towards a corpse off th
 local OPEN_GAP = 350         -- ms between two openings; servers refuse them any closer
 local ANSWER_TIMEOUT = 1500   -- ms waiting for the server to answer one request
 local NAME_TIMEOUT = 1200     -- ms waiting for the server to tell an item name
+local NAME_RETRY = 30000     -- retry a missing name on a later lookup, never poll in place
 local CORPSE_TIME_LIMIT = 30000
 local MAX_TRIES = 3
 local MAX_DEPTH = 3           -- bags inside bags of a corpse
@@ -218,7 +219,8 @@ function AutoLoot.askNextName()
   if not profile or not g_game.isOnline() then return end
   for _, listName in ipairs({ 'items', 'ignored', 'containers' }) do
     for _, entry in ipairs(profile[listName]) do
-      if entry.id and not requestedNames[entry.id] and knownName(entry.id) == '' then
+      local asked = requestedNames[entry.id]
+      if entry.id and (not asked or now() - asked >= NAME_RETRY) and knownName(entry.id) == '' then
         askName(entry.id)
         return
       end
@@ -229,7 +231,7 @@ end
 -- true while the answer may still arrive
 askName = function(itemId)
   local asked = requestedNames[itemId]
-  if asked then return now() - asked < NAME_TIMEOUT end
+  if asked and now() - asked < NAME_RETRY then return now() - asked < NAME_TIMEOUT end
   -- Item details use the same independent request as the Cyclopedia.
   local protocol = g_game.getProtocolGame and g_game.getProtocolGame()
   if not protocol or not OutputMessage then return false end
@@ -450,9 +452,32 @@ local function closeCorpseWindow(window)
   end
 end
 
+-- A disabled worker has no scheduled work or normal container handlers.
+-- Listen only for exact outstanding opens, never for a matching type alone.
+local cancelledOpens
+local function closeCancelledOpen(window, previous, source)
+  local cid = window:getId()
+  local request = cancelledOpens and cancelledOpens[cid]
+  if not request then return end
+  cancelledOpens[cid] = nil
+  if not previous and source == request.item and now() < request.expires then
+    closeCorpseWindow(window)
+  end
+end
+
+local function cancelCorpseOpen()
+  if not g_game.isOnline() or g_game.isDead() then return end
+  if not cancelledOpens then
+    cancelledOpens = {}
+    connect(Container, { onOpen = closeCancelledOpen })
+  end
+  cancelledOpens[current.cid] = { item = current.corpse, expires = current.openedAt + 5000 }
+end
+
 -- Forgets everything in progress. Used on logout, death, disable and preset change.
 function AutoLoot.reset()
   cancelStep()
+  if current and current.phase == 'open' and current.cid then cancelCorpseOpen() end
   local walking = current and current.phase == 'walk'
   local window = current and current.window
   queue = {}
@@ -768,12 +793,14 @@ local function openCorpse()
   current.phase = 'open'
   current.corpse = corpse
   current.corpseId = corpse:getId()
+  current.openedAt = now()
   current.cid = openContainer(corpse)
   if not current.cid or current.cid < 0 then
     current.cid = nil
     retryCorpse(1000)
     return
   end
+  if cancelledOpens then cancelledOpens[current.cid] = nil end
   setStatus('Opening corpse')
   schedule(ANSWER_TIMEOUT)
 end
@@ -927,7 +954,7 @@ local function lootContainer(profile)
         -- Each entry counts a visited bag. Only an empty one becomes
         -- eligible for pickup when we return to this level.
         inspected[bags] = false
-        current.bags[depth + 1] = { parentId = containerItemId(container) }
+        current.bags[depth + 1] = { parentId = containerItemId(container), parentIndex = bags }
         current.phase = 'bag'
         current.expectedBagId = item:getId()
         openContainer(item, container)
@@ -939,7 +966,11 @@ local function lootContainer(profile)
   if depth > 1 and container:hasParent() then
     if container:getItemsCount() == 0 and not container:hasPages() then
       local parent = current.bags[depth - 1]
-      parent[#parent] = containerItemId(container)
+      -- Another open window may have invalidated part of the parent.
+      -- Only update the original slot if its inspection is still valid.
+      if parent[inspected.parentIndex] == false then
+        parent[inspected.parentIndex] = containerItemId(container)
+      end
     end
     current.bags[depth] = nil
     current.phase = 'bag'
@@ -1311,6 +1342,10 @@ function AutoLoot.onLogout()
     for _, group in ipairs(EVENTS) do disconnect(group[1](), group[2]) end
   end
   AutoLoot.reset()
+  if cancelledOpens then
+    disconnect(Container, { onOpen = closeCancelledOpen })
+    cancelledOpens = nil
+  end
   highlightSeen = false
 end
 
