@@ -254,6 +254,18 @@ local function run(mode, scenario)
       assert(table.concat(log,',', 3*n - 2, 3*n)=='Rope,Shovel,Floor')
       tile(pos(105, 7), 593, pos(105, 8),'Shovel')
     end)
+  elseif scenario=='resume other floor' then
+    start(route)
+    for _ = 1, 200 do
+      tick()
+      if bot.getCurrentIndex() == 5 then break end
+    end
+    assert(player.position.z == 8 and bot.getCurrentIndex() == 5)
+    bot.doToggle(false)
+    player.position = pos(103, 7)
+    assert(bot.doToggle(true))
+    assert(bot.getCurrentIndex() == 2, 'must not resume on the old floor')
+    cycles(3)
   elseif scenario=='resume waypoint' or scenario=='reconnect return' then
     start(route)
     for _ = 1, 200 do
@@ -426,7 +438,7 @@ end
 for _, mode in ipairs({'Map Click','Keyboard'}) do
   for _, scenario in ipairs({'record','closing action','stairs','tools','dig return','pause','fight before Use','fight before stairs','landing stairs','edited action','closed','flat','one way',
       'no rope','wrong floor','denied use','wrong landing','blocked waypoint','unsafe shortcut',
-      'unconfigured stairs','manual stop','first Walk','first Stand','resume waypoint','reconnect return'}) do
+      'unconfigured stairs','manual stop','first Walk','first Stand','resume waypoint','resume other floor','reconnect return'}) do
     run(mode, scenario)
   end
 end

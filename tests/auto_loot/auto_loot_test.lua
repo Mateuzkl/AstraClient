@@ -305,6 +305,34 @@ play(3000)
 equal(log(), 'open 5964 | open 2853 | parent | open 2853 | parent | close', 'inspect shifted sibling')
 equal(corpseContainer[1], remaining, 'never move uninspected bag')
 
+-- A child open in another window can be filled during the parent delay.
+start({ lootAll = true, ignored = { { id = 3264 } } })
+local changed = Item(2853)
+changed.inside = {}
+kill(101, { changed })
+for _ = 1, 100 do
+  play(30)
+  if log():match('parent$') then break end
+end
+equal(log(), 'open 5964 | open 2853 | parent', 'child inspected before manual edit')
+containers[2] = Container(2, Item(2853), changed.inside)
+containers[2].parent = true
+changed.inside[1] = Item(3264)
+signal('onAddItem', containers[2], 0, changed.inside[1])
+play(3000)
+equal(log(), 'open 5964 | open 2853 | parent | open 2853 | parent | close', 'recheck edited child')
+equal(corpseContainer[1], changed, 'leave the edited bag behind')
+
+-- Dropping the nested open must not strand the previous window.
+start({ lootAll = true })
+kill(101, { Item(2853) })
+advance(250) reply() advance(500)
+equal(log(), 'open 5964 | open 2853', 'waiting for nested open')
+env.answer = nil
+advance(1350)
+equal(log(), 'open 5964 | open 2853 | close', 'close previous window on bag timeout')
+equal(containers[1], nil, 'no orphaned parent window')
+
 start({ lootAll = true })
 local outer, innerBag = Item(2853), Item(2854)
 outer.inside, innerBag.inside = {innerBag}, {Item(3031, 2)}

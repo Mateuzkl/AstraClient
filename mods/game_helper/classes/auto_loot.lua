@@ -1008,6 +1008,9 @@ step = function()
     elseif current.phase == 'open' and current.ownershipDenied then
       finishCorpse()
     else
+      -- A dropped nested open leaves the previous level on screen. Only
+      -- close it if the server has not replaced it with a different window.
+      if current.phase == 'bag' then closeCorpseWindow(current.window) end
       retryCorpse(300) -- open or bag without an answer
     end
     return
@@ -1163,6 +1166,20 @@ local function onContainerChange(container, slot, item, oldItem)
   -- Removal carries the original item, a partial stack update carries it
   -- as oldItem. Another change in this window cannot acknowledge our move.
   local pending = current and current.pending
+  if current and container ~= current.window and container:hasParent() and not ownedBackpacks[cid] then
+    -- A child can still be open in another window. Its descriptor can't
+    -- distinguish identical siblings, so recheck every empty bag of that type.
+    local changedId = containerItemId(container)
+    for _, level in ipairs(current.bags) do
+      for index, id in ipairs(level) do
+        if id == changedId then
+          for i = index, #level do level[i] = nil end
+          if pending and level == current.bags[#current.bags] then pending.bagIndex = nil end
+          break
+        end
+      end
+    end
+  end
   if current and container == current.window and ((item and item:isContainer()) or (oldItem and oldItem:isContainer()))
       and not (pending and pending.bagIndex and item == pending.item and not oldItem) then
     -- A manual bag change can put another, identical bag at an inspected

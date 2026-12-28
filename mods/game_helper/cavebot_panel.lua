@@ -3156,13 +3156,14 @@ function cavebot.doToggle(state)
   if MACHINE_STATE.isRunning then
     local player = g_game.getLocalPlayer()
     routeOwner = player and player:getName()
+    local pos = player and player:getPosition()
     local saved = resumePoint
     resumePoint = nil
     cavebot.resetState()
     local wp = saved and waypoints[saved.index]
-    if wp and routeOwner and saved.owner == routeOwner and wp == saved.waypoint
+    if wp and pos and routeOwner and saved.owner == routeOwner and wp == saved.waypoint
         and wp.x == saved.x and wp.y == saved.y and wp.z == saved.z and wp.action == saved.action
-        and (not saved.leg or saved.leg:isCurrent()) then
+        and ((not saved.leg and pos.z == wp.z) or (saved.leg and saved.leg:canResume(pos))) then
       MACHINE_STATE.currentIndex = saved.index
       routeLeg = saved.leg
     else

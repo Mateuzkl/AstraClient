@@ -272,6 +272,17 @@ function Route:isCurrent()
   return true
 end
 
+function Route:confirmedLanding(pos)
+  return self.exit and (self.exit.used or self.exit.entering) and pos.z == self.landing.z
+      and distance(pos, self.landing) <= 3
+end
+
+function Route:canResume(pos)
+  if not self:isCurrent() then return false end
+  if self.exit then return pos.z == self.exit.pos.z or self:confirmedLanding(pos) end
+  return pos.z == self.points[self.index].z
+end
+
 -- Returns true only after physical arrival. An empty or failed search cannot
 -- advance the route or cause a restart at the same nearest waypoint.
 function Route:tick(pos, config, monsterCount)
@@ -281,7 +292,7 @@ function Route:tick(pos, config, monsterCount)
     self.progressAt, self.lastPos = now, pos
   end
   if self.exit and pos.z ~= self.exit.pos.z then
-    if not (self.exit.used or self.exit.entering) or pos.z ~= self.landing.z or distance(pos, self.landing) > 3 then
+    if not self:confirmedLanding(pos) then
       return false, 'Unexpected floor landing'
     end
     if self.closing then
